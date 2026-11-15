@@ -1,0 +1,178 @@
+@using SV22T1080045.Shop.Abstractions.Models.Legacy
+@using SV22T1080045.Shop.Admin.Extensions
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Đơn hàng legacy";
+
+    var canViewPii = ViewBag.CanViewPii as bool? ?? false;
+    string MaskPhone(string? phone) => canViewPii ? (phone ?? "") : PiiMask.Phone(phone);
+
+    var result = (LegacyOrderSearchResult)ViewBag.Result;
+    var keyword = ViewBag.Keyword as string;
+    var status = ViewBag.Status as int?;
+    var fromDate = ViewBag.FromDate as DateTime?;
+    var toDate = ViewBag.ToDate as DateTime?;
+
+    string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string StatusText(int s) => OrderStatusLabels.GetStatusText(s);
+    string StatusClass(int s) => s switch { OrderStatuses.Pending => "status-pending", OrderStatuses.Preparing => "status-ready", OrderStatuses.Delivering => "status-shipped", OrderStatuses.Completed => "status-done", OrderStatuses.Cancelled => "status-cancel", _ => "status-ready" };
+    string PaymentMethodText(int m) => m switch { OrderPaymentMethods.Cod => "COD", OrderPaymentMethods.VnPay => "VNPay", OrderPaymentMethods.QrTransfer => "Chuyển khoản", _ => $"PP{m}" };
+    var totalPages = Math.Max(1, (int)Math.Ceiling(result.TotalCount / (double)result.PageSize));
+    var currentPage = Math.Clamp(result.Page, 1, totalPages);
+}
+
+<section class="management-hero">
+    <div>
+        <div class="management-kicker">Precious Wood</div>
+        <h1>Đơn hàng legacy</h1>
+        <p>Xử lý đơn ngoài cửa sổ ngày của luồng Staff — mọi hành động đều được ghi nhật ký.</p>
+    </div>
+</section>
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <div>
+            <h2>Tìm kiếm đơn legacy</h2>
+            <p class="admin-section-desc">Lọc theo mã đơn (TH000123), khách hàng, SĐT, ngày tạo và trạng thái.</p>
+        </div>
+    </div>
+    <p class="admin-section-desc">Đơn legacy là đơn nằm ngoài cửa sổ ngày của khu Staff, chỉ Admin xử lý.</p>
+
+    <form method="get" class="order-filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+        <input type="search" name="keyword" value="@keyword" placeholder="Mã đơn / tên / SĐT" class="form-control" style="max-width:260px;" />
+        <select name="status" class="form-control" style="max-width:160px;">
+            <option value="">Tất cả trạng thái</option>
+            <option value="1" selected="@(status == OrderStatuses.Pending)">Chờ xử lý</option>
+            <option value="2" selected="@(status == OrderStatuses.Preparing)">Đang chuẩn bị</option>
+            <option value="3" selected="@(status == OrderStatuses.Delivering)">Đang giao</option>
+            <option value="4" selected="@(status == OrderStatuses.Completed)">Hoàn thành</option>
+            <option value="-1" selected="@(status == OrderStatuses.Cancelled)">Đã hủy</option>
+        </select>
+        <input type="date" name="fromDate" value="@(fromDate?.ToString("yyyy-MM-dd"))" class="form-control" style="max-width:150px;" title="Từ ngày" />
+        <input type="date" name="toDate" value="@(toDate?.ToString("yyyy-MM-dd"))" class="form-control" style="max-width:150px;" title="Đến ngày" />
+        <button type="submit" class="admin-btn primary">Lọc</button>
+        <a class="admin-btn" asp-action="Index">Xóa lọc</a>
+    </form>
+
+    <div class="admin-table-wrap">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Ngày tạo</th>
+                    <th>Trạng thái</th>
+                    <th>Thanh toán</th>
+                    <th>Kho</th>
+                    <th>Công nợ / COD</th>
+                    <th class="adm-num">Tổng tiền</th>
+                    <th>Cảnh báo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (result.Items.Any())
+                {
+                    foreach (var o in result.Items)
+                    {
+                        <tr>
+                            <td><a asp-action="Detail" asp-route-id="@o.Id"><strong>@o.OrderCode</strong></a></td>
+                            <td>@(o.IsGuest ? "Khách vãng lai" : o.CustomerName)<br /><small>@MaskPhone(o.CustomerPhone)</small></td>
+                            <td>@o.OrderDate.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td><span class="status-badge @StatusClass(o.Status)">@StatusText(o.Status)</span></td>
+                            <td>@PaymentMethodText(o.PaymentMethod) · TT@(o.PaymentStatus)</td>
+                            <td>
+                                @if (o.HasDeduction)
+                                {
+                                    <span>Đã trừ@(o.HasRestoration ? " · đã hoàn" : "")</span>
+                                }
+                                else
+                                {
+                                    <span>Chưa trừ</span>
+                                }
+                            </td>
+                            <td>
+                                @if (o.HasDebt)
+                                {
+                                    <span>Còn nợ @Money(o.DebtRemaining)</span><br />
+                                }
+                                @if (o.CodPendingCount > 0)
+                                {
+                                    <span>COD chờ: @o.CodPendingCount</span><br />
+                                }
+                                @if (o.CodVerifiedCount > 0)
+                                {
+                                    <span>COD xác minh: @o.CodVerifiedCount</span>
+                                }
+                            </td>
+                            <td class="adm-num">@Money(o.FinalAmount)</td>
+                            <td>
+                                @foreach (var w in o.Warnings)
+                                {
+                                    <div class="status-badge status-cancel" title="@w">!</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="9"><div class="empty-state">Không tìm thấy đơn hàng phù hợp.</div></td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (totalPages > 1)
+    {
+        var pageStart = Math.Max(1, currentPage - 1);
+        var pageEnd = Math.Min(totalPages, currentPage + 1);
+        <div class="pagination-container">
+            <div class="pagination-info">@result.TotalCount đơn · trang @currentPage/@totalPages</div>
+            <div class="pagination-controls">
+                @if (currentPage > 1)
+                {
+                    <a class="admin-btn" asp-action="Index"
+                       asp-route-keyword="@keyword" asp-route-status="@status"
+                       asp-route-fromDate="@(fromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(toDate?.ToString("yyyy-MM-dd"))"
+                       asp-route-page="@(currentPage - 1)"><i class="fa-solid fa-chevron-left"></i> Trước</a>
+                }
+                @if (pageStart > 1)
+                {
+                    <a class="admin-btn" asp-action="Index"
+                       asp-route-keyword="@keyword" asp-route-status="@status"
+                       asp-route-fromDate="@(fromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(toDate?.ToString("yyyy-MM-dd"))"
+                       asp-route-page="1">1</a>
+                    @if (pageStart > 2)
+                    {
+                        <span class="pagination-ellipsis">...</span>
+                    }
+                }
+                @for (var pageNumber = pageStart; pageNumber <= pageEnd; pageNumber++)
+                {
+                    <a class="admin-btn @(pageNumber == currentPage ? "active" : "")" asp-action="Index"
+                       asp-route-keyword="@keyword" asp-route-status="@status"
+                       asp-route-fromDate="@(fromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(toDate?.ToString("yyyy-MM-dd"))"
+                       asp-route-page="@pageNumber">@pageNumber</a>
+                }
+                @if (pageEnd < totalPages)
+                {
+                    @if (pageEnd < totalPages - 1)
+                    {
+                        <span class="pagination-ellipsis">...</span>
+                    }
+                    <a class="admin-btn" asp-action="Index"
+                       asp-route-keyword="@keyword" asp-route-status="@status"
+                       asp-route-fromDate="@(fromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(toDate?.ToString("yyyy-MM-dd"))"
+                       asp-route-page="@totalPages">@totalPages</a>
+                }
+                @if (currentPage < totalPages)
+                {
+                    <a class="admin-btn" asp-action="Index"
+                       asp-route-keyword="@keyword" asp-route-status="@status"
+                       asp-route-fromDate="@(fromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(toDate?.ToString("yyyy-MM-dd"))"
+                       asp-route-page="@(currentPage + 1)">Sau <i class="fa-solid fa-chevron-right"></i></a>
+                }
+            </div>
+        </div>
+    }
+</section>

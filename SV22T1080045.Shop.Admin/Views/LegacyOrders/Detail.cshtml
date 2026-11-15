@@ -1,0 +1,162 @@
+@model LegacyOrderDetail
+@using SV22T1080045.Shop.Abstractions.Models.Legacy
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Admin.Extensions
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = $"Đơn legacy {Model.Order.OrderCode}";
+
+    var canViewPii = ViewBag.CanViewPii as bool? ?? false;
+    string MaskPhone(string? phone) => canViewPii ? (phone ?? "") : PiiMask.Phone(phone);
+    string MaskAddress(string? address) => canViewPii ? (address ?? "") : PiiMask.Address(address);
+
+    var o = Model.Order;
+    string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string StatusText(int s) => OrderStatusLabels.GetStatusText(s);
+    string PaymentMethodText(int m) => m switch { OrderPaymentMethods.Cod => "COD", OrderPaymentMethods.VnPay => "VNPay", OrderPaymentMethods.QrTransfer => "Chuyển khoản", _ => $"PP{m}" };
+    string PaymentStatusText(int s) => s switch { OrderPaymentStatuses.Unpaid => "Chưa thu", OrderPaymentStatuses.Paid => "Đã thanh toán", OrderPaymentStatuses.Failed => "Thất bại", OrderPaymentStatuses.PartiallyPaid => "Thu một phần", OrderPaymentStatuses.PendingVerification => "Chờ xác minh", _ => $"TT{s}" };
+    string ActionText(string a) => a switch { LegacyOrderAuditActions.StatusChange => "Đổi trạng thái", LegacyOrderAuditActions.Cancel => "Hủy đơn", LegacyOrderAuditActions.FlagReview => "Đánh dấu đối soát", _ => a };
+
+    var canUpdateStatus = User.HasAnyPermission(PermissionConstants.UpdateOrderStatus) && o.Status >= OrderStatuses.Pending && o.Status <= OrderStatuses.Delivering;
+    var canCancel = User.HasAnyPermission(PermissionConstants.CancelOrder) && o.Status >= OrderStatuses.Pending && o.Status <= OrderStatuses.Delivering;
+}
+
+<section class="management-hero">
+    <div>
+        <div class="management-kicker">Precious Wood</div>
+        <h1>Đơn legacy @o.OrderCode</h1>
+        <p>Tạo lúc @o.OrderDate.ToString("dd/MM/yyyy HH:mm") · @StatusText(o.Status)</p>
+    </div>
+    <div class="management-actions">
+        <a class="admin-btn" asp-action="Index">← Danh sách</a>
+    </div>
+</section>
+
+@if (Model.Warnings.Any())
+{
+    <section class="admin-section">
+        <div class="admin-section-head"><div><h2>Cảnh báo đối soát</h2></div></div>
+        <ul>
+            @foreach (var w in Model.Warnings)
+            {
+                <li class="status-badge status-cancel">@w</li>
+            }
+        </ul>
+    </section>
+}
+
+<section class="admin-section">
+    <div class="admin-section-head"><div><h2>Thông tin đơn</h2></div></div>
+    <div class="orders-layout">
+        <div class="orders-main">
+            <div class="admin-table-wrap">
+            <table class="admin-table">
+                <tbody>
+                    <tr><th>Khách hàng</th><td>@(o.IsGuest ? "Khách vãng lai" : o.CustomerName) (@MaskPhone(o.CustomerPhone))</td></tr>
+                    <tr><th>Người nhận</th><td>@Model.ShippingName — @MaskPhone(Model.ShippingPhone)<br />@MaskAddress(Model.ShippingAddress)</td></tr>
+                    <tr><th>Thanh toán</th><td>@PaymentMethodText(o.PaymentMethod) · @PaymentStatusText(o.PaymentStatus) · Phải thu @Money(o.FinalAmount)</td></tr>
+                    @if (!string.IsNullOrWhiteSpace(Model.PaymentTransactionNo))
+                    {
+                        <tr><th>Mã GD</th><td>@Model.PaymentTransactionNo @(Model.PaidAt.HasValue ? $"lúc {Model.PaidAt.Value:dd/MM/yyyy HH:mm}" : "")</td></tr>
+                    }
+                    <tr><th>Kho</th><td>@(o.HasDeduction ? "Đã trừ" : "Chưa trừ")@(o.HasRestoration ? " · đã hoàn" : "")</td></tr>
+                    <tr><th>Công nợ</th><td>@(o.HasDebt ? $"Còn nợ {Money(o.DebtRemaining)}" : "Không có") · COD chờ @o.CodPendingCount / xác minh @o.CodVerifiedCount</td></tr>
+                    @if (!string.IsNullOrWhiteSpace(Model.Note))
+                    {
+                        <tr><th>Ghi chú</th><td>@Model.Note</td></tr>
+                    }
+                </tbody>
+            </table>
+            </div>
+
+            <h3 style="margin-top:20px;">Sản phẩm (@o.ItemCount)</h3>
+            <div class="admin-table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>Sản phẩm</th><th class="adm-num">SL</th><th class="adm-num">Đơn giá</th><th class="adm-num">Thành tiền</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr><td>@item.ProductName</td><td class="adm-num">@item.Quantity</td><td class="adm-num">@Money(item.UnitPrice)</td><td class="adm-num">@Money(item.UnitPrice * item.Quantity)</td></tr>
+                    }
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="orders-main">
+            @if (canUpdateStatus || canCancel)
+            {
+                <h3>Hành động xử lý</h3>
+                <p class="admin-section-desc">Mọi hành động đều bắt buộc lý do và được ghi vào nhật ký đơn.</p>
+
+                @if (canUpdateStatus)
+                {
+                    <form method="post" asp-action="UpdateStatus" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@o.Id" />
+                        <select name="status" class="form-control" style="max-width:180px;">
+                            @for (var s = o.Status + 1; s <= OrderStatuses.Completed; s++)
+                            {
+                                <option value="@s">@StatusText(s)</option>
+                            }
+                        </select>
+                        <input name="reason" class="form-control" style="flex:1;min-width:200px;" placeholder="Lý do xử lý (bắt buộc)" required maxlength="500" />
+                        <button type="submit" class="admin-btn primary">Cập nhật trạng thái</button>
+                    </form>
+                }
+
+                @if (canCancel)
+                {
+                    <form method="post" asp-action="Cancel" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"
+                          onsubmit="return confirm('Hủy đơn @o.OrderCode? Nếu đơn đã trừ kho, hàng sẽ được hoàn lại.');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@o.Id" />
+                        <input name="reason" class="form-control" style="flex:1;min-width:200px;" placeholder="Lý do hủy (bắt buộc)" required maxlength="500" />
+                        <button type="submit" class="admin-btn">Hủy đơn</button>
+                    </form>
+                }
+
+                <form method="post" asp-action="FlagReview" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderId" value="@o.Id" />
+                    <input name="note" class="form-control" style="flex:1;min-width:200px;" placeholder="Ghi chú đối soát thủ công" maxlength="500" />
+                    <button type="submit" class="admin-btn">Đánh dấu cần đối soát</button>
+                </form>
+            }
+            else
+            {
+                <p class="admin-section-desc">Đơn ở trạng thái @(StatusText(o.Status)) — không còn chuyển trạng thái/hủy qua workflow này.</p>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="admin-section">
+    <div class="admin-section-head"><div><h2>Lịch sử xử lý</h2></div></div>
+    <div class="admin-table-wrap">
+    <table class="admin-table">
+        <thead><tr><th>Thời gian</th><th>Hành động</th><th>Trạng thái</th><th>Người thực hiện</th><th>Lý do</th><th>Đối soát</th></tr></thead>
+        <tbody>
+            @if (Model.History.Any())
+            {
+                foreach (var h in Model.History)
+                {
+                    <tr>
+                        <td>@h.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@ActionText(h.Action)</td>
+                        <td>@(h.PreviousStatus.HasValue ? StatusText(h.PreviousStatus.Value) : "—") → @(h.NewStatus.HasValue ? StatusText(h.NewStatus.Value) : "—")</td>
+                        <td>@(h.OperatorName ?? (h.OperatorId.HasValue ? $"#{h.OperatorId}" : "Hệ thống"))</td>
+                        <td>@h.Reason</td>
+                        <td><small>@h.Details</small></td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr><td colspan="6"><div class="empty-state">Chưa có hành động nào được ghi nhận.</div></td></tr>
+            }
+        </tbody>
+    </table>
+    </div>
+</section>
