@@ -11,7 +11,7 @@
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string MaskPhone(string? phone) => string.IsNullOrWhiteSpace(phone) || phone.Length < 4 ? "***" : "***" + phone[^4..];
-    string StatusText(int status) => status switch { 1 => "Chờ xử lý", 2 => "Đang chuẩn bị", 3 => "Đang giao", 4 => "Hoàn thành", -1 => "Đã hủy", _ => "Khác" };
+    string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
 }
 
 <section class="management-hero">
@@ -21,7 +21,10 @@
         <p>Quản lý thông tin khách hàng, lịch sử mua hàng và phân loại thành viên.</p>
     </div>
     <div class="management-actions">
-        <button class="admin-btn"><i class="fa-solid fa-user-shield"></i> Cập nhật quyền</button>
+        @if (Model.CanAddCustomer)
+        {
+            <a class="admin-btn" asp-action="Customers" asp-route-editCustomerId="0"><i class="fa-solid fa-user-plus"></i> Thêm khách hàng</a>
+        }
     </div>
 </section>
 
@@ -45,11 +48,11 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Mã KH</th>
+                            <th class="adm-num">Mã KH</th>
                             <th>Họ tên</th>
                             <th>Số điện thoại</th>
                             <th>Email</th>
-                            <th>Tổng chi tiêu</th>
+                            <th class="adm-num">Tổng chi tiêu</th>
                             <th>Hạng thành viên</th>
                         </tr>
                     </thead>
@@ -60,11 +63,11 @@
                             {
                                 var customerSearchText = $"{customer.CustomerName} {customer.Phone} {customer.Email} {customer.Address}".ToLowerInvariant();
                                 <tr class="@(Model.SelectedCustomer?.Id == customer.Id ? "selected-row" : null)" data-customer-row="@customer.Id" data-customer-search="@customerSearchText">
-                                    <td>@customer.Id</td>
+                                    <td class="adm-num">@customer.Id</td>
                                     <td><button class="link-button" type="button" data-customer-link data-customer-id="@customer.Id">@customer.CustomerName</button></td>
                                     <td>@MaskPhone(customer.Phone)</td>
                                     <td>@(customer.Email ?? "Chưa có email")</td>
-                                    <td>@FormatMoney(customer.TotalSpent)</td>
+                                    <td class="adm-num">@FormatMoney(customer.TotalSpent)</td>
                                     <td><span class="status-badge status-ready">@GetMembershipRank(customer.TotalSpent)</span></td>
                                 </tr>
                             }
@@ -88,9 +91,54 @@
 
         <div class="customers-sidebar">
             <div class="admin-panel customer-detail-panel" id="customerDetailPanel">
-                <div class="panel-title">Chi tiết khách hàng</div>
+                <div class="panel-title">@(Model.CustomerForm != null ? (Model.CustomerForm.Id > 0 ? "Chỉnh sửa khách hàng" : "Thêm khách hàng") : "Chi tiết khách hàng")</div>
                 <div id="customerDetailContent">
-                    @if (Model.SelectedCustomer != null)
+                    @if (Model.CustomerForm != null)
+                    {
+                        var form = Model.CustomerForm;
+                        <form asp-action="SaveCustomer" method="post" class="customer-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="Id" value="@form.Id" />
+                            <div class="form-group">
+                                <label>Họ tên <span class="text-danger">*</span></label>
+                                <input type="text" name="CustomerName" class="admin-input" maxlength="100" required value="@form.CustomerName" />
+                            </div>
+                            <div class="form-group">
+                                <label>Số điện thoại <span class="text-danger">*</span></label>
+                                <input type="tel" name="Phone" class="admin-input" maxlength="15" required value="@form.Phone" placeholder="VD: 0901234567" />
+                            </div>
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" name="Email" class="admin-input" maxlength="100" value="@form.Email" />
+                            </div>
+                            <div class="form-group">
+                                <label>Địa chỉ</label>
+                                <input type="text" name="Address" class="admin-input" maxlength="200" value="@form.Address" />
+                            </div>
+                            <div class="form-group">
+                                <label>Mật khẩu @(form.Id > 0 ? "(để trống nếu không đổi)" : "(tùy chọn)")</label>
+                                <input type="password" name="Password" class="admin-input" maxlength="100" autocomplete="new-password" />
+                            </div>
+                            <div class="form-group">
+                                <label>Nhập lại mật khẩu</label>
+                                <input type="password" name="ConfirmPassword" class="admin-input" maxlength="100" autocomplete="new-password" />
+                            </div>
+                            <div class="form-actions" style="display:flex; gap:8px; margin-top:12px;">
+                                <button type="submit" class="admin-btn"><i class="fa-solid fa-check"></i> @(form.Id > 0 ? "Lưu thay đổi" : "Thêm khách hàng")</button>
+                                <a class="admin-btn" asp-action="Customers" asp-route-selectedCustomerId="@(form.Id > 0 ? form.Id : null)">Hủy</a>
+                            </div>
+                            @if (form.Id > 0 && Model.CanDeleteCustomer)
+                            {
+                                <form asp-action="DeleteCustomer" method="post" class="mt-2"
+                                      onsubmit="return confirm('Xóa khách hàng @form.CustomerName? Dữ liệu đơn hàng lịch sử vẫn được giữ.');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@form.Id" />
+                                    <button type="submit" class="admin-btn" style="color:#a75f4d;"><i class="fa-solid fa-trash"></i> Xóa khách hàng</button>
+                                </form>
+                            }
+                        </form>
+                    }
+                    else if (Model.SelectedCustomer != null)
                     {
                         <div class="customer-info">
                             <div class="customer-name">@Model.SelectedCustomer.CustomerName</div>
@@ -132,6 +180,12 @@
                             <div class="customer-note" style="margin-top: 8px; font-size: 11px; color: var(--cream-dim);">
                                 <i class="fa-solid fa-info-circle"></i> Các nút liên hệ sẽ được tích hợp trong tương lai
                             </div>
+                            @if (Model.CanEditCustomer)
+                            {
+                                <a class="admin-btn" style="margin-top: 10px; display:inline-block;" asp-action="Customers" asp-route-editCustomerId="@Model.SelectedCustomer.Id">
+                                    <i class="fa-solid fa-pen"></i> Chỉnh sửa khách hàng
+                                </a>
+                            }
                         </div>
                         <div class="customer-history-section">
                             <div class="section-title">Lịch sử mua hàng</div>

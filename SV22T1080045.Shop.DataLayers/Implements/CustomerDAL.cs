@@ -32,14 +32,12 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .FirstOrDefault(c => !c.IsDeleted && c.Phone == normalizedPhone);
         }
 
-        public Customer? Authenticate(string phone, string password)
+        public List<Customer> ListAll()
         {
-            var normalizedPhone = phone.Trim();
             return _context.Customers
                 .AsNoTracking()
-                .Include(c => c.RoleEntity)
-                .Include(c => c.Group)
-                .FirstOrDefault(c => !c.IsDeleted && c.Phone == normalizedPhone && c.Password == password);
+                .Where(c => !c.IsDeleted)
+                .ToList();
         }
 
         public List<Customer> ListForPermissionAssignment()
@@ -90,6 +88,52 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             _context.SaveChanges();
             return true;
+        }
+
+        public bool Update(Customer customer)
+        {
+            var existing = _context.Customers
+                .FirstOrDefault(c => !c.IsDeleted && c.Id == customer.Id);
+            if (existing == null)
+                return false;
+
+            existing.CustomerName = customer.CustomerName;
+            existing.Phone = customer.Phone;
+            existing.Email = customer.Email;
+            existing.Address = customer.Address;
+            if (!string.IsNullOrEmpty(customer.Password))
+                existing.Password = customer.Password;
+
+            _context.SaveChanges();
+            return true;
+        }
+
+        // Compare-and-swap: chỉ ghi hash mới khi giá trị lưu trữ vẫn đúng giá trị đã đọc.
+        // Ngăn hai instance (Admin/Web) hoặc thay đổi mật khẩu đồng thời bị ghi đè.
+        public bool TryUpdatePasswordIfUnchanged(int customerId, string expectedStoredPassword, string newPasswordHash)
+        {
+            var affected = _context.Database.ExecuteSqlInterpolated(
+                $"UPDATE Customers SET Password = {newPasswordHash} WHERE Id = {customerId} AND Password = {expectedStoredPassword} AND IsDeleted = 0");
+            return affected == 1;
+        }
+
+        public bool Delete(int id)
+        {
+            var existing = _context.Customers
+                .FirstOrDefault(c => !c.IsDeleted && c.Id == id);
+            if (existing == null)
+                return false;
+
+            existing.IsDeleted = true;
+            _context.SaveChanges();
+            return true;
+        }
+
+        public bool PhoneExists(string phone, int? excludeId = null)
+        {
+            var normalized = phone.Trim();
+            return _context.Customers
+                .Any(c => !c.IsDeleted && c.Phone == normalized && (!excludeId.HasValue || c.Id != excludeId.Value));
         }
     }
 }
