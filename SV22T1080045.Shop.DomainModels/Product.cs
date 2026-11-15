@@ -77,7 +77,7 @@ namespace SV22T1080045.Shop.DomainModels
             DisplaySalePrice > 0 && DisplayPrice > 0 && DisplayPrice < DisplaySalePrice;
 
         [NotMapped]
-        public int DisplayQuantity => Inventory?.Quantity ?? Quantity ?? 0;
+        public int DisplayQuantity => Inventory?.Quantity ?? 0;
 
         [NotMapped]
         public int DisplayLowStockThreshold => Inventory?.LowStockThreshold ?? 5;

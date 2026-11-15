@@ -31,7 +31,9 @@ namespace SV22T1080045.Shop.DomainModels
         public bool IsValid(decimal orderAmount)
         {
             if (!IsActive) return false;
-            if (ExpiresAt.HasValue && ExpiresAt.Value < DateTime.Now) return false;
+            if (DiscountValue <= 0) return false;
+            // ExpiresAt lưu ngày cuối cùng được dùng (00:00) → còn hiệu lực hết ngày đó
+            if (ExpiresAt.HasValue && ExpiresAt.Value < DateTime.Today) return false;
             if (MaxUsage.HasValue && UsedCount >= MaxUsage.Value) return false;
             if (orderAmount < MinOrderAmount) return false;
             return true;
@@ -39,12 +41,24 @@ namespace SV22T1080045.Shop.DomainModels
 
         public decimal Calculate(decimal orderAmount)
         {
+            if (DiscountValue <= 0 || orderAmount <= 0)
+                return 0m;
+
+            decimal discount;
             if (DiscountType == VoucherType.Percent)
             {
-                var discount = orderAmount * DiscountValue / 100;
-                return MaxDiscount.HasValue ? Math.Min(discount, MaxDiscount.Value) : discount;
+                // Phần trăm tối đa 100% — voucher cấu hình sai không được giảm vượt đơn
+                var percent = Math.Min(DiscountValue, 100m);
+                discount = orderAmount * percent / 100;
+                if (MaxDiscount.HasValue)
+                    discount = Math.Min(discount, MaxDiscount.Value);
             }
-            return Math.Min(DiscountValue, orderAmount);
+            else
+            {
+                discount = DiscountValue;
+            }
+
+            return Math.Clamp(discount, 0m, orderAmount);
         }
     }
 }

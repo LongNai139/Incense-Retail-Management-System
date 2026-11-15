@@ -13,9 +13,10 @@ namespace SV22T1080045.Shop.DataLayers
         {
             var optionsBuilder = new DbContextOptionsBuilder<ShopDbContext>();
 
-            // ⚠️ Chỉ dùng khi chạy migration — chuỗi kết nối hardcode ở đây là bình thường
+            // Chỉ dùng cho design-time EF; giữ migrations của môi trường phát triển
+            // trên database test riêng, không trỏ nhầm vào ShopIncenseDB.
             var connectionString =
-                "Server=.;Database=ShopIncenseDB;Trusted_Connection=True;" +
+                "Server=.;Database=ShopIncenseDB_Test;Trusted_Connection=True;" +
                 "TrustServerCertificate=True;MultipleActiveResultSets=true";
 
             optionsBuilder.UseSqlServer(connectionString);

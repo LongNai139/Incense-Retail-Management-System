@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace SV22T1080045.Shop.DomainModels.Warehouse
 {
     public class StockTransaction
@@ -7,7 +9,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public string? ProductName { get; set; } // Product name from join
         
         public int Quantity { get; set; } // Magnitude; inventory direction follows TransactionType
-        public string TransactionType { get; set; } = "Import"; // Import, Export, Restock, Reimport, Adjustment
+        public string TransactionType { get; set; } = StockTransactionTypes.Import; // Import, Export, Restock, Reimport, Adjustment
         
         public decimal UnitPrice { get; set; }
         public decimal TotalAmount => Quantity * UnitPrice;
@@ -20,6 +22,8 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime CreatedTime { get; set; }
         
         public int? CreatedBy { get; set; }
+        [NotMapped]
+        public string? CreatedByName { get; set; } // Tên nhân viên từ join Customers
         
         public bool IsDeleted { get; set; }
     }
@@ -31,5 +35,18 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         Restock = 3,     // Tái nhập kho
         Return = 4,      // Trả hàng
         Adjustment = 5   // Điều chỉnh tồn kho
+    }
+
+    /// <summary>
+    /// Mã loại giao dịch kho lưu trong StockTransactions.TransactionType (string).
+    /// </summary>
+    public static class StockTransactionTypes
+    {
+        public const string Import = "Import";
+        public const string Export = "Export";
+        public const string Restock = "Restock";
+        public const string Reimport = "Reimport";
+        public const string Return = "Return";
+        public const string Adjustment = "Adjustment";
     }
 }

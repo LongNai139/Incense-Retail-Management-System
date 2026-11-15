@@ -28,6 +28,9 @@ namespace SV22T1080045.Shop.DomainModels
         public string? PaymentResponseCode { get; set; }
         public DateTime? PaidAt { get; set; }
 
+        /// <summary>Số tiền thực nhận do nhân viên xác nhận (QR/chuyển khoản thủ công). Null với cổng thanh toán.</summary>
+        public decimal? PaymentReceivedAmount { get; set; }
+
         // ── Voucher ──────────────────────────────────────────────────────────
         /// <summary>Id của voucher được áp dụng (null nếu không dùng)</summary>
         public int? VoucherId { get; set; }
@@ -41,6 +44,9 @@ namespace SV22T1080045.Shop.DomainModels
         /// <summary>Tổng tiền sau khi đã trừ giảm giá (= TotalAmount - DiscountAmount)</summary>
         public decimal FinalAmount { get; set; } = 0;
         // ─────────────────────────────────────────────────────────────────────
+
+        /// <summary>Khóa idempotency của checkout — unique, null với đơn cũ/tạo ngoài luồng checkout.</summary>
+        public string? IdempotencyKey { get; set; }
 
         // Quan hệ 1-N: Một đơn hàng có nhiều chi tiết
         public virtual List<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();

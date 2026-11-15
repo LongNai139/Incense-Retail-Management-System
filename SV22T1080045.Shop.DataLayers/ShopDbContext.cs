@@ -21,11 +21,16 @@ namespace SV22T1080045.Shop.DataLayers
         public DbSet<PhoneOtp> PhoneOtps { get; set; }
         public DbSet<Voucher> Vouchers { get; set; }
         public DbSet<ProductInventory> ProductInventories { get; set; }
-        
+
         // Warehouse management tables
         public DbSet<StockTransaction> StockTransactions { get; set; }
         public DbSet<CustomerDebt> CustomerDebts { get; set; }
         public DbSet<CustomerDebtTransaction> CustomerDebtTransactions { get; set; }
+        public DbSet<CODReceipt> CODReceipts { get; set; }
+        public DbSet<DebtException> DebtExceptions { get; set; }
+        public DbSet<ProductReview> ProductReviews { get; set; }
+        public DbSet<OrderActionLog> OrderActionLogs { get; set; }
+        public DbSet<LoginTicket> LoginTickets { get; set; }
 
 
         public DbSet<Role> Roles { get; set; }
@@ -44,11 +49,24 @@ namespace SV22T1080045.Shop.DataLayers
             modelBuilder.Entity<Order>().Property(o => o.TotalAmount).HasColumnType("decimal(18,2)");
             modelBuilder.Entity<Order>().Property(o => o.DiscountAmount).HasColumnType("decimal(18,2)");
             modelBuilder.Entity<Order>().Property(o => o.FinalAmount).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Order>().Property(o => o.PaymentReceivedAmount).HasColumnType("decimal(18,2)");
             modelBuilder.Entity<Order>().Property(o => o.Note).HasMaxLength(500);
             modelBuilder.Entity<Order>().Property(o => o.PaymentTransactionNo).HasMaxLength(100);
             modelBuilder.Entity<Order>().Property(o => o.PaymentBankCode).HasMaxLength(50);
             modelBuilder.Entity<Order>().Property(o => o.PaymentResponseCode).HasMaxLength(20);
+            modelBuilder.Entity<Order>().Property(o => o.IdempotencyKey).HasMaxLength(100);
+            modelBuilder.Entity<Order>()
+                .HasIndex(o => o.IdempotencyKey)
+                .IsUnique()
+                .HasDatabaseName("UX_Orders_IdempotencyKey")
+                .HasFilter("[IdempotencyKey] IS NOT NULL");
             modelBuilder.Entity<OrderDetail>().Property(od => od.UnitPrice).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Order>()
+                .HasIndex(o => new { o.Status, o.OrderDate })
+                .HasDatabaseName("IX_Orders_Status_OrderDate");
+            modelBuilder.Entity<OrderDetail>()
+                .HasIndex(od => od.OrderId)
+                .HasDatabaseName("IX_OrderDetails_OrderId");
             modelBuilder.Entity<Product>().Property(p => p.ImportPrice).HasColumnType("decimal(18,2)");
             modelBuilder.Entity<Product>().Property(p => p.SalePrice).HasColumnType("decimal(18,2)");
             modelBuilder.Entity<Product>().Property(p => p.DiscountPercent).HasColumnType("decimal(5,2)");
@@ -85,7 +103,9 @@ namespace SV22T1080045.Shop.DataLayers
                     Id = 1,
                     CustomerName = "Quản trị viên",
                     Phone = "0909123456",
-                    Password = "123",
+                    // Hash PBKDF2-SHA256 của mật khẩu mặc định "123" — chỉ dành cho môi trường phát triển.
+                    // PHẢI đổi mật khẩu ngay sau lần đăng nhập đầu tiên; không dùng trên production.
+                    Password = "100000.MIiX8v5FOHb+XCfItthdqg==.KiL8wXQZC0cFumud1dddMpkcqYNA51Wj/ZhThfHaYgk=",
                     Role = "Admin",
                     Address = "Cửa hàng Hương Trầm",
                     IsDeleted = false,
@@ -115,7 +135,7 @@ namespace SV22T1080045.Shop.DataLayers
             {
                 e.ToTable("PhoneOtps");
                 e.Property(x => x.Phone).HasMaxLength(15).IsRequired();
-                e.Property(x => x.OtpCode).HasMaxLength(6).IsRequired();
+                e.Property(x => x.OtpCode).HasMaxLength(64).IsRequired();
                 e.Property(x => x.Purpose).HasMaxLength(20).IsRequired();
 
                 e.HasIndex(x => new { x.Phone, x.Purpose });
@@ -184,6 +204,61 @@ namespace SV22T1080045.Shop.DataLayers
                 e.HasIndex(x => x.OrderId);
                 e.HasIndex(x => x.TransactionDate);
                 e.HasIndex(x => x.CreatedTime);
+                e.HasIndex(x => x.Reference)
+                    .IsUnique()
+                    .HasDatabaseName("UX_CustomerDebtTransactions_Reference")
+                    .HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
+            });
+
+            // CODReceipts
+            modelBuilder.Entity<CODReceipt>(e =>
+            {
+                e.ToTable("CODReceipts");
+                e.Property(x => x.ReceiptCode).HasMaxLength(50).IsRequired();
+                e.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.PaymentMethod).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Reference).HasMaxLength(100);
+                e.Property(x => x.Description).HasMaxLength(500);
+                e.Property(x => x.RejectionReason).HasMaxLength(500);
+                e.Property(x => x.VoidReason).HasMaxLength(500);
+                e.Property(x => x.IdempotencyKey).HasMaxLength(100).IsRequired();
+                e.Property(x => x.RowVersion).IsRowVersion();
+
+                e.HasIndex(x => x.ReceiptCode).IsUnique();
+                e.HasIndex(x => new { x.OrderId, x.IdempotencyKey }).IsUnique();
+                e.HasIndex(x => new { x.OrderId, x.Status });
+
+                e.HasOne(x => x.Order)
+                 .WithMany()
+                 .HasForeignKey(x => x.OrderId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // DebtExceptions
+            modelBuilder.Entity<DebtException>(e =>
+            {
+                e.ToTable("DebtExceptions");
+                e.Property(x => x.ExceptionType).HasMaxLength(40).IsRequired();
+                e.Property(x => x.OrderCode).HasMaxLength(50);
+                e.Property(x => x.TotalAmount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.DiscountAmount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.FinalAmount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.VoucherCode).HasMaxLength(50);
+                e.Property(x => x.Description).HasMaxLength(1000).IsRequired();
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+                e.Property(x => x.ResolutionNotes).HasMaxLength(1000);
+                e.Property(x => x.RowVersion).IsRowVersion();
+
+                e.HasIndex(x => new { x.OrderId, x.ExceptionType, x.Status });
+                e.HasIndex(x => new { x.OrderId, x.ExceptionType })
+                    .IsUnique()
+                    .HasFilter("[Status] IN ('Pending','Reviewed')");
+
+                e.HasOne(x => x.Order)
+                 .WithMany()
+                 .HasForeignKey(x => x.OrderId)
+                 .OnDelete(DeleteBehavior.Restrict);
             });
 
             // ============================================================================
@@ -278,6 +353,52 @@ namespace SV22T1080045.Shop.DataLayers
 
                 e.HasIndex(x => x.PermissionId);
                 e.HasIndex(x => x.ExpiresAt);
+            });
+
+            // OrderActionLogs — audit hành động quản trị trên đơn (legacy workflow)
+            modelBuilder.Entity<OrderActionLog>(e =>
+            {
+                e.ToTable("OrderActionLogs");
+                e.Property(x => x.Action).HasMaxLength(40).IsRequired();
+                e.Property(x => x.Reason).HasMaxLength(500);
+                e.Property(x => x.Details).HasMaxLength(1000);
+
+                e.HasIndex(x => x.OrderId);
+                e.HasIndex(x => x.CreatedTime);
+
+                e.HasOne(x => x.Order)
+                 .WithMany()
+                 .HasForeignKey(x => x.OrderId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // LoginTickets — vé đăng nhập một lần storefront → backoffice
+            modelBuilder.Entity<LoginTicket>(e =>
+            {
+                e.ToTable("LoginTickets");
+                e.Property(x => x.TicketHash).HasMaxLength(64).IsRequired();
+                e.Property(x => x.Purpose).HasMaxLength(40).IsRequired();
+                e.Property(x => x.ReturnUrl).HasMaxLength(200);
+
+                e.HasIndex(x => x.TicketHash).IsUnique();
+                e.HasIndex(x => x.ExpiresAt);
+            });
+
+            // ProductReviews
+            modelBuilder.Entity<ProductReview>(e =>
+            {
+                e.ToTable("ProductReviews");
+                e.Property(x => x.CustomerName).HasMaxLength(100);
+                e.Property(x => x.Content).HasMaxLength(1000).IsRequired();
+                e.Property(x => x.CreatedAt).HasDefaultValueSql("GETDATE()");
+
+                e.HasIndex(x => x.ProductId);
+                e.HasIndex(x => new { x.ProductId, x.IsDeleted });
+
+                e.HasOne(x => x.Product)
+                 .WithMany()
+                 .HasForeignKey(x => x.ProductId)
+                 .OnDelete(DeleteBehavior.Cascade);
             });
 
             // Update Customer to support new FKs
