@@ -23,6 +23,15 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (voucher.DiscountType == VoucherType.Percent && voucher.DiscountValue > 100)
                 return new VoucherSaveResult { Message = "Giam theo phan tram khong duoc vuot qua 100%." };
 
+            if (voucher.DiscountValue <= 0)
+                return new VoucherSaveResult { Message = "Gia tri giam gia phai lon hon 0." };
+
+            if (voucher.MinOrderAmount < 0)
+                return new VoucherSaveResult { Message = "Don hang toi thieu khong duoc am." };
+
+            if (voucher.MaxUsage.HasValue && voucher.MaxUsage.Value < 1)
+                return new VoucherSaveResult { Message = "So luot su dung phai lon hon 0." };
+
             if (_managementDAL.VoucherCodeExists(voucher.Code, voucher.Id))
                 return new VoucherSaveResult { Message = "Ma giam gia nay da ton tai." };
 

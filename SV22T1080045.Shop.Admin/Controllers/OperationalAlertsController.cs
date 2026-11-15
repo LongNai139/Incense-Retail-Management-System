@@ -4,7 +4,7 @@ using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 
-namespace SV22T1080045.Shop.Controllers
+namespace SV22T1080045.Shop.Admin.Controllers
 {
     [Authorize]
     [Route("api/operational-alerts")]

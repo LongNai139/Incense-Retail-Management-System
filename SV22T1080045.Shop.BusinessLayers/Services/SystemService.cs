@@ -1,3 +1,4 @@
+using SV22T1080045.Shop.Abstractions;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models.System;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
@@ -29,7 +30,7 @@ public class SystemService : ISystemService
     public SystemAccountSaveResult SaveBackofficeAccount(SystemAccountInput input, int actorId)
     {
         var name = input.CustomerName?.Trim() ?? "";
-        var phone = input.Phone?.Trim() ?? "";
+        var phone = PhoneNumberHelper.NormalizeVietnameseMobile(input.Phone);
         var role = NormalizeBackofficeRole(input.Role);
         if (role == null)
             return Fail("Vai trò không hợp lệ hoặc không thể gán cho tài khoản quản trị.");
@@ -78,7 +79,7 @@ public class SystemService : ISystemService
         if (existing == null)
             return Fail("Không tìm thấy tài khoản.");
 
-        if (!IsBackofficeRole(existing.Role))
+        if (!IsBackofficeRole(RoleName(existing)))
             return Fail("Không thể chỉnh sửa tài khoản với vai trò Customer.");
 
         if (input.Id == actorId && !string.Equals(role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
@@ -88,14 +89,14 @@ public class SystemService : ISystemService
         if (phoneOwner != null && phoneOwner.Id != input.Id)
             return Fail("Số điện thoại đã được sử dụng bởi tài khoản khác.");
 
-        if (existing.Role == CustomerRoles.Admin &&
-            role != CustomerRoles.Admin &&
+        if (string.Equals(RoleName(existing), CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase) &&
             _systemDAL.CountActiveAdmins(existing.Id) == 0)
         {
             return Fail("Không thể đổi vai trò của Admin cuối cùng.");
         }
 
-        var roleChanged = !string.Equals(existing.Role, role, StringComparison.OrdinalIgnoreCase);
+        var roleChanged = !string.Equals(RoleName(existing), role, StringComparison.OrdinalIgnoreCase);
         existing.CustomerName = name;
         existing.Phone = phone;
         existing.Email = NormalizeOptional(input.Email);
@@ -123,7 +124,7 @@ public class SystemService : ISystemService
         if (existing == null)
             return Fail("Không tìm thấy tài khoản.");
 
-        if (!IsBackofficeRole(existing.Role))
+        if (!IsBackofficeRole(RoleName(existing)))
             return Fail("Không thể đặt lại mật khẩu tài khoản với vai trò Customer.");
 
         existing.Password = _passwordHasherService.Hash(newPassword.Trim());
@@ -146,11 +147,11 @@ public class SystemService : ISystemService
         if (existing == null)
             return Fail("Không tìm thấy tài khoản.");
 
-        if (!IsBackofficeRole(existing.Role))
+        if (!IsBackofficeRole(RoleName(existing)))
             return Fail("Không thể quản lý trạng thái tài khoản với vai trò Customer.");
 
         if (!isActive &&
-            existing.Role == CustomerRoles.Admin &&
+            string.Equals(RoleName(existing), CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase) &&
             _systemDAL.CountActiveAdmins(existing.Id) == 0)
         {
             return Fail("Không thể vô hiệu hóa Admin cuối cùng.");
@@ -179,10 +180,13 @@ public class SystemService : ISystemService
         if (existing == null)
             return RoleFail("Không tìm thấy tài khoản.");
 
+        if (!IsBackofficeRole(RoleName(existing)))
+            return RoleFail("Không thể gán vai trò quản trị cho tài khoản Customer.");
+
         if (accountId == actorId && normalizedRole != CustomerRoles.Admin)
             return RoleFail("Không thể tự hạ quyền của chính mình.");
 
-        if (existing.Role == CustomerRoles.Admin &&
+        if (string.Equals(RoleName(existing), CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase) &&
             normalizedRole != CustomerRoles.Admin &&
             _systemDAL.CountActiveAdmins(existing.Id) == 0)
         {
@@ -220,10 +224,25 @@ public class SystemService : ISystemService
 
     private bool IsBackofficeRole(string? role) => NormalizeBackofficeRole(role) != null;
 
+    private string? RoleName(Customer? customer)
+    {
+        if (customer == null)
+            return null;
+        if (!string.IsNullOrWhiteSpace(customer.RoleEntity?.Name))
+            return customer.RoleEntity.Name;
+        if (customer.RoleId.HasValue)
+        {
+            var role = _roleDAL.GetById(customer.RoleId.Value);
+            if (!string.IsNullOrWhiteSpace(role?.Name))
+                return role.Name;
+        }
+        return customer.Role;
+    }
+
     private bool IsAdmin(int userId)
     {
         var actor = _systemDAL.GetAccountById(userId);
-        return actor != null && string.Equals(actor.Role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase);
+        return actor != null && string.Equals(RoleName(actor), CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? NormalizeOptional(string? value) =>

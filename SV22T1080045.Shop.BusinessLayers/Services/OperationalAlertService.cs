@@ -1,5 +1,6 @@
 using SV22T1080045.Shop.Abstractions.Models.Operational;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
+using SV22T1080045.Shop.DomainModels;
 
 namespace SV22T1080045.Shop.BusinessLayers.Services
 {
@@ -31,7 +32,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             {
                 var orderCode = $"#TH{order.Id:D6}";
 
-                if (order.Status == 1 && order.OrderDate > watermark)
+                if (order.Status == OrderStatuses.Pending && order.OrderDate > watermark)
                 {
                     alerts.Add(new OperationalAlertItem
                     {
@@ -44,7 +45,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     });
                 }
 
-                if (order.Status == 1 && order.OrderDate <= now - LateOrderThreshold)
+                if (order.Status == OrderStatuses.Pending && order.OrderDate <= now - LateOrderThreshold)
                 {
                     alerts.Add(new OperationalAlertItem
                     {
@@ -57,7 +58,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     });
                 }
 
-                if (order.Status == -1 && order.OrderDate > watermark)
+                if (order.Status == OrderStatuses.Cancelled && order.OrderDate > watermark)
                 {
                     alerts.Add(new OperationalAlertItem
                     {

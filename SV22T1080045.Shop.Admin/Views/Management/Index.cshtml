@@ -21,8 +21,8 @@
         : $"{start.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))} - {end.AddDays(-1).ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))}";
     string FormatPercent(decimal value) => (value >= 0 ? "+" : "") + value.ToString("N1", CultureInfo.GetCultureInfo("vi-VN")) + "%";
     string MaskPhone(string? phone) => string.IsNullOrWhiteSpace(phone) || phone.Length < 4 ? "***" : "***" + phone[^4..];
-    string StatusText(int status) => status switch { 1 => "Chờ xử lý", 2 => "Đang chuẩn bị", 3 => "Đang giao", 4 => "Hoàn thành", -1 => "Đã hủy", _ => "Khác" };
-    string StatusClass(int status) => status switch { 1 => "status-pending", 2 => "status-ready", 3 => "status-shipped", 4 => "status-done", -1 => "status-cancel", _ => "status-ready" };
+    string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
+    string StatusClass(int status) => status switch { OrderStatuses.Pending => "status-pending", OrderStatuses.Preparing => "status-ready", OrderStatuses.Delivering => "status-shipped", OrderStatuses.Completed => "status-done", OrderStatuses.Cancelled => "status-cancel", _ => "status-ready" };
 }
 
 <section class="management-hero">
@@ -52,14 +52,22 @@
         <div class="admin-section-heading-block">
             <h2>Trang tổng quan</h2>
             <p class="admin-section-desc">Doanh thu theo ngày, tuần, tháng hoặc một ngày cụ thể. Khoảng đang xem: @FormatRange(Model.RevenueRangeStart, Model.RevenueRangeEnd).</p>
-            <form class="time-filter-row" asp-controller="Management" asp-action="Index" method="get">
-                <select class="admin-select" name="revenuePeriod">
-                    <option value="day" selected="@(Model.RevenuePeriod == "day" ? "selected" : null)">Theo ngày</option>
-                    <option value="week" selected="@(Model.RevenuePeriod == "week" ? "selected" : null)">Theo tuần</option>
-                    <option value="month" selected="@(Model.RevenuePeriod == "month" ? "selected" : null)">Theo tháng</option>
-                </select>
-                <input class="admin-input" type="date" name="revenueDate" value="@Model.RevenueDate.ToString("yyyy-MM-dd")" />
-                <button class="admin-btn" type="submit"><i class="fa-solid fa-filter"></i> Xem doanh thu</button>
+            <form class="filter-fields" asp-controller="Management" asp-action="Index" method="get">
+                <div class="field">
+                    <label for="revenuePeriod">Kỳ báo cáo</label>
+                    <select class="admin-select" id="revenuePeriod" name="revenuePeriod">
+                        <option value="day" selected="@(Model.RevenuePeriod == "day" ? "selected" : null)">Theo ngày</option>
+                        <option value="week" selected="@(Model.RevenuePeriod == "week" ? "selected" : null)">Theo tuần</option>
+                        <option value="month" selected="@(Model.RevenuePeriod == "month" ? "selected" : null)">Theo tháng</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="revenueDate">Ngày</label>
+                    <input class="admin-input" id="revenueDate" type="date" name="revenueDate" value="@Model.RevenueDate.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="field field-actions">
+                    <button class="admin-btn" type="submit"><i class="fa-solid fa-filter"></i> Xem doanh thu</button>
+                </div>
             </form>
         </div>
     </div>
@@ -101,7 +109,7 @@
                             <th>Khách hàng</th>
                             <th>Sản phẩm</th>
                             <th>Số lượng</th>
-                            <th>Tổng tiền</th>
+                            <th class="adm-num">Tổng tiền</th>
                             <th>Trạng thái</th>
                             <th>Ngày đặt</th>
                         </tr>
@@ -115,8 +123,8 @@
                                     <td>@order.OrderCode</td>
                                     <td>@(order.IsGuest ? $"Guest {MaskPhone(order.CustomerPhone)}" : order.CustomerName)</td>
                                     <td>@order.ProductTypeCount món</td>
-                                    <td>@order.ItemCount</td>
-                                    <td>@FormatMoney(order.TotalAmount)</td>
+                                    <td class="adm-num">@order.ItemCount</td>
+                                    <td class="adm-num">@FormatMoney(order.TotalAmount)</td>
                                     <td><span class="status-badge @StatusClass(order.Status)">@StatusText(order.Status)</span></td>
                                     <td>@order.OrderDate.ToString("dd/MM/yyyy")</td>
                                 </tr>
@@ -162,9 +170,9 @@
                         </div>
                     }
                 }
-                @if (Model.RecentOrders.Any(o => o.Status == 1))
+                @if (Model.RecentOrders.Any(o => o.Status == OrderStatuses.Pending))
                 {
-                    var pendingOrder = Model.RecentOrders.FirstOrDefault(o => o.Status == 1);
+                    var pendingOrder = Model.RecentOrders.FirstOrDefault(o => o.Status == OrderStatuses.Pending);
                     if (pendingOrder != null)
                     {
                         <div class="alert-item warning">
@@ -176,7 +184,7 @@
                         </div>
                     }
                 }
-                @if (!lowStockProducts.Any() && !Model.RecentOrders.Any(o => o.Status == 1))
+                @if (!lowStockProducts.Any() && !Model.RecentOrders.Any(o => o.Status == OrderStatuses.Pending))
                 {
                     <div class="item-meta">Không có cảnh báo nào.</div>
                 }

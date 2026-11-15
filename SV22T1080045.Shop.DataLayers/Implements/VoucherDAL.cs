@@ -23,14 +23,18 @@ namespace SV22T1080045.Shop.DataLayers.Implements
         public bool Use(string code)
         {
             var normalizedCode = code.Trim().ToUpper();
-            var voucher = _context.Vouchers
-                .FirstOrDefault(v => v.Code == normalizedCode);
 
-            if (voucher == null)
-                return false;
+            // Tăng UsedCount nguyên tử: chỉ thành công khi voucher còn hiệu lực,
+            // chưa hết hạn và chưa vượt MaxUsage — chống race vượt lượt dùng.
+            // ExpiresAt là ngày cuối cùng được dùng → so theo ngày, không theo thời điểm.
+            var rows = _context.Vouchers
+                .Where(v => v.Code == normalizedCode
+                    && v.IsActive == true
+                    && (v.ExpiresAt == null || v.ExpiresAt >= DateTime.Today)
+                    && (v.MaxUsage == null || v.UsedCount < v.MaxUsage.Value))
+                .ExecuteUpdate(s => s.SetProperty(v => v.UsedCount, v => v.UsedCount + 1));
 
-            voucher.UsedCount++;
-            return _context.SaveChanges() > 0;
+            return rows > 0;
         }
 
         public int Add(Voucher v)

@@ -66,7 +66,7 @@
                     <tr>
                         <th>Code</th>
                         <th>Name</th>
-                        <th>Details</th>
+                        <th class="adm-num">Details</th>
                         <th>Expiration Date</th>
                         <th>Status</th>
                         <th>Thao tác</th>
@@ -81,7 +81,7 @@
                             <tr>
                                 <td>@voucher.Id.ToString("D6")</td>
                                 <td>@voucher.Code</td>
-                                <td>@voucher.DiscountValue</td>
+                                <td class="adm-num">@voucher.DiscountValue</td>
                                 <td>@(voucher.ExpiresAt.HasValue ? voucher.ExpiresAt.Value.ToString("dd/MM/yyyy") : "Không giới hạn")</td>
                                 <td>
                                     <span class="status-badge @(voucher.IsActive ? "status-ready" : "status-cancel")">@(voucher.IsActive ? "Active" : "Inactive")</span>

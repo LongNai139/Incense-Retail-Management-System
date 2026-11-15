@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models.System;
 using SV22T1080045.Shop.DomainModels;
@@ -16,7 +17,9 @@ public class SystemDAL : ISystemDAL
     public List<SystemAccountData> ListBackofficeAccounts(string? searchValue, string? roleFilter)
     {
         var query = _context.Customers
-            .Where(c => !c.IsDeleted && c.Role != CustomerRoles.Customer);
+            .Where(c => !c.IsDeleted &&
+                ((c.RoleEntity == null && c.Role != CustomerRoles.Customer) ||
+                 (c.RoleEntity != null && c.RoleEntity.Name != CustomerRoles.Customer)));
 
         query = ApplyFilters(query, searchValue, roleFilter);
 
@@ -29,7 +32,9 @@ public class SystemDAL : ISystemDAL
     public List<SystemAccountData> ListAccountsForRoleAssignment(string? searchValue, string? roleFilter)
     {
         var query = _context.Customers
-            .Where(c => !c.IsDeleted && c.Role != CustomerRoles.Customer);
+            .Where(c => !c.IsDeleted &&
+                ((c.RoleEntity == null && c.Role != CustomerRoles.Customer) ||
+                 (c.RoleEntity != null && c.RoleEntity.Name != CustomerRoles.Customer)));
         query = ApplyFilters(query, searchValue, roleFilter);
 
         return query
@@ -40,7 +45,9 @@ public class SystemDAL : ISystemDAL
 
     public Customer? GetAccountById(int id)
     {
-        return _context.Customers.FirstOrDefault(c => c.Id == id && !c.IsDeleted);
+        return _context.Customers
+            .Include(c => c.RoleEntity)
+            .FirstOrDefault(c => c.Id == id && !c.IsDeleted);
     }
 
     public Customer? GetByPhone(string phone)
@@ -119,7 +126,9 @@ public class SystemDAL : ISystemDAL
     public int CountActiveAdmins(int? exceptId = null)
     {
         var query = _context.Customers
-            .Where(c => !c.IsDeleted && c.Role == CustomerRoles.Admin);
+            .Where(c => !c.IsDeleted &&
+                ((c.RoleEntity != null && c.RoleEntity.Name == CustomerRoles.Admin) ||
+                 (c.RoleEntity == null && c.Role == CustomerRoles.Admin)));
 
         if (exceptId.HasValue)
             query = query.Where(c => c.Id != exceptId.Value);
@@ -143,7 +152,11 @@ public class SystemDAL : ISystemDAL
 
         var role = roleFilter?.Trim();
         if (!string.IsNullOrWhiteSpace(role))
-            query = query.Where(c => c.Role == role);
+        {
+            query = query.Where(c =>
+                (c.RoleEntity != null && c.RoleEntity.Name == role) ||
+                (c.RoleEntity == null && c.Role == role));
+        }
 
         return query;
     }
@@ -155,7 +168,7 @@ public class SystemDAL : ISystemDAL
         Phone = customer.Phone,
         Email = customer.Email,
         Address = customer.Address,
-        Role = customer.Role,
+        Role = customer.RoleEntity?.Name ?? customer.Role,
         CreatedTime = customer.CreatedTime,
         IsDeleted = customer.IsDeleted
     };

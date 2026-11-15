@@ -82,6 +82,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .ToList();
 
             var orderIds = orders.Select(o => o.Id).ToList();
+            var customerIds = orders.Where(o => o.CustomerId > 0).Select(o => o.CustomerId).Distinct().ToList();
 
             var orderDetails = _context.OrderDetails
                 .AsNoTracking()
@@ -90,7 +91,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var customers = _context.Customers
                 .AsNoTracking()
-                .Where(c => orderIds.Contains(c.Id))
+                .Where(c => customerIds.Contains(c.Id))
                 .ToDictionary(c => c.Id);
 
             return orders.Select(o => {
@@ -137,6 +138,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .ToList();
 
             var orderIds = orders.Select(o => o.Id).ToList();
+            var customerIds = orders.Where(o => o.CustomerId > 0).Select(o => o.CustomerId).Distinct().ToList();
 
             var orderDetails = _context.OrderDetails
                 .AsNoTracking()
@@ -145,7 +147,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var customers = _context.Customers
                 .AsNoTracking()
-                .Where(c => orderIds.Contains(c.Id))
+                .Where(c => customerIds.Contains(c.Id))
                 .ToDictionary(c => c.Id);
 
             var orderData = orders.Select(o => {
@@ -178,7 +180,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return (from c in _context.Customers
                     join o in _context.Orders on c.Id equals o.CustomerId into orderGroup
                     from o in orderGroup.DefaultIfEmpty()
-                    where !c.IsDeleted
+                    where !c.IsDeleted &&
+                        ((c.RoleEntity != null && c.RoleEntity.Name == CustomerRoles.Customer) ||
+                         (c.RoleEntity == null && c.Role == CustomerRoles.Customer))
                     group o by new
                     {
                         c.Id,

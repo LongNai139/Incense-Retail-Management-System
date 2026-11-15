@@ -3,6 +3,7 @@ using System.Text;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models.Reports;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
+using SV22T1080045.Shop.DomainModels;
 
 namespace SV22T1080045.Shop.BusinessLayers.Services
 {
@@ -134,6 +135,9 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             DateTime end,
             string period)
         {
+            // Chỉ đơn Hoàn thành (Status = OrderStatuses.Completed) mới tính doanh thu — khớp Summary.Revenue.
+            // OrderRows chứa mọi trạng thái cho bảng "Đơn hàng trong kỳ".
+            var completedOrders = orders.Where(o => o.Status == OrderStatuses.Completed).ToList();
             var points = new List<RevenueReportPoint>();
             if (period == "day")
             {
@@ -141,7 +145,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 {
                     var bucketStart = start.AddHours(hour);
                     var bucketEnd = bucketStart.AddHours(3);
-                    var bucket = orders.Where(o => o.OrderDate >= bucketStart && o.OrderDate < bucketEnd).ToList();
+                    var bucket = completedOrders.Where(o => o.OrderDate >= bucketStart && o.OrderDate < bucketEnd).ToList();
                     points.Add(new RevenueReportPoint
                     {
                         Label = $"{hour:00}:00-{bucketEnd.Hour:00}:00",
@@ -155,7 +159,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 for (var day = start.Date; day < end.Date; day = day.AddDays(1))
                 {
                     var nextDay = day.AddDays(1);
-                    var bucket = orders.Where(o => o.OrderDate >= day && o.OrderDate < nextDay).ToList();
+                    var bucket = completedOrders.Where(o => o.OrderDate >= day && o.OrderDate < nextDay).ToList();
                     points.Add(new RevenueReportPoint
                     {
                         Label = day.ToString("dd/MM", CultureInfo.GetCultureInfo("vi-VN")),

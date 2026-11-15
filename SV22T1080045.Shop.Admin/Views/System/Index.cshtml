@@ -52,7 +52,7 @@
                 <div>
                     <div class="management-kicker">Hệ thống</div>
                     <h1>Quản lý tài khoản &amp; phân quyền</h1>
-                    <p>Quản lý tài khoản, vai trò và quyền nghiệp vụ. Các thay đổi quyền có hiệu lực sau lần đăng nhập tiếp theo.</p>
+                    <p>Quản lý tài khoản, vai trò và quyền nghiệp vụ. Các thay đổi quyền có hiệu lực ở lần yêu cầu tiếp theo.</p>
                 </div>
                 <div class="management-actions">
                     @if (Model.CanViewManagement)
@@ -65,12 +65,6 @@
                     }
                 </div>
             </section>
-
-            @if (TempData["SystemMessage"] is string message)
-            {
-                var isSuccess = TempData["SystemMessageSuccess"] as bool? ?? false;
-                <div class="system-toast @(isSuccess ? "success" : "error")">@message</div>
-            }
 
             <section class="admin-section" id="accounts">
                 <div class="admin-section-head">

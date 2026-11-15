@@ -24,7 +24,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
             if (!voucher.IsValid(orderAmount))
             {
-                if (voucher.ExpiresAt.HasValue && voucher.ExpiresAt.Value < DateTime.Now)
+                if (voucher.ExpiresAt.HasValue && voucher.ExpiresAt.Value < DateTime.Today)
                     return new VoucherApplyResult { Message = "Mã giảm giá đã hết hạn." };
                 if (voucher.MaxUsage.HasValue && voucher.UsedCount >= voucher.MaxUsage.Value)
                     return new VoucherApplyResult { Message = "Mã giảm giá đã được dùng hết." };

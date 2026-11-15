@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SV22T1080045.Shop.Admin.Extensions;
 using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.Abstractions.Models.System;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models.ViewModels.System;
-using System.Security.Claims;
 
-namespace SV22T1080045.Shop.Controllers;
+namespace SV22T1080045.Shop.Admin.Controllers;
 
 [Authorize]
 public class SystemController : Controller
@@ -65,8 +65,7 @@ public class SystemController : Controller
             Password = form.Password
         }, GetCurrentUserId());
 
-        TempData["SystemMessage"] = result.Message;
-        TempData["SystemMessageSuccess"] = result.Success;
+        TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Index), null, new
         {
             editAccountId = result.Success && form.Id <= 0 ? result.AccountId : form.Id > 0 ? form.Id : (int?)null
@@ -79,8 +78,7 @@ public class SystemController : Controller
     public IActionResult ResetPassword(int accountId, string newPassword)
     {
         var result = _systemService.ResetPassword(accountId, newPassword, GetCurrentUserId());
-        TempData["SystemMessage"] = result.Message;
-        TempData["SystemMessageSuccess"] = result.Success;
+        TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Index), null, new { editAccountId = accountId }, "accounts");
     }
 
@@ -90,8 +88,7 @@ public class SystemController : Controller
     public IActionResult UpdateRole(int accountId, string role)
     {
         var result = _systemService.UpdateAccountRole(accountId, role, GetCurrentUserId());
-        TempData["SystemMessage"] = result.Message;
-        TempData["SystemMessageSuccess"] = result.Success;
+        TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Index), null, null, "permissions");
     }
 
@@ -102,8 +99,7 @@ public class SystemController : Controller
         {
             var success = _permissionAdministrationService.SaveRolePermissions(
                 roleId, permissionIds ?? new List<int>(), GetCurrentUserId(), out var message);
-            TempData["SystemMessage"] = message;
-            TempData["SystemMessageSuccess"] = success;
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(Index), null, new { permissionRoleId = roleId }, "permissions");
         }
 
@@ -127,8 +123,7 @@ public class SystemController : Controller
                     case "Inherit":
                         continue;
                     default:
-                        TempData["SystemMessage"] = "Có lựa chọn quyền riêng không hợp lệ.";
-                        TempData["SystemMessageSuccess"] = false;
+                        TempData["ErrorMessage"] = "Có lựa chọn quyền riêng không hợp lệ.";
                         return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "permissions");
                 }
 
@@ -142,8 +137,7 @@ public class SystemController : Controller
 
             var success = _permissionAdministrationService.SaveUserOverrides(
                 userId, overrides, GetCurrentUserId(), out var message);
-            TempData["SystemMessage"] = message;
-            TempData["SystemMessageSuccess"] = success;
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "permissions");
         }
 
@@ -159,8 +153,7 @@ public class SystemController : Controller
                 DisplayName = form.DisplayName,
                 Description = form.Description
             }, out var message);
-            TempData["SystemMessage"] = message;
-            TempData["SystemMessageSuccess"] = success;
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(Index), null, null, "permissions");
         }
 
@@ -170,8 +163,7 @@ public class SystemController : Controller
         public IActionResult DeleteRole(int roleId)
         {
             var success = _permissionAdministrationService.DeleteRole(roleId, out var message);
-            TempData["SystemMessage"] = message;
-            TempData["SystemMessageSuccess"] = success;
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(Index), null, null, "permissions");
         }
 
@@ -188,8 +180,7 @@ public class SystemController : Controller
                 Description = form.Description,
                 Module = form.Module
             }, out var message);
-            TempData["SystemMessage"] = message;
-            TempData["SystemMessageSuccess"] = success;
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(Index), null, null, "permission-catalog");
         }
 
@@ -199,8 +190,7 @@ public class SystemController : Controller
         public IActionResult DeletePermission(int permissionId)
         {
             var success = _permissionAdministrationService.DeletePermission(permissionId, out var message);
-            TempData["SystemMessage"] = message;
-            TempData["SystemMessageSuccess"] = success;
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(Index), null, null, "permission-catalog");
         }
 
@@ -343,9 +333,5 @@ public class SystemController : Controller
         IsCurrentUser = data.Id == currentUserId
     };
 
-    private int GetCurrentUserId()
-    {
-        var claim = User.FindFirst("CustomerId") ?? User.FindFirst(ClaimTypes.NameIdentifier);
-        return claim != null && int.TryParse(claim.Value, out var id) ? id : 0;
-    }
+    private int GetCurrentUserId() => User.GetUserId() ?? 0;
 }
