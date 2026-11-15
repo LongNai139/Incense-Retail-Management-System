@@ -16,5 +16,6 @@ namespace SV22T1080045.Shop.Payments.MoMo
         public string Message { get; set; } = "";
         public long TransId { get; set; }
         public string? RequestId { get; set; }
+        public decimal Amount { get; set; }
     }
 }

@@ -10,8 +10,8 @@
     ViewData["Title"] = "Quản lý đơn hàng";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
-    string StatusText(int status) => status switch { 1 => "Chờ xử lý", 2 => "Đang chuẩn bị", 3 => "Đang giao", 4 => "Hoàn thành", -1 => "Đã hủy", _ => "Khác" };
-    string StatusClass(int status) => status switch { 1 => "status-pending", 2 => "status-ready", 3 => "status-shipped", 4 => "status-done", -1 => "status-cancel", _ => "status-ready" };
+    string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
+    string StatusClass(int status) => status switch { OrderStatuses.Pending => "status-pending", OrderStatuses.Preparing => "status-ready", OrderStatuses.Delivering => "status-shipped", OrderStatuses.Completed => "status-done", OrderStatuses.Cancelled => "status-cancel", _ => "status-ready" };
 }
 
 <section class="management-hero">
@@ -34,11 +34,11 @@
         </div>
         <div class="order-filters">
             <a class="admin-btn status-filter @(Model.CurrentStatus == null ? "active" : "")" asp-action="Orders" asp-route-status="">Tất cả</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == 1 ? "active" : "")" asp-action="Orders" asp-route-status="1">Chờ xử lý</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == 2 ? "active" : "")" asp-action="Orders" asp-route-status="2">Đang chuẩn bị</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == 3 ? "active" : "")" asp-action="Orders" asp-route-status="3">Đang giao</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == 4 ? "active" : "")" asp-action="Orders" asp-route-status="4">Hoàn thành</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == -1 ? "active" : "")" asp-action="Orders" asp-route-status="-1">Đã hủy</a>
+            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Pending ? "active" : "")" asp-action="Orders" asp-route-status="1">Chờ xử lý</a>
+            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Preparing ? "active" : "")" asp-action="Orders" asp-route-status="2">Đang chuẩn bị</a>
+            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Delivering ? "active" : "")" asp-action="Orders" asp-route-status="3">Đang giao</a>
+            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Completed ? "active" : "")" asp-action="Orders" asp-route-status="4">Hoàn thành</a>
+            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Cancelled ? "active" : "")" asp-action="Orders" asp-route-status="-1">Đã hủy</a>
         </div>
     </div>
 
@@ -52,7 +52,7 @@
                             <th>Khách hàng</th>
                             <th>Sản phẩm</th>
                             <th>Số lượng</th>
-                            <th>Tổng tiền</th>
+                            <th class="adm-num">Tổng tiền</th>
                             <th>Trạng thái</th>
                             <th>Ngày đặt</th>
                         </tr>
@@ -66,8 +66,8 @@
                                     <td>@order.OrderCode</td>
                                     <td>@(order.IsGuest ? "Khách vãng lai" : order.CustomerName)</td>
                                     <td>@order.ProductTypeCount món</td>
-                                    <td>@order.ItemCount</td>
-                                    <td>@FormatMoney(order.TotalAmount)</td>
+                                    <td class="adm-num">@order.ItemCount</td>
+                                    <td class="adm-num">@FormatMoney(order.TotalAmount)</td>
                                     <td><span class="status-badge @StatusClass(order.Status)">@StatusText(order.Status)</span></td>
                                     <td>@order.OrderDate.ToString("dd/MM/yyyy")</td>
                                 </tr>
@@ -127,11 +127,11 @@
                 </div>
             }
 
-            <div class="admin-workflow-note" style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-left: 4px solid #c9a961; border-radius: 4px;">
-                <div style="font-weight: 600; color: #333; margin-bottom: 8px;"><i class="fa-solid fa-info-circle"></i> Phân chia trách nhiệm</div>
-                <div style="color: #666; font-size: 0.9em; line-height: 1.5;">
+            <div class="admin-workflow-note" style="margin-top: 20px; padding: 15px; background: var(--wood-darker); border-left: 4px solid var(--gold-primary); border-radius: 4px;">
+                <div style="font-weight: 600; color: var(--cream-warm); margin-bottom: 8px;"><i class="fa-solid fa-info-circle"></i> Phân chia trách nhiệm</div>
+                <div style="color: var(--cream-dim); font-size: 0.9em; line-height: 1.5;">
                     <strong>Admin:</strong> Xem và kiểm tra thông tin đơn hàng.<br>
-                    <strong>Staff:</strong> Xử lý xác nhận/hủy đơn hàng trong trang <a href="/Staff" style="color: #c9a961; text-decoration: underline;">Staff Dashboard</a>.
+                    <strong>Staff:</strong> Xử lý xác nhận/hủy đơn hàng trong trang <a asp-controller="Staff" asp-action="Index" style="color: var(--gold-bright); text-decoration: underline;">Staff Dashboard</a>.
                 </div>
             </div>
         </div>
@@ -218,7 +218,7 @@
                     '<div class="summary-row total"><span>Tổng thanh toán:</span><span>' + formatMoneyVnd(data.order.totalAmount) + '</span></div>' +
                     '</div>' +
                     '<div class="order-actions">' +
-                    '<div class="admin-note" style="color: #666; font-size: 0.9em; font-style: italic; padding: 8px 0;">Các tác vụ xác nhận/hủy đơn được thực hiện bởi nhân viên (Staff)</div>' +
+                    '<div class="admin-note" style="color: var(--cream-dim); font-size: 0.9em; font-style: italic; padding: 8px 0;">Các tác vụ xác nhận/hủy đơn được thực hiện bởi nhân viên (Staff)</div>' +
                     '</div>';
             }
 

@@ -13,7 +13,8 @@ namespace SV22T1080045.Shop.Payments.MoMo
             string ipnUrl,
             CancellationToken cancellationToken = default);
 
-        MoMoIpnResult ReadIpn(IQueryCollection query);
+        // IPN: MoMo POST JSON body (không phải query string)
+        MoMoIpnResult ReadIpnBody(string jsonBody);
         MoMoIpnResult ReadReturn(IQueryCollection query);
     }
 }

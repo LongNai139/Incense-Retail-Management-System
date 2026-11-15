@@ -1,31 +1,33 @@
+using SV22T1080045.Shop.DomainModels;
+
 namespace SV22T1080045.Shop.Models
 {
     public static class OrderStatusLabels
     {
         public static string GetStatusText(int status) => status switch
         {
-            1 => "Chờ xử lý",
-            2 => "Đang chuẩn bị",
-            3 => "Đang giao",
-            4 => "Hoàn thành",
-            -1 => "Đã hủy",
+            OrderStatuses.Pending => "Chờ xử lý",
+            OrderStatuses.Preparing => "Đang chuẩn bị",
+            OrderStatuses.Delivering => "Đang giao",
+            OrderStatuses.Completed => "Hoàn thành",
+            OrderStatuses.Cancelled => "Đã hủy",
             _ => "Khác"
         };
 
         public static string GetPaymentStatusText(int paymentStatus) => paymentStatus switch
         {
-            1 => "Đã thanh toán",
-            2 => "Thanh toán thất bại",
-            3 => "Đã thanh toán một phần",
-            4 => "Chờ xác minh thanh toán",
+            OrderPaymentStatuses.Paid => "Đã thanh toán",
+            OrderPaymentStatuses.Failed => "Thanh toán thất bại",
+            OrderPaymentStatuses.PartiallyPaid => "Đã thanh toán một phần",
+            OrderPaymentStatuses.PendingVerification => "Chờ xác minh thanh toán",
             _ => "Chưa thanh toán"
         };
 
         public static string GetPaymentMethodText(int paymentMethod) => paymentMethod switch
         {
-            2 => "VNPay",
-            3 => "MoMo",
-            4 => "Chuyển khoản QR",
+            OrderPaymentMethods.VnPay => "VNPay",
+            OrderPaymentMethods.MoMo => "MoMo",
+            OrderPaymentMethods.QrTransfer => "Chuyển khoản QR",
             _ => "Thanh toán khi nhận hàng (COD)"
         };
 
@@ -34,11 +36,11 @@ namespace SV22T1080045.Shop.Models
         /// <summary>Thứ tự bước hiển thị trên timeline (giống app sàn TMĐT).</summary>
         public static IReadOnlyList<(int StatusValue, string Label)> TimelineSteps { get; } =
         [
-            (1, "Đơn đã đặt"),
-            (1, "Chờ cửa hàng xác nhận"),
-            (2, "Đang chuẩn bị hàng"),
-            (3, "Đang giao hàng"),
-            (4, "Giao thành công")
+            (OrderStatuses.Pending, "Đơn đã đặt"),
+            (OrderStatuses.Pending, "Chờ cửa hàng xác nhận"),
+            (OrderStatuses.Preparing, "Đang chuẩn bị hàng"),
+            (OrderStatuses.Delivering, "Đang giao hàng"),
+            (OrderStatuses.Completed, "Giao thành công")
         ];
 
         public static string GetTimelineState(int orderStatus, int stepIndex)
@@ -46,10 +48,10 @@ namespace SV22T1080045.Shop.Models
             if (stepIndex == 0)
                 return "done";
 
-            if (orderStatus == -1)
+            if (orderStatus == OrderStatuses.Cancelled)
                 return "cancelled";
 
-            if (orderStatus >= 4)
+            if (orderStatus >= OrderStatuses.Completed)
                 return "done";
 
             var requiredStatus = stepIndex;
@@ -69,7 +71,7 @@ namespace SV22T1080045.Shop.Models
             for (var i = 0; i < steps.Count; i++)
             {
                 var label = steps[i].Label;
-                if (orderStatus == -1 && i == steps.Count - 1)
+                if (orderStatus == OrderStatuses.Cancelled && i == steps.Count - 1)
                     label = "Đơn đã hủy";
 
                 result.Add(new OrderTimelineStepViewModel

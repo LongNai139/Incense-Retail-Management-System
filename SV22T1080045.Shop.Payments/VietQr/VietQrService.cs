@@ -25,7 +25,10 @@ namespace SV22T1080045.Shop.Payments.VietQr
                 ? orderCode
                 : request.TransferContent.Trim();
 
-            var amount = (long)Math.Round(request.Amount, 0, MidpointRounding.AwayFromZero);
+            if (request.Amount <= 0 || request.Amount != decimal.Truncate(request.Amount))
+                throw new InvalidOperationException("Số tiền QR phải là số nguyên dương (VND).");
+
+            var amount = (long)request.Amount;
             var template = string.IsNullOrWhiteSpace(_options.Template) ? "compact2" : _options.Template.Trim();
             var baseUrl = _options.ImageBaseUrl.TrimEnd('/');
             var path = $"{baseUrl}/{_options.BankId}-{_options.AccountNumber}-{template}.png";

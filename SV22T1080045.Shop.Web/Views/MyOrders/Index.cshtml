@@ -1,4 +1,5 @@
 @model SV22T1080045.Shop.Models.ViewModels.Orders.MyOrdersViewModel
+@using SV22T1080045.Shop.DomainModels
 @{
     ViewData["Title"] = "Lịch sử mua hàng";
     var totalOrders = Model.Orders.Count;
@@ -65,7 +66,7 @@
                         <div class="orders-grid">
                             @foreach (var order in Model.ActiveOrders)
                             {
-                                var badgeClass = order.Status >= 2 ? "status-shipping" : "status-pending";
+                                var badgeClass = order.Status >= OrderStatuses.Preparing ? "status-shipping" : "status-pending";
                                 <article class="order-list-card order-card-modern">
                                     <div class="order-list-card-head">
                                         <div>

@@ -50,8 +50,8 @@ namespace SV22T1080045.Shop.Controllers
                 statusText = OrderStatusLabels.GetStatusText(order.Status),
                 paymentStatus = order.PaymentStatus,
                 paymentStatusText = OrderStatusLabels.GetPaymentStatusText(order.PaymentStatus),
-                isCancelled = order.Status == -1,
-                isCompleted = order.Status == 4,
+                isCancelled = order.Status == OrderStatuses.Cancelled,
+                isCompleted = order.Status == OrderStatuses.Completed,
                 canPoll = order.Status is not (4 or -1),
                 timeline = OrderStatusLabels.BuildTimeline(order.Status)
             });

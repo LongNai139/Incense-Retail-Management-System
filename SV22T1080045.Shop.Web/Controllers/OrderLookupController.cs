@@ -5,12 +5,17 @@ using SV22T1080045.Shop.BusinessLayers;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.Models.Requests.Auth;
+using SV22T1080045.Shop.Services;
 
 namespace SV22T1080045.Shop.Controllers
 {
     public class OrderLookupController : Controller
     {
         private const string VerifiedPhoneSessionKey = "verified_phone";
+
+        // Rate-limit gửi OTP theo IP: tối đa 10 lần / 10 phút (bổ sung cooldown 60s theo SĐT)
+        private const int OtpSendLimitPerWindow = 10;
+        private static readonly TimeSpan OtpSendWindow = TimeSpan.FromMinutes(10);
 
         private readonly IGuestOrderService _guestOrderService;
         private readonly IOrderService _orderService;
@@ -32,8 +37,12 @@ namespace SV22T1080045.Shop.Controllers
         }
 
         [HttpPost]
-        public IActionResult SendOtp([FromBody] SendOtpRequest req)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendOtp([FromBody] SendOtpRequest req)
         {
+            if (IsOtpSendRateLimited())
+                return Json(new { success = false, message = "Quá nhiều yêu cầu. Vui lòng thử lại sau." });
+
             if (!ModelState.IsValid)
                 return Json(new { success = false, message = "Số điện thoại không hợp lệ." });
 
@@ -50,7 +59,7 @@ namespace SV22T1080045.Shop.Controllers
                 return Json(new { success = false, message = "Vui lòng chờ 60 giây trước khi gửi lại." });
             }
 
-            var ok = _otpService.Send(req.Phone, OtpPurpose.OrderLookup);
+            var ok = await _otpService.Send(req.Phone, OtpPurpose.OrderLookup);
             if (ok)
                 HttpContext.Session.SetString(sessionKey, DateTime.Now.ToString("o"));
 
@@ -62,6 +71,7 @@ namespace SV22T1080045.Shop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Verify([FromBody] VerifyOtpRequest req)
         {
             if (!ModelState.IsValid)
@@ -77,6 +87,7 @@ namespace SV22T1080045.Shop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult ClearVerification()
         {
             HttpContext.Session.Remove(VerifiedPhoneSessionKey);
@@ -109,6 +120,12 @@ namespace SV22T1080045.Shop.Controllers
             });
 
             return Json(result);
+        }
+
+        private bool IsOtpSendRateLimited()
+        {
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            return !IpRateLimiter.TryAcquire($"otp_send_lookup_{ip}", OtpSendLimitPerWindow, OtpSendWindow);
         }
     }
 }

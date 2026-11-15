@@ -1,7 +1,9 @@
+@using SV22T1080045.Shop.DomainModels
 @{
     ViewData["Title"] = "Tra cứu đơn hàng";
     var verifiedPhone = ViewBag.VerifiedPhone as string;
     var infoMessage = ViewBag.InfoMessage as string;
+    string MaskPhone(string? phone) => string.IsNullOrWhiteSpace(phone) ? "" : phone.Length > 7 ? phone[..4] + "***" + phone[^3..] : phone;
 }
 
 @section Styles {
@@ -23,6 +25,7 @@
             }
 
             <div id="lookupAuthPanel" class="@(string.IsNullOrEmpty(verifiedPhone) ? null : "d-none")">
+                @Html.AntiForgeryToken()
                 <div class="form-grid mb-3">
                     <div>
                         <label class="form-label-soft" for="phoneInput">Số điện thoại</label>
@@ -33,10 +36,10 @@
                     </div>
                     <div>
                         <label class="form-label-soft" for="otpInput">Mã OTP</label>
-                        <input type="text" id="otpInput" class="commerce-input" maxlength="6" inputmode="numeric" placeholder="6 chữ số" />
+                        <input type="text" id="otpInput" class="commerce-input" maxlength="6" inputmode="numeric" placeholder="6 chữ số" disabled />
                     </div>
                     <div class="d-flex align-items-end">
-                        <button type="button" id="verifyOtpBtn" class="commerce-btn primary w-100">Xác thực</button>
+                        <button type="button" id="verifyOtpBtn" class="commerce-btn primary w-100" disabled>Xác thực</button>
                     </div>
                 </div>
                 <div id="lookupMessage" class="lookup-hint"></div>
@@ -47,12 +50,23 @@
                     <div>
                         <div class="fw-semibold">Đơn hàng của bạn</div>
                         <div class="small text-secondary" id="verifiedPhoneLabel">
-                            @(string.IsNullOrEmpty(verifiedPhone) ? "" : $"SĐT: {verifiedPhone}")
+                            @(string.IsNullOrEmpty(verifiedPhone) ? "" : $"SĐT: {MaskPhone(verifiedPhone)}")
                         </div>
                     </div>
                     <button type="button" id="changePhoneBtn" class="commerce-btn secondary">Đổi số điện thoại</button>
                 </div>
+                <div class="order-toolbar">
+                    <input type="search" id="orderSearchInput" class="commerce-input" placeholder="Tìm theo mã đơn..." />
+                    <select id="orderStatusFilter" class="catalog-select">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="pending">Chờ xử lý</option>
+                        <option value="shipping">Đang giao</option>
+                        <option value="done">Hoàn thành</option>
+                        <option value="cancel">Đã hủy</option>
+                    </select>
+                </div>
                 <div id="ordersContainer"></div>
+                <div id="ordersPager" class="order-pager"></div>
             </div>
 
             <div class="mt-4 pt-3 border-top">
@@ -87,10 +101,17 @@
                 lookupMessage.textContent = text;
             }
 
+            function antiForgeryToken() {
+                return document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            }
+
             async function postJson(url, data) {
                 const response = await fetch(url, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': antiForgeryToken()
+                    },
                     body: JSON.stringify(data)
                 });
                 return response.json();
@@ -99,7 +120,7 @@
             function showOrdersPanel(phone) {
                 authPanel?.classList.add('d-none');
                 ordersPanel?.classList.remove('d-none');
-                if (verifiedPhoneLabel) verifiedPhoneLabel.textContent = 'SĐT: ' + phone;
+                if (verifiedPhoneLabel) verifiedPhoneLabel.textContent = 'SĐT: ' + maskPhone(phone);
             }
 
             function showAuthPanel() {
@@ -107,34 +128,42 @@
                 authPanel?.classList.remove('d-none');
             }
 
-            function statusBadgeClass(status) {
-                if (status === 4) return 'status-done';
-                if (status === -1) return 'status-cancel';
-                if (status >= 2) return 'status-shipping';
-                return 'status-pending';
+            const orderSearchInput = document.getElementById('orderSearchInput');
+            const orderStatusFilter = document.getElementById('orderStatusFilter');
+            const ordersPager = document.getElementById('ordersPager');
+            const PAGE_SIZE = 5;
+            let allOrders = [];
+            let currentPage = 1;
+
+            function statusGroup(status) {
+                if (status === @(OrderStatuses.Completed)) return 'done';
+                if (status === @(OrderStatuses.Cancelled)) return 'cancel';
+                if (status >= @(OrderStatuses.Preparing)) return 'shipping';
+                return 'pending';
             }
 
-            async function loadOrders() {
-                const response = await fetch('@Url.Action("OrdersJson", "OrderLookup")');
-                const data = await response.json();
+            function statusBadgeClass(status) {
+                const group = statusGroup(status);
+                return group === 'done' ? 'status-done' : group === 'cancel' ? 'status-cancel' : group === 'shipping' ? 'status-shipping' : 'status-pending';
+            }
 
-                if (data.error) {
-                    showAuthPanel();
-                    ordersContainer.innerHTML = '';
-                    return;
-                }
+            function fmtDate(iso) {
+                const d = new Date(iso);
+                const p = n => String(n).padStart(2, '0');
+                return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+            }
 
-                if (!data.length) {
-                    ordersContainer.innerHTML = '<div class="lookup-empty">Không tìm thấy đơn hàng nào cho số điện thoại này.</div>';
-                    return;
-                }
+            function maskPhone(phone) {
+                return phone && phone.length > 7 ? phone.slice(0, 4) + '***' + phone.slice(-3) : phone;
+            }
 
-                ordersContainer.innerHTML = data.map(order => `
+            function orderCard(order) {
+                return `
                     <article class="order-list-card">
                         <div class="order-list-card-head">
                             <div>
                                 <div class="order-list-code">${order.orderCode}</div>
-                                <div class="order-list-meta">${new Date(order.orderDate).toLocaleString('vi-VN')} · ${order.itemCount} sản phẩm</div>
+                                <div class="order-list-meta">${fmtDate(order.orderDate)} · ${order.itemCount} sản phẩm</div>
                             </div>
                             <span class="order-status-pill ${statusBadgeClass(order.status)}">${order.statusText}</span>
                         </div>
@@ -142,31 +171,136 @@
                             <strong class="order-list-amount">${Number(order.total).toLocaleString('vi-VN')}đ</strong>
                             <a href="${order.trackUrl}" class="commerce-btn primary">Theo dõi đơn</a>
                         </div>
-                    </article>
-                `).join('');
+                    </article>`;
+            }
+
+            function renderOrders() {
+                const keyword = (orderSearchInput?.value || '').trim().toLowerCase();
+                const status = orderStatusFilter?.value || '';
+                const filtered = allOrders.filter(order =>
+                    (!status || statusGroup(order.status) === status) &&
+                    (!keyword || (order.orderCode || '').toLowerCase().includes(keyword)));
+
+                const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+                currentPage = Math.min(currentPage, totalPages);
+                const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+                ordersContainer.innerHTML = pageItems.length
+                    ? pageItems.map(orderCard).join('')
+                    : '<div class="lookup-empty">Không tìm thấy đơn hàng phù hợp.</div>';
+
+                ordersPager.innerHTML = totalPages > 1 ? `
+                    <button type="button" class="catalog-page-btn" ${currentPage <= 1 ? 'disabled' : ''} data-page="${currentPage - 1}">‹</button>
+                    ${Array.from({ length: totalPages }, (_, i) => `<button type="button" class="catalog-page-btn ${i + 1 === currentPage ? 'active' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}
+                    <button type="button" class="catalog-page-btn" ${currentPage >= totalPages ? 'disabled' : ''} data-page="${currentPage + 1}">›</button>` : '';
+            }
+
+            ordersPager?.addEventListener('click', event => {
+                const btn = event.target.closest('.catalog-page-btn');
+                if (!btn || btn.disabled) return;
+                currentPage = Number(btn.dataset.page);
+                renderOrders();
+            });
+            orderSearchInput?.addEventListener('input', () => { currentPage = 1; renderOrders(); });
+            orderStatusFilter?.addEventListener('change', () => { currentPage = 1; renderOrders(); });
+
+            async function loadOrders() {
+                const response = await fetch('@Url.Action("OrdersJson", "OrderLookup")');
+                const data = await response.json();
+
+                if (data.error) {
+                    showAuthPanel();
+                    allOrders = [];
+                    renderOrders();
+                    return;
+                }
+
+                allOrders = data || [];
+                currentPage = 1;
+                if (!allOrders.length) {
+                    ordersContainer.innerHTML = '<div class="lookup-empty">Không tìm thấy đơn hàng nào cho số điện thoại này.</div>';
+                    ordersPager.innerHTML = '';
+                    return;
+                }
+                renderOrders();
+            }
+
+            let resendTimer = null;
+            function startResendCountdown(seconds = 60) {
+                clearInterval(resendTimer);
+                let left = seconds;
+                sendOtpBtn.disabled = true;
+                sendOtpBtn.textContent = `Gửi lại sau ${left}s`;
+                resendTimer = setInterval(() => {
+                    left -= 1;
+                    if (left <= 0) {
+                        clearInterval(resendTimer);
+                        sendOtpBtn.disabled = false;
+                        sendOtpBtn.textContent = 'Gửi mã OTP';
+                    } else {
+                        sendOtpBtn.textContent = `Gửi lại sau ${left}s`;
+                    }
+                }, 1000);
             }
 
             sendOtpBtn?.addEventListener('click', async () => {
                 const phone = phoneInput.value.trim();
-                const result = await postJson('@Url.Action("SendOtp", "OrderLookup")', { phone });
-                setMessage(result.message, !result.success);
+                sendOtpBtn.disabled = true;
+                const oldText = sendOtpBtn.textContent;
+                sendOtpBtn.textContent = 'Đang gửi…';
+                try {
+                    const result = await postJson('@Url.Action("SendOtp", "OrderLookup")', { phone });
+                    setMessage(result.message, !result.success);
+                    if (result.success) {
+                        otpInput.disabled = false;
+                        verifyOtpBtn.disabled = false;
+                        otpInput.focus();
+                        startResendCountdown();
+                    } else {
+                        sendOtpBtn.disabled = false;
+                        sendOtpBtn.textContent = oldText;
+                    }
+                } catch {
+                    setMessage('Có lỗi kết nối, vui lòng thử lại.', true);
+                    sendOtpBtn.disabled = false;
+                    sendOtpBtn.textContent = oldText;
+                }
             });
 
             verifyOtpBtn?.addEventListener('click', async () => {
                 const phone = phoneInput.value.trim();
                 const code = otpInput.value.trim();
-                const result = await postJson('@Url.Action("Verify", "OrderLookup")', { phone, code });
-                setMessage(result.message ?? (result.success ? 'Xác thực thành công.' : 'Xác thực thất bại.'), !result.success);
-                if (result.success) {
-                    showOrdersPanel(phone);
-                    await loadOrders();
+                verifyOtpBtn.disabled = true;
+                const oldText = verifyOtpBtn.textContent;
+                verifyOtpBtn.textContent = 'Đang xác thực…';
+                try {
+                    const result = await postJson('@Url.Action("Verify", "OrderLookup")', { phone, code });
+                    setMessage(result.message ?? (result.success ? 'Xác thực thành công.' : 'Xác thực thất bại.'), !result.success);
+                    if (result.success) {
+                        showOrdersPanel(phone);
+                        await loadOrders();
+                    }
+                } catch {
+                    setMessage('Có lỗi kết nối, vui lòng thử lại.', true);
+                } finally {
+                    verifyOtpBtn.disabled = false;
+                    verifyOtpBtn.textContent = oldText;
                 }
             });
 
             changePhoneBtn?.addEventListener('click', async () => {
-                await fetch('@Url.Action("ClearVerification", "OrderLookup")', { method: 'POST' });
+                await fetch('@Url.Action("ClearVerification", "OrderLookup")', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': antiForgeryToken() }
+                });
                 showAuthPanel();
-                ordersContainer.innerHTML = '';
+                allOrders = [];
+                renderOrders();
+                otpInput.disabled = true;
+                verifyOtpBtn.disabled = true;
+                clearInterval(resendTimer);
+                sendOtpBtn.disabled = false;
+                sendOtpBtn.textContent = 'Gửi mã OTP';
                 setMessage('Nhập số điện thoại mới và xác thực OTP.', false);
             });
 

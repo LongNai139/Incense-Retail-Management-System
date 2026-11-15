@@ -188,6 +188,10 @@
 @section Scripts {
     <script>
         (() => {
+            // Đơn đã đặt thành công → xóa nháp thông tin giao hàng để lần
+            // checkout sau không bị điền lại dữ liệu cũ.
+            try { localStorage.removeItem('checkout_shipping_draft'); } catch (e) { }
+
             const toast = document.getElementById('successToast');
             function showToast(message) {
                 if (!toast) return;

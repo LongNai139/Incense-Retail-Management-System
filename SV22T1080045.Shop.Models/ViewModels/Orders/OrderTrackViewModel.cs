@@ -1,3 +1,4 @@
+using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models.ViewModels.Checkout;
 
 namespace SV22T1080045.Shop.Models.ViewModels.Orders
@@ -19,7 +20,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Orders
         public decimal DiscountAmount { get; set; }
         public decimal FinalAmount { get; set; }
         public string? VoucherCode { get; set; }
-        public bool IsCancelled => Status == -1;
+        public bool IsCancelled => Status == OrderStatuses.Cancelled;
         public IReadOnlyList<OrderTimelineStepViewModel> Timeline { get; set; } = Array.Empty<OrderTimelineStepViewModel>();
         public List<CheckoutOrderDetailViewModel> Details { get; set; } = new();
         public bool CanPoll => Status is not (4 or -1);
@@ -37,7 +38,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Orders
         public string TrackUrl { get; set; } = "";
         public IReadOnlyList<OrderTimelineStepViewModel> Timeline { get; set; } = Array.Empty<OrderTimelineStepViewModel>();
         public bool CanTrack => Status is not (4 or -1);
-        public bool CanReorder => Status == 4;
+        public bool CanReorder => Status == OrderStatuses.Completed;
     }
 
     public class MyOrdersViewModel
@@ -46,7 +47,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Orders
         public bool IsGuestLookup { get; set; }
         public string LookupPhone { get; set; } = "";
         public IReadOnlyList<OrderListItemViewModel> ActiveOrders => Orders.Where(o => o.CanTrack).ToList();
-        public IReadOnlyList<OrderListItemViewModel> CompletedOrders => Orders.Where(o => o.Status == 4).ToList();
-        public IReadOnlyList<OrderListItemViewModel> ClosedOrders => Orders.Where(o => o.Status == -1).ToList();
+        public IReadOnlyList<OrderListItemViewModel> CompletedOrders => Orders.Where(o => o.Status == OrderStatuses.Completed).ToList();
+        public IReadOnlyList<OrderListItemViewModel> ClosedOrders => Orders.Where(o => o.Status == OrderStatuses.Cancelled).ToList();
     }
 }

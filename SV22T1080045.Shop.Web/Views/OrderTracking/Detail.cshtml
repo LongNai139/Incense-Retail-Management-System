@@ -1,4 +1,5 @@
 @model SV22T1080045.Shop.Models.ViewModels.Orders.OrderTrackViewModel
+@using SV22T1080045.Shop.DomainModels
 @{
     ViewData["Title"] = $"Theo dõi {Model.OrderCode}";
     var hasCustomerId = ViewBag.HasCustomerId is bool cid && cid;
@@ -23,7 +24,7 @@
                     <div class="track-meta">Đặt lúc @Model.OrderDate.ToString("dd/MM/yyyy HH:mm")</div>
                 </div>
                 <div class="text-end">
-                    <span class="order-status-pill @(Model.IsCancelled ? "status-cancel" : Model.Status >= 4 ? "status-done" : Model.Status >= 2 ? "status-shipping" : "status-pending")" id="trackStatusPill">
+                    <span class="order-status-pill @(Model.IsCancelled ? "status-cancel" : Model.Status >= OrderStatuses.Completed ? "status-done" : Model.Status >= OrderStatuses.Preparing ? "status-shipping" : "status-pending")" id="trackStatusPill">
                         @Model.StatusText
                     </span>
                     <div class="track-poll-hint" id="pollHint">
@@ -139,9 +140,9 @@
             const progressFill = document.getElementById('trackProgressFill');
 
             function statusBadgeClass(status) {
-                if (status === 4) return 'status-done';
-                if (status === -1) return 'status-cancel';
-                if (status >= 2) return 'status-shipping';
+                if (status === @(OrderStatuses.Completed)) return 'status-done';
+                if (status === @(OrderStatuses.Cancelled)) return 'status-cancel';
+                if (status >= @(OrderStatuses.Preparing)) return 'status-shipping';
                 return 'status-pending';
             }
 

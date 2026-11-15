@@ -1,11 +1,18 @@
 @model SV22T1080045.Shop.Models.ViewModels.Checkout.CheckoutViewModel
+@using SV22T1080045.Shop.DomainModels
 @{
     ViewData["Title"] = "Thanh toán";
     var input = Model.Input;
-    var paymentMethod = input.PaymentMethod is 1 or 2 or 3 or 4 ? input.PaymentMethod : 1;
     var vnPayOk = ViewBag.VnPayConfigured as bool? == true;
     var moMoOk = ViewBag.MoMoConfigured as bool? == true;
     var vietQrOk = ViewBag.VietQrConfigured as bool? == true;
+    var paymentMethod = input.PaymentMethod switch
+    {
+        OrderPaymentMethods.VnPay when vnPayOk => OrderPaymentMethods.VnPay,
+        OrderPaymentMethods.MoMo when moMoOk => OrderPaymentMethods.MoMo,
+        OrderPaymentMethods.QrTransfer when vietQrOk => OrderPaymentMethods.QrTransfer,
+        _ => OrderPaymentMethods.Cod
+    };
 }
 
 @section Styles {
@@ -36,6 +43,7 @@
         <div class="commerce-layout">
             <form id="checkoutForm" asp-controller="Checkout" asp-action="PlaceOrder" method="post" class="commerce-panel checkout-form-panel">
                 @Html.AntiForgeryToken()
+                <input type="hidden" name="Input.IdempotencyKey" value="@input.IdempotencyKey" />
 
                 <div class="checkout-section">
                     <h1 class="checkout-section-title">
@@ -95,41 +103,50 @@
                     <div class="checkout-section-sub">Chọn cách thanh toán phù hợp với đơn hàng.</div>
 
                     <div class="payment-options">
-                        <label class="payment-option @(paymentMethod == 1 ? "selected" : "")">
-                            <input type="radio" name="Input.PaymentMethod" value="1" @(paymentMethod == 1 ? "checked" : "") />
+                        <label class="payment-option @(paymentMethod == OrderPaymentMethods.Cod ? "selected" : "")">
+                            <input type="radio" name="Input.PaymentMethod" value="1" @(paymentMethod == OrderPaymentMethods.Cod ? "checked" : "") />
                             <span class="payment-icon"><i class="fa-solid fa-truck-fast"></i></span>
                             <span>
-                                <span class="payment-name">Thanh toán khi nhận hàng <span class="payment-pill">Phổ biến</span></span>
+                                <span class="payment-name">Thanh toán khi nhận hàng</span>
                                 <span class="payment-desc d-block">Khách trả tiền khi nhận sản phẩm.</span>
                             </span>
                         </label>
 
-                        <label class="payment-option @(paymentMethod == 2 ? "selected" : "") @(!vnPayOk ? "disabled" : "")">
-                            <input type="radio" name="Input.PaymentMethod" value="2" @(paymentMethod == 2 ? "checked" : "") @(!vnPayOk ? "disabled" : "") />
-                            <span class="payment-icon"><i class="fa-solid fa-credit-card"></i></span>
-                            <span>
-                                <span class="payment-name">VNPay</span>
-                                <span class="payment-desc d-block">@(vnPayOk ? "Thanh toán qua cổng VNPay sandbox/production." : "Chưa cấu hình TmnCode/HashSecret.")</span>
-                            </span>
-                        </label>
+                        @if (vnPayOk)
+                        {
+                            <label class="payment-option @(paymentMethod == OrderPaymentMethods.VnPay ? "selected" : "")">
+                                <input type="radio" name="Input.PaymentMethod" value="2" @(paymentMethod == OrderPaymentMethods.VnPay ? "checked" : "") />
+                                <span class="payment-icon"><i class="fa-solid fa-credit-card"></i></span>
+                                <span>
+                                    <span class="payment-name">VNPay</span>
+                                    <span class="payment-desc d-block">Thanh toán qua cổng VNPay.</span>
+                                </span>
+                            </label>
+                        }
 
-                        <label class="payment-option @(paymentMethod == 3 ? "selected" : "") @(!moMoOk ? "disabled" : "")">
-                            <input type="radio" name="Input.PaymentMethod" value="3" @(paymentMethod == 3 ? "checked" : "") @(!moMoOk ? "disabled" : "") />
-                            <span class="payment-icon"><i class="fa-solid fa-mobile-screen-button"></i></span>
-                            <span>
-                                <span class="payment-name">MoMo</span>
-                                <span class="payment-desc d-block">@(moMoOk ? "Thanh toán ví MoMo (redirect)." : "Chưa cấu hình PartnerCode/SecretKey.")</span>
-                            </span>
-                        </label>
+                        @if (moMoOk)
+                        {
+                            <label class="payment-option @(paymentMethod == OrderPaymentMethods.MoMo ? "selected" : "")">
+                                <input type="radio" name="Input.PaymentMethod" value="3" @(paymentMethod == OrderPaymentMethods.MoMo ? "checked" : "") />
+                                <span class="payment-icon"><i class="fa-solid fa-mobile-screen-button"></i></span>
+                                <span>
+                                    <span class="payment-name">MoMo</span>
+                                    <span class="payment-desc d-block">Thanh toán ví MoMo.</span>
+                                </span>
+                            </label>
+                        }
 
-                        <label class="payment-option @(paymentMethod == 4 ? "selected" : "") @(!vietQrOk ? "disabled" : "")">
-                            <input type="radio" name="Input.PaymentMethod" value="4" @(paymentMethod == 4 ? "checked" : "") @(!vietQrOk ? "disabled" : "") />
-                            <span class="payment-icon"><i class="fa-solid fa-qrcode"></i></span>
-                            <span>
-                                <span class="payment-name">Chuyển khoản QR (VietQR)</span>
-                                <span class="payment-desc d-block">@(vietQrOk ? "Quét mã có sẵn số tiền và nội dung đơn." : "Chưa cấu hình tài khoản ngân hàng nhận.")</span>
-                            </span>
-                        </label>
+                        @if (vietQrOk)
+                        {
+                            <label class="payment-option @(paymentMethod == OrderPaymentMethods.QrTransfer ? "selected" : "")">
+                                <input type="radio" name="Input.PaymentMethod" value="4" @(paymentMethod == OrderPaymentMethods.QrTransfer ? "checked" : "") />
+                                <span class="payment-icon"><i class="fa-solid fa-qrcode"></i></span>
+                                <span>
+                                    <span class="payment-name">Chuyển khoản QR (VietQR)</span>
+                                    <span class="payment-desc d-block">Quét mã để chuyển khoản đúng số tiền và nội dung đơn.</span>
+                                </span>
+                            </label>
+                        }
                     </div>
                     <span asp-validation-for="Input.PaymentMethod"></span>
                 </div>
@@ -181,10 +198,10 @@
 
                 <label class="agree-box">
                     <input id="agreeCheck" type="checkbox" checked />
-                    <span>Tôi xác nhận thông tin giao hàng và đồng ý đặt đơn theo chính sách của cửa hàng.</span>
+                    <span>Tôi xác nhận thông tin giao hàng và đồng ý đặt đơn theo <a asp-controller="Home" asp-action="Policy" target="_blank">chính sách của cửa hàng</a>.</span>
                 </label>
 
-                <button type="submit" form="checkoutForm" class="commerce-btn primary block">
+                <button type="submit" form="checkoutForm" id="placeOrderBtn" class="commerce-btn primary block">
                     <i class="fa-solid fa-shield-halved"></i>
                     Đặt hàng ngay
                 </button>
@@ -195,7 +212,7 @@
 
                 <div class="secure-note">
                     <i class="fa-solid fa-lock"></i>
-                    Thông tin đơn hàng được xử lý qua backend hiện tại.
+                    Thông tin của bạn được bảo mật và chỉ dùng để giao hàng.
                 </div>
             </aside>
         </div>
@@ -220,6 +237,63 @@
             const finalAmount = document.getElementById('checkoutFinalAmount');
             const agree = document.getElementById('agreeCheck');
             const checkoutForm = document.getElementById('checkoutForm');
+            const submitBtn = document.getElementById('placeOrderBtn');
+            const submitBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+
+            // Nháp thông tin giao hàng: giữ trong localStorage để reload/F5
+            // không mất dữ liệu (bug B2). Server-rendered value được ưu tiên,
+            // draft chỉ điền vào ô đang trống.
+            const DRAFT_KEY = 'checkout_shipping_draft';
+            const draftFields = [
+                ['Input.ShippingName', 'name'],
+                ['Input.ShippingPhone', 'phone'],
+                ['Input.ShippingAddress', 'address'],
+                ['Input.VoucherCode', 'voucher'],
+                ['Input.Note', 'note']
+            ];
+
+            function readDraft() {
+                try {
+                    return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}');
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            function saveDraft() {
+                try {
+                    const draft = {};
+                    draftFields.forEach(([name, key]) => {
+                        const el = checkoutForm?.querySelector(`[name="${name}"]`);
+                        if (el) draft[key] = el.value;
+                    });
+                    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+                } catch (e) { /* private mode / quota — bỏ qua */ }
+            }
+
+            function restoreDraft() {
+                const draft = readDraft();
+                draftFields.forEach(([name, key]) => {
+                    const el = checkoutForm?.querySelector(`[name="${name}"]`);
+                    if (el && !el.value && draft[key]) el.value = draft[key];
+                });
+            }
+
+            checkoutForm?.addEventListener('input', saveDraft);
+            restoreDraft();
+
+            function restoreSubmitButton() {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = submitBtnHtml;
+                }
+            }
+
+            // Quay lại bằng nút Back (bfcache) → trang được khôi phục nguyên trạng,
+            // nút vẫn disabled → phải trả lại trạng thái bình thường.
+            window.addEventListener('pageshow', event => {
+                if (event.persisted) restoreSubmitButton();
+            });
 
             function setVoucherMessage(target, message) {
                 ok.style.display = 'none';
@@ -290,6 +364,25 @@
                 if (phone && phone.value && !/^[0-9]{10}$/.test(phone.value)) {
                     event.preventDefault();
                     alert('Số điện thoại phải có 10 chữ số.');
+                    return;
+                }
+                // jquery.validate (unobtrusive) bind submit SAU script này —
+                // gọi validator.form() để chặn submit invalid ngay tại ô nhập
+                // (thiếu địa chỉ, sai SĐT...) thay vì để nút bị khóa mà form
+                // không gửi (bug B2: nút quay mãi).
+                const validator = window.jQuery ? jQuery(checkoutForm).data('validator') : null;
+                if (validator && !validator.form()) {
+                    event.preventDefault();
+                    return;
+                }
+                if (event.defaultPrevented) {
+                    return;
+                }
+                // Chặn double-submit: vô hiệu nút sau khi form hợp lệ được gửi.
+                // (IdempotencyKey phía server vẫn là lớp bảo vệ chính.)
+                if (submitBtn && !submitBtn.disabled) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
                 }
             });
 

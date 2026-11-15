@@ -9,6 +9,7 @@ namespace SV22T1080045.Shop.Payments.VnPay
         public string TransactionStatus { get; set; } = "";
         public string? TransactionNo { get; set; }
         public string? BankCode { get; set; }
+        public string? TmnCode { get; set; }
         public decimal Amount { get; set; }
         public string Message { get; set; } = "";
     }

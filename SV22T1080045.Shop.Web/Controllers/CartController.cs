@@ -74,6 +74,23 @@ namespace SV22T1080045.Shop.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public IActionResult UpdateQuantityAjax(int productID, int quantity)
+        {
+            if (quantity <= 0)
+                return Json(new { success = false, message = "Số lượng không hợp lệ." });
+
+            _cartService.UpdateQuantity(productID, quantity);
+            var cart = _cartService.GetCart();
+            return Json(new
+            {
+                success = true,
+                cartCount = _cartService.Count(),
+                subtotal = cart.Sum(i => i.TotalPrice)
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult RemoveFromCart(int productID)
         {
             _cartService.RemoveFromCart(productID);

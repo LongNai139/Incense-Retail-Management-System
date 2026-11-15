@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Data.SqlClient;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.DomainModels.Warehouse;
@@ -28,6 +27,12 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             _context.SaveChanges();
         }
 
+        public void AddOrderDetails(IEnumerable<OrderDetail> data)
+        {
+            _context.OrderDetails.AddRange(data);
+            _context.SaveChanges();
+        }
+
         public Order? GetOrder(int orderID)
         {
             return _context.Orders
@@ -50,84 +55,31 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .ToList();
         }
 
-        public bool UpdateStatus(int orderID, int status)
-        {
-            var order = _context.Orders.FirstOrDefault(o => o.Id == orderID);
-            if (order == null)
-                return false;
-
-            if (status == 4 && order.Status != 4 && order.PaymentMethod == 1 && order.CustomerId > 0 &&
-                !_context.CustomerDebts.Any(d => d.OrderId == order.Id && !d.IsDeleted))
-            {
-                var amount = order.FinalAmount > 0
-                    ? order.FinalAmount
-                    : Math.Max(0, order.TotalAmount - order.DiscountAmount);
-                var now = DateTime.Now;
-                var debt = new CustomerDebt
-                {
-                    CustomerId = order.CustomerId,
-                    OrderId = order.Id,
-                    OrderCode = $"TH{order.Id:D6}",
-                    OrderAmount = amount,
-                    DebtAmount = amount,
-                    PaidAmount = 0,
-                    DueDate = DateTime.Today.AddDays(30),
-                    Status = "Pending",
-                    Notes = "Phát sinh khi giao thành công đơn COD",
-                    CreatedTime = now,
-                    IsDeleted = false
-                };
-                debt.Transactions.Add(new CustomerDebtTransaction
-                {
-                    OrderId = order.Id,
-                    TransactionType = "DEBIT",
-                    Amount = amount,
-                    BalanceAfter = amount,
-                    Reference = $"ORDER-{order.Id}",
-                    Description = "Phát sinh từ đơn hàng COD đã giao thành công",
-                    TransactionDate = now,
-                    CreatedTime = now,
-                    IsDeleted = false
-                });
-                _context.CustomerDebts.Add(debt);
-            }
-
-            order.Status = status;
-            try
-            {
-                return _context.SaveChanges() > 0;
-            }
-            catch (DbUpdateException exception) when (IsDebtUniqueConstraintViolation(exception))
-            {
-                return false;
-            }
-        }
-
-        private static bool IsDebtUniqueConstraintViolation(DbUpdateException exception)
-        {
-            return exception.GetBaseException() is SqlException sqlException &&
-                   sqlException.Number is 2601 or 2627;
-        }
-
         public bool UpdatePaymentResult(
             int orderID,
             int paymentStatus,
             string? transactionNo,
             string? bankCode,
             string? responseCode,
-            DateTime? paidAt)
+            DateTime? paidAt,
+            decimal? receivedAmount = null)
         {
             if (paymentStatus is not (1 or 2))
                 return false;
 
+            // Chỉ cập nhật đơn CHƯA paid: giao dịch thành công đầu tiên được bảo vệ —
+            // callback lặp (IPN/Return/MoMo) không ghi đè TransactionNo/PaidAt,
+            // callback thất bại không ghi đè paid, và giao dịch thứ hai khác không được
+            // âm thầm chấp nhận (trả false → caller xử lý như lỗi cần đối soát).
             return _context.Orders
-                .Where(o => o.Id == orderID && (paymentStatus == 1 || o.PaymentStatus != 1))
+                .Where(o => o.Id == orderID && o.PaymentStatus != OrderPaymentStatuses.Paid)
                 .ExecuteUpdate(setters => setters
                     .SetProperty(o => o.PaymentStatus, paymentStatus)
                     .SetProperty(o => o.PaymentTransactionNo, transactionNo)
                     .SetProperty(o => o.PaymentBankCode, bankCode)
                     .SetProperty(o => o.PaymentResponseCode, responseCode)
-                    .SetProperty(o => o.PaidAt, paidAt)) > 0;
+                    .SetProperty(o => o.PaidAt, paidAt)
+                    .SetProperty(o => o.PaymentReceivedAmount, receivedAmount)) > 0;
         }
     }
 }

@@ -66,7 +66,7 @@ namespace SV22T1080045.Shop.Controllers
             if (order == null || !CanAccessOrder(order))
                 return RedirectToAction(nameof(Index));
 
-            if (order.Status != 4)
+            if (order.Status != OrderStatuses.Completed)
                 return RedirectToAction("Detail", "OrderTracking", new { id });
 
             var details = _orderService.GetOrderDetails(id);

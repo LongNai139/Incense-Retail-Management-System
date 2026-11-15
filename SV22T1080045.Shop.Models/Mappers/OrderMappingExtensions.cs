@@ -29,7 +29,7 @@ namespace SV22T1080045.Shop.Models.Mappers
                 Details = details.Select(d => new CheckoutOrderDetailViewModel
                 {
                     ProductId = d.ProductId,
-                    ProductName = d.ProductName,
+                    ProductName = d.ProductName ?? d.Product?.ProductName,
                     Quantity = d.Quantity,
                     UnitPrice = d.UnitPrice
                 }).ToList()

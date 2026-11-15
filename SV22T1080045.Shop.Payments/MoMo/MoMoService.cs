@@ -37,6 +37,15 @@ namespace SV22T1080045.Shop.Payments.MoMo
                 };
             }
 
+            if (amount <= 0 || amount != decimal.Truncate(amount))
+            {
+                return new MoMoPaymentResult
+                {
+                    IsSuccess = false,
+                    Message = $"Số tiền MoMo không hợp lệ: {amount}"
+                };
+            }
+
             var requestId = $"{orderId}-{DateTime.UtcNow:yyyyMMddHHmmss}";
             var momoOrderId = $"TH{orderId:D6}";
             var amountLong = (long)Math.Round(amount, 0, MidpointRounding.AwayFromZero);
@@ -107,16 +116,30 @@ namespace SV22T1080045.Shop.Payments.MoMo
             };
         }
 
-        public MoMoIpnResult ReadIpn(IQueryCollection query) => ParseCallback(query);
+        public MoMoIpnResult ReadIpnBody(string jsonBody)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            using var doc = JsonDocument.Parse(jsonBody);
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                map[prop.Name] = prop.Value.ValueKind == JsonValueKind.String
+                    ? prop.Value.GetString() ?? ""
+                    : prop.Value.GetRawText();
+            }
+            return ParseCallbackMap(map);
+        }
 
-        public MoMoIpnResult ReadReturn(IQueryCollection query) => ParseCallback(query);
-
-        private MoMoIpnResult ParseCallback(IQueryCollection query)
+        public MoMoIpnResult ReadReturn(IQueryCollection query)
         {
             var map = query.ToDictionary(
                 p => p.Key,
                 p => p.Value.ToString(),
                 StringComparer.OrdinalIgnoreCase);
+            return ParseCallbackMap(map);
+        }
+
+        private MoMoIpnResult ParseCallbackMap(IReadOnlyDictionary<string, string> map)
+        {
 
             var orderIdRaw = Get(map, "orderId");
             int? orderId = null;
@@ -127,10 +150,14 @@ namespace SV22T1080045.Shop.Payments.MoMo
             }
 
             var resultCode = int.TryParse(Get(map, "resultCode"), out var rc) ? rc : -1;
-            var isValid = VerifyCallbackSignature(map);
+            // Chữ ký đúng + partnerCode phải là merchant đang cấu hình (tương đương
+            // kiểm tra TmnCode của VNPay) — callback của partner khác không được chấp nhận.
+            var isValid = VerifyCallbackSignature(map) &&
+                string.Equals(Get(map, "partnerCode"), _options.PartnerCode, StringComparison.Ordinal);
             var isSuccess = isValid && resultCode == 0;
 
             long transId = long.TryParse(Get(map, "transId"), out var tid) ? tid : 0;
+            decimal amount = decimal.TryParse(Get(map, "amount"), NumberStyles.Number, CultureInfo.InvariantCulture, out var amt) ? amt : 0m;
 
             return new MoMoIpnResult
             {
@@ -139,6 +166,7 @@ namespace SV22T1080045.Shop.Payments.MoMo
                 OrderId = orderId,
                 TransId = transId,
                 RequestId = Get(map, "requestId"),
+                Amount = amount,
                 Message = isSuccess ? "Thanh toán MoMo thành công." : $"Thanh toán MoMo chưa thành công (mã {resultCode})."
             };
         }
