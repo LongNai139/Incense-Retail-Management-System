@@ -11,11 +11,11 @@
 }
 
 .ops-alert-toast {
-    background: #1c1209;
+    background: var(--ink-deep);
     border: 1px solid rgba(255, 255, 255, .12);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, .22);
-    color: #faf6ef;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    color: var(--bg);
     display: grid;
     gap: 4px;
     opacity: 0;
@@ -42,16 +42,16 @@
 }
 
 .ops-alert-new_order {
-    border-left: 4px solid #218c52;
+    border-left: 4px solid var(--success);
 }
 
 .ops-alert-late_order,
 .ops-alert-cancelled {
-    border-left: 4px solid #c0392b;
+    border-left: 4px solid var(--danger);
 }
 
 .ops-alert-low_stock {
-    border-left: 4px solid #b8860b;
+    border-left: 4px solid var(--gold);
 }
 
 .pulse {
@@ -59,6 +59,6 @@
 }
 
 @keyframes ops-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(184, 134, 11, .0); }
-    50% { box-shadow: 0 0 0 6px rgba(184, 134, 11, .35); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(201, 164, 92, .0); }
+    50% { box-shadow: 0 0 0 6px rgba(201, 164, 92, .35); }
 }

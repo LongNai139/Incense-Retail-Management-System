@@ -2,28 +2,56 @@
    DESIGN TOKENS
 ═══════════════════════════════════════════════════════ */
 :root {
-    --ink:        #1C1209;
+    --ink:        #2A1A0C;
+    --ink-deep:   #1A1008;
     --ink-2:      #3D2B1A;
-    --ink-3:      #6B4F35;
-    --ink-4:      #9C7A58;
-    --warm-50:    #FBF7F0;
-    --warm-100:   #F5ECD8;
-    --warm-200:   #E8D5B0;
-    --warm-300:   #D4B07A;
-    --gold:       #B8860B;
-    --gold-lt:    #D4A827;
-    --bg:         #FAF6EF;
-    --bg-alt:     #F3EBD8;
-    --cream:      #FFFDF7;
+    --ink-3:      #6D5D48;
+    --ink-4:      #7A6A55;
+    --warm-50:    #F6EFE1;
+    --warm-100:   #F1E6D0;
+    --warm-200:   #E4D3B3;
+    --warm-300:   #D8C29A;
+    --gold:       #C9A45C;
+    --gold-lt:    #D8B878;
+    --gold-dark:  #9E7B3B;
+    --dark-card:  #282521;
+    --dark-border:#3A3530;
+    --bg:         #FFFDF9;
+    --bg-alt:     #F6EFE1;
+    --cream:      #FFFFFF;
     --white:      #FFFFFF;
-    --border:     rgba(60,35,10,.12);
-    --border-2:   rgba(60,35,10,.22);
-    --shadow:     0 2px 24px rgba(60,35,10,.08);
-    --shadow-lg:  0 8px 48px rgba(60,35,10,.14);
+    --border:     #EADFCC;
+    --border-2:   #D9CCB4;
+    --success:    #2E7D4F;
+    --success-bg: #EDFAF1;
+    --warning:    #E67E22;
+    --warning-bg: #FFF7E0;
+    --warning-ink:#9A6A00;
+    --info-bg:    #EEF4FF;
+    --info-ink:   #2C5AA0;
+    --danger:     #C0392B;
+    --danger-bg:  #FDE8E8;
+
+    /* Accent & surfaces — homepage editorial (Trầm Hương A2) */
+    --rust:       #8A3A22;
+    --rust-dk:    #6E2D18;
+    --paper:      #FFFAF0;
+    --paper-alt:  #EADCC0;
+    --price-gold: #B8872A;
+    --hand:       'Caveat', cursive;
+    --shadow:     0 2px 24px rgba(42,26,12,.08);
+    --shadow-lg:  0 8px 48px rgba(42,26,12,.14);
     --serif:      'Cormorant Garamond', Georgia, serif;
-    --sans:       'Be Vietnam Pro', sans-serif;
+    --sans:       'Lexend', sans-serif;
+    --radius-sm:  10px;
     --radius:     12px;
-    --radius-lg:  20px;
+    --radius-md:  14px;
+    --radius-lg:  16px;
+    --radius-xl:  20px;
+    --btn-height: 54px;
+    --input-h:    40px;
+    --container:  1280px;
+    --page-gutter: 48px;
     --transition: .25s cubic-bezier(.4,0,.2,1);
   }
 
@@ -33,20 +61,19 @@
 
 /* Breadcrumb */
 .breadcrumb {
-    background: var(--warm-50);
     border-bottom: 1px solid var(--border);
-    padding: 12px 0;
+    padding: 18px 0;
 }
 
 .breadcrumb-inner {
-    max-width: 1280px;
+    max-width: var(--container);
     margin: 0 auto;
-    padding: 0 32px;
+    padding: 0 var(--page-gutter);
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: 13px;
-    color: var(--ink-4);
+    color: var(--ink-3);
 }
 
 .breadcrumb a {
@@ -60,33 +87,39 @@
 }
 
 .breadcrumb span:last-child {
-    color: var(--ink-3);
+    color: var(--ink);
+    font-weight: 500;
+}
+
+@media (max-width: 768px) {
+    .breadcrumb-inner {
+        padding: 0 16px;
+    }
 }
 
 @media (max-width: 560px) {
     .breadcrumb-inner {
-        padding: 0 16px;
         font-size: 11px;
     }
 }
 
 /* Tabs */
 .tabs-wrap {
-    margin-bottom: 60px;
+    margin-top: 56px;
 }
 
 .tab-nav {
     display: flex;
-    gap: 4px;
+    gap: 36px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 32px;
+    margin-bottom: 24px;
 }
 
 .tab-btn {
-    padding: 10px 20px;
+    padding: 14px 0;
     font-size: 14px;
-    color: var(--ink-4);
-    border-bottom: 2px solid transparent;
+    color: var(--ink-3);
+    border-bottom: 3px solid transparent;
     margin-bottom: -1px;
     transition: var(--transition);
     background: none;
@@ -103,8 +136,8 @@
 
 .tab-btn.active {
     color: var(--ink);
-    border-bottom-color: var(--ink);
-    font-weight: 500;
+    border-bottom-color: var(--gold);
+    font-weight: 600;
 }
 
 .tab-content {
@@ -116,8 +149,14 @@
 }
 
 @media (max-width: 560px) {
+    .tab-nav {
+        gap: 20px;
+        overflow-x: auto;
+    }
+
     .tab-btn {
-        padding: 8px 12px;
-        font-size: 12px;
+        padding: 10px 0;
+        font-size: 13px;
+        white-space: nowrap;
     }
 }

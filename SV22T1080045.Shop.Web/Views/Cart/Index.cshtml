@@ -8,6 +8,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/commerce-flow.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cart-qty-stepper.css" asp-append-version="true" />
 }
 
 <div class="commerce-flow">
@@ -49,6 +50,41 @@
                     Khám phá sản phẩm
                 </a>
             </div>
+
+            @if (Model.UpsellProducts.Any())
+            {
+                <div class="upsell-wrap">
+                    <h2 class="upsell-title">Gợi ý mua kèm</h2>
+                    <div class="upsell-grid">
+                        @foreach (var upsell in Model.UpsellProducts)
+                        {
+                            <div class="upsell-card">
+                                <a asp-controller="Home" asp-action="Details" asp-route-id="@upsell.ProductID" class="upsell-img-link">
+                                    @if (!string.IsNullOrWhiteSpace(upsell.Photo))
+                                    {
+                                        <img class="upsell-img" src="@upsell.Photo" alt="@upsell.ProductName"
+                                             onerror="this.onerror=null;this.outerHTML='<div class=\'upsell-img upsell-img-placeholder\'><i class=\'fa-solid fa-leaf\'></i></div>';" />
+                                    }
+                                    else
+                                    {
+                                        <div class="upsell-img upsell-img-placeholder"><i class="fa-solid fa-leaf"></i></div>
+                                    }
+                                </a>
+                                <div class="upsell-info">
+                                    <a class="upsell-name" asp-controller="Home" asp-action="Details" asp-route-id="@upsell.ProductID">@upsell.ProductName</a>
+                                    <div class="upsell-price money-amount">@upsell.Price.ToString("N0")đ</div>
+                                    <form asp-controller="Cart" asp-action="AddToCartAjax" method="post" class="upsell-add-form js-upsell-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="productID" value="@upsell.ProductID" />
+                                        <input type="hidden" name="quantity" value="1" />
+                                        <button type="submit" class="upsell-add">+ Thêm vào giỏ</button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
         }
         else
         {
@@ -69,7 +105,8 @@
                                 <div class="cart-product">
                                     @if (!string.IsNullOrWhiteSpace(item.Photo))
                                     {
-                                        <img class="cart-product-img" src="@item.Photo" alt="@item.ProductName" />
+                                        <img class="cart-product-img" src="@item.Photo" alt="@item.ProductName"
+                                             onerror="this.onerror=null;this.outerHTML='<div class=\'cart-product-img cart-product-placeholder\'><i class=\'fa-solid fa-leaf\'></i></div>';" />
                                     }
                                     else
                                     {
@@ -85,7 +122,7 @@
 
                                 <div class="money-amount">@item.Price.ToString("N0")đ</div>
 
-                                <form asp-controller="Cart" asp-action="UpdateQuantity" method="post" class="cart-qty-form">
+                                <form asp-controller="Cart" asp-action="UpdateQuantityAjax" method="post" class="cart-qty-form js-qty-form" data-unit-price="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="productID" value="@item.ProductID" />
                                     <button type="button" class="qty-btn js-qty-minus" aria-label="Giảm số lượng">
@@ -95,12 +132,9 @@
                                     <button type="button" class="qty-btn js-qty-plus" aria-label="Tăng số lượng">
                                         <i class="fa-solid fa-plus"></i>
                                     </button>
-                                    <button type="submit" class="qty-btn" aria-label="Cập nhật số lượng">
-                                        <i class="fa-solid fa-check"></i>
-                                    </button>
                                 </form>
 
-                                <div class="money-amount">@item.TotalPrice.ToString("N0")đ</div>
+                                <div class="money-amount js-line-total">@item.TotalPrice.ToString("N0")đ</div>
 
                                 <form asp-controller="Cart" asp-action="RemoveFromCart" method="post">
                                     @Html.AntiForgeryToken()
@@ -114,7 +148,7 @@
 
                         <div class="cart-footer">
                             <a asp-controller="Product" asp-action="Index" class="commerce-link">Tiếp tục mua hàng</a>
-                            <form asp-controller="Cart" asp-action="ClearCart" method="post">
+                            <form asp-controller="Cart" asp-action="ClearCart" method="post" onsubmit="return confirm('Xóa toàn bộ sản phẩm trong giỏ hàng?');">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="commerce-link danger">Xóa toàn bộ</button>
                             </form>
@@ -124,7 +158,7 @@
                     @if (Model.UpsellProducts.Any())
                     {
                         <div class="upsell-wrap">
-                            <h2 class="upsell-title">Mua kèm tiết kiệm hơn</h2>
+                            <h2 class="upsell-title">Gợi ý mua kèm</h2>
                             <div class="upsell-grid">
                                 @foreach (var upsell in Model.UpsellProducts)
                                 {
@@ -132,7 +166,8 @@
                                         <a asp-controller="Home" asp-action="Details" asp-route-id="@upsell.ProductID" class="upsell-img-link">
                                             @if (!string.IsNullOrWhiteSpace(upsell.Photo))
                                             {
-                                                <img class="upsell-img" src="@upsell.Photo" alt="@upsell.ProductName" />
+                                                <img class="upsell-img" src="@upsell.Photo" alt="@upsell.ProductName"
+                                                     onerror="this.onerror=null;this.outerHTML='<div class=\'upsell-img upsell-img-placeholder\'><i class=\'fa-solid fa-leaf\'></i></div>';" />
                                             }
                                             else
                                             {
@@ -142,7 +177,7 @@
                                         <div class="upsell-info">
                                             <a class="upsell-name" asp-controller="Home" asp-action="Details" asp-route-id="@upsell.ProductID">@upsell.ProductName</a>
                                             <div class="upsell-price money-amount">@upsell.Price.ToString("N0")đ</div>
-                                            <form asp-controller="Cart" asp-action="AddToCart" method="post" class="upsell-add-form">
+                                            <form asp-controller="Cart" asp-action="AddToCartAjax" method="post" class="upsell-add-form js-upsell-form">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="productID" value="@upsell.ProductID" />
                                                 <input type="hidden" name="quantity" value="1" />
@@ -172,7 +207,7 @@
                     <div class="summary-rows">
                         <div class="summary-row">
                             <span class="lbl">Tạm tính</span>
-                            <span class="val money-amount">@totalAmount.ToString("N0")đ</span>
+                            <span id="cartSubtotalVal" class="val money-amount">@totalAmount.ToString("N0")đ</span>
                         </div>
                         <div id="cartDiscountRow" class="summary-row discount" style="display:none;">
                             <span class="lbl">Giảm giá</span>
@@ -207,30 +242,139 @@
     </section>
 </div>
 
+<div id="toast"></div>
+
 @section Scripts {
     <script>
         (() => {
             const fmt = value => new Intl.NumberFormat('vi-VN').format(Math.max(0, value)) + 'đ';
-            const subtotal = @totalAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            let currentSubtotal = Number(@totalAmount.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-            document.querySelectorAll('.cart-qty-form').forEach(form => {
+            const toast = document.getElementById('toast');
+            function showToast(message) {
+                if (!toast) return;
+                toast.textContent = message;
+                toast.style.opacity = '1';
+                toast.style.transform = 'translateY(0)';
+                clearTimeout(toast._timer);
+                toast._timer = setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(8px)';
+                }, 2500);
+            }
+
+            function updateCartBadge(count) {
+                const cartButton = document.querySelector('.cart-btn');
+                if (!cartButton) return;
+                let badge = cartButton.querySelector('.cart-count');
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'cart-count';
+                    cartButton.appendChild(badge);
+                }
+                badge.textContent = count;
+                badge.style.display = count > 0 ? 'flex' : 'none';
+            }
+
+            const subtotalVal = document.getElementById('cartSubtotalVal');
+            const discountRow = document.getElementById('cartDiscountRow');
+            const discountVal = document.getElementById('cartDiscountVal');
+            const finalAmount = document.getElementById('cartFinalAmount');
+            const checkoutLink = document.getElementById('cartCheckoutLink');
+            const baseCheckoutUrl = checkoutLink ? checkoutLink.getAttribute('href') : '';
+
+            function refreshTotals() {
+                if (subtotalVal) subtotalVal.textContent = fmt(currentSubtotal);
+                if (finalAmount) finalAmount.textContent = fmt(currentSubtotal);
+            }
+
+            function resetVoucher() {
+                if (!discountRow) return;
+                discountRow.style.display = 'none';
+                if (discountVal) discountVal.textContent = '-0đ';
+                if (checkoutLink) checkoutLink.href = baseCheckoutUrl;
+            }
+
+            async function postCartForm(form) {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!response.ok) {
+                    return { success: false, message: 'Yêu cầu không hợp lệ.' };
+                }
+                try {
+                    return await response.json();
+                } catch {
+                    return { success: false, message: 'Phản hồi không hợp lệ.' };
+                }
+            }
+
+            async function updateQty(form) {
+                const input = form.querySelector('.qty-input');
+                const val = Math.max(1, Math.min(99, Number(input.value || 1)));
+                input.value = val;
+
+                try {
+                    const data = await postCartForm(form);
+                    if (!data.success) {
+                        showToast(data.message || 'Không cập nhật được số lượng.');
+                        return;
+                    }
+                    currentSubtotal = Number(data.subtotal || currentSubtotal);
+                    refreshTotals();
+                    resetVoucher();
+                    updateCartBadge(Number(data.cartCount || 0));
+                    const row = form.closest('.cart-row');
+                    const totalEl = row?.querySelector('.js-line-total');
+                    if (totalEl) totalEl.textContent = fmt(Number(form.dataset.unitPrice || 0) * val);
+                } catch {
+                    showToast('Có lỗi kết nối, vui lòng thử lại.');
+                }
+            }
+
+            document.querySelectorAll('.js-qty-form').forEach(form => {
                 const input = form.querySelector('.qty-input');
                 const max = Number(input.max) || 99;
-                form.querySelector('.js-qty-minus')?.addEventListener('click', () => {
-                    input.value = Math.max(1, Number(input.value || 1) - 1);
-                    form.submit();
-                });
-                form.querySelector('.js-qty-plus')?.addEventListener('click', () => {
-                    const newVal = Number(input.value || 1) + 1;
-                    if (newVal <= max) {
-                        input.value = newVal;
-                        form.submit();
-                    }
-                });
-                input.addEventListener('change', () => {
+                const clamp = () => {
                     let val = Number(input.value);
                     if (val < 1) input.value = 1;
                     if (val > max) input.value = max;
+                    return Number(input.value);
+                };
+                form.querySelector('.js-qty-minus')?.addEventListener('click', () => {
+                    input.value = Math.max(1, Number(input.value || 1) - 1);
+                    updateQty(form);
+                });
+                form.querySelector('.js-qty-plus')?.addEventListener('click', () => {
+                    if (Number(input.value || 1) + 1 <= max) {
+                        input.value = Number(input.value || 1) + 1;
+                        updateQty(form);
+                    }
+                });
+                input.addEventListener('change', () => { clamp(); updateQty(form); });
+            });
+
+            document.querySelectorAll('.js-upsell-form').forEach(form => {
+                form.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    const btn = form.querySelector('.upsell-add');
+                    if (btn) btn.disabled = true;
+                    try {
+                        const data = await postCartForm(form);
+                        if (data.success) {
+                            updateCartBadge(Number(data.cartCount || 0));
+                            showToast(data.message || 'Đã thêm sản phẩm vào giỏ hàng.');
+                            setTimeout(() => window.location.reload(), 400);
+                        } else {
+                            showToast(data.message || 'Không thể thêm vào giỏ hàng.');
+                            if (btn) btn.disabled = false;
+                        }
+                    } catch {
+                        showToast('Có lỗi kết nối, vui lòng thử lại.');
+                        if (btn) btn.disabled = false;
+                    }
                 });
             });
 
@@ -240,11 +384,6 @@
 
             const ok = document.getElementById('cartVoucherOk');
             const err = document.getElementById('cartVoucherErr');
-            const discountRow = document.getElementById('cartDiscountRow');
-            const discountVal = document.getElementById('cartDiscountVal');
-            const finalAmount = document.getElementById('cartFinalAmount');
-            const checkoutLink = document.getElementById('cartCheckoutLink');
-            const baseCheckoutUrl = checkoutLink.getAttribute('href');
 
             function showMessage(target, message) {
                 ok.style.display = 'none';
@@ -258,7 +397,7 @@
                 codeInput.value = code;
                 discountRow.style.display = 'none';
                 discountVal.textContent = '-0đ';
-                finalAmount.textContent = fmt(subtotal);
+                finalAmount.textContent = fmt(currentSubtotal);
                 checkoutLink.href = baseCheckoutUrl;
 
                 if (!code) {
@@ -273,7 +412,7 @@
                         'Content-Type': 'application/json',
                         'RequestVerificationToken': token || ''
                     },
-                    body: JSON.stringify({ code, orderAmount: subtotal })
+                    body: JSON.stringify({ code, orderAmount: currentSubtotal })
                 });
 
                 const data = await response.json();
@@ -285,7 +424,7 @@
                 const discount = Number(data.discount || 0);
                 discountRow.style.display = 'flex';
                 discountVal.textContent = '-' + fmt(discount);
-                finalAmount.textContent = fmt(subtotal - discount);
+                finalAmount.textContent = fmt(currentSubtotal - discount);
                 checkoutLink.href = baseCheckoutUrl + '?voucherCode=' + encodeURIComponent(code);
                 showMessage(ok, data.message || 'Mã giảm giá đã được áp dụng.');
             }
