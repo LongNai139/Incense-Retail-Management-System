@@ -8,6 +8,7 @@ namespace SV22T1080045.Shop.Abstractions.Interfaces
         Unit? GetById(int id);
         int Add(Unit unit);
         bool Update(Unit unit);
+        int CountActiveProducts(int unitId);
         bool Delete(int id);
     }
 }

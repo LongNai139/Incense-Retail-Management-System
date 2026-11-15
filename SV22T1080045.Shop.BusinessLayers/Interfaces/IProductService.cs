@@ -15,6 +15,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
         Product? GetProduct(int id);
         int SaveProduct(ProductSaveRequest request);
         bool DeleteProduct(int id);
-        bool UpdateInventoryQuantity(int productId, int quantityChange);
+
+        /// <summary>Tính lại SoldCount từ OrderDetails của đơn Hoàn thành — nguồn sự thật duy nhất.</summary>
+        void RecalculateSoldCount(int productId);
     }
 }

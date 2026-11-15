@@ -26,11 +26,9 @@ namespace SV22T1080045.Shop.Abstractions.Contracts.Products
         public string? Weight { get; set; }
         public string? UsageTags { get; set; }
 
-        public int? Quantity { get; set; }
+        // Quantity/SoldCount/Rating/ReviewCount không nhận từ client:
+        // tồn kho chỉ đổi qua Warehouse, SoldCount/Rating/ReviewCount do hệ thống tự sinh.
         public int? LowStockThreshold { get; set; }
-        public int? SoldCount { get; set; }
-        public int? Rating { get; set; }
-        public int? ReviewCount { get; set; }
 
         public string? ExistingImageUrl { get; set; }
         public string? ExistingImageUrl2 { get; set; }

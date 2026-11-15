@@ -1,0 +1,74 @@
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Quản lý đơn vị tính";
+
+    var units = ViewBag.Units as List<SV22T1080045.Shop.DomainModels.Unit> ?? new();
+    var editing = ViewBag.EditingUnit as SV22T1080045.Shop.DomainModels.Unit;
+}
+
+<div class="admin-v2">
+    <div class="hero">
+        <div>
+            <div class="ey">TRẦM HƯƠNG SHOP · DANH MỤC</div>
+            <h1>Đơn vị tính</h1>
+            <p class="sub">Các đơn vị dùng khi nhập và bán sản phẩm.</p>
+        </div>
+    </div>
+
+    <div class="two">
+        <div class="card">
+            <h2>@(editing == null ? "Thêm đơn vị" : $"Sửa đơn vị #{editing.Id}")</h2>
+            <form asp-action="SaveUnit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@(editing?.Id ?? 0)" />
+                <label class="lb" for="unitName">Tên đơn vị <span class="neg">*</span></label>
+                <input type="text" id="unitName" name="unitName" class="in" maxlength="50" required
+                       value="@editing?.UnitName" placeholder="VD: Hộp, Gói, Chai…"
+                       style="margin-bottom:16px;" />
+                <button type="submit" class="btn">
+                    <i class="fa-solid fa-check"></i> @(editing == null ? "Thêm" : "Lưu thay đổi")
+                </button>
+                @if (editing != null)
+                {
+                    <a asp-action="Units" class="btn gh" style="margin-left:8px;">Hủy</a>
+                }
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Danh sách đơn vị tính<span class="cnt">@units.Count</span></h2>
+            <div class="tbl-scroll">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Tên đơn vị</th><th>Ngày tạo</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!units.Any())
+                        {
+                            <tr><td colspan="4"><div class="em"><b>Chưa có đơn vị nào</b>Thêm đơn vị đầu tiên bằng form bên trái.</div></td></tr>
+                        }
+                        @foreach (var u in units)
+                        {
+                            <tr>
+                                <td>@u.Id</td>
+                                <td>@u.UnitName</td>
+                                <td class="mu">@u.CreatedTime.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div class="ac">
+                                        <a asp-action="EditUnit" asp-route-id="@u.Id">Sửa</a>
+                                        <form asp-action="DeleteUnit" method="post"
+                                              onsubmit="return confirm('Xóa đơn vị @u.UnitName? Sản phẩm thuộc đơn vị này vẫn giữ nguyên.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@u.Id" />
+                                            <button type="submit" class="act neg">Xóa</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

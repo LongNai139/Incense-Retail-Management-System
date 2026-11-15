@@ -64,10 +64,11 @@
             <thead>
                 <tr>
                     <th>Hình ảnh</th>
-                    <th>Mã SP</th>
+                    <th class="adm-num">Mã SP</th>
                     <th>Tên sản phẩm</th>
                     <th>Danh mục</th>
-                    <th>Tồn kho</th>
+                    <th class="adm-num">Tồn kho</th>
+                    <th>Đơn vị tính</th>
                     <th>Trạng thái</th>
                     <th>Thao tác</th>
                 </tr>
@@ -86,24 +87,26 @@
                             <td>
                                 @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
                                 {
-                                    <img src="@item.ImageUrl" alt="@item.ProductName" class="product-thumb" />
+                                    <img src="@item.ImageUrl" alt="@item.ProductName" class="product-thumb" loading="lazy"
+                                         onerror="this.onerror=null;this.outerHTML='<div class=\'product-thumb-placeholder\'><i class=\'fa-solid fa-image\'></i></div>';" />
                                 }
                                 else
                                 {
                                     <div class="product-thumb-placeholder"><i class="fa-solid fa-image"></i></div>
                                 }
                             </td>
-                            <td>@item.Id</td>
+                            <td class="adm-num">@item.Id</td>
                             <td>
                                 <strong>@item.ProductName</strong>
-                                <div class="item-meta">@item.Origin | @UnitName(item.UnitId)</div>
+                                <div class="item-meta">@item.Origin</div>
                                 @if (isLastSaved)
                                 {
                                     <span class="status-badge status-highlight">@savedText</span>
                                 }
                             </td>
                             <td>@CategoryName(item.CategoryId)</td>
-                            <td>@quantity @UnitName(item.UnitId)</td>
+                            <td class="adm-num">@quantity</td>
+                            <td>@UnitName(item.UnitId)</td>
                             <td><span class="status-badge @statusClass">@statusText</span></td>
                             <td>
                                 <button class="action-btn" type="button" data-action="edit" data-product-id="@item.Id" title="Chỉnh sửa sản phẩm"><i class="fa-solid fa-pen"></i></button>
@@ -116,7 +119,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="empty-state">
                                 <div class="empty-state-icon"><i class="fa-solid fa-box-open"></i></div>
                                 <div class="empty-state-title">Chưa có sản phẩm</div>
@@ -182,81 +185,113 @@
                 <input type="hidden" name="ImageUrl3" value="@productForm.ImageUrl3" />
                 <input type="hidden" name="ImageUrl4" value="@productForm.ImageUrl4" />
 
-                <div class="form-grid">
-                    <div class="field"><label>Tên sản phẩm</label><input class="admin-input" name="ProductName" value="@productForm.ProductName" required /></div>
-                    <div class="field">
-                        <label>Danh mục</label>
-                        <select class="admin-select" name="CategoryId" required>
-                            @foreach (var category in categories)
+                <input type="hidden" name="OriginalPrice" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" />
+
+                <div class="pdg-groups">
+                    <fieldset class="pdg-group">
+                        <legend>Thông tin chung</legend>
+                        <div class="form-grid">
+                            <div class="field"><label>Tên sản phẩm <span class="pdg-required">*</span></label><input class="admin-input" name="ProductName" value="@productForm.ProductName" required /></div>
+                            <div class="field">
+                                <label>Danh mục <span class="pdg-required">*</span></label>
+                                <select class="admin-select" name="CategoryId" required>
+                                    <option value="">-- Chọn --</option>
+                                    @foreach (var category in categories)
+                                    {
+                                        <option value="@category.Id" selected="@(productForm.CategoryId == category.Id ? "selected" : null)">@category.CategoryName</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>Đơn vị tính <span class="pdg-required">*</span></label>
+                                <select class="admin-select" name="UnitId" required>
+                                    <option value="">-- Chọn --</option>
+                                    @foreach (var unit in units)
+                                    {
+                                        <option value="@unit.Id" selected="@(productForm.UnitId == unit.Id ? "selected" : null)">@unit.UnitName</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="field"><label>Xuất xứ</label><input class="admin-input" name="Origin" value="@productForm.Origin" /></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pdg-group">
+                        <legend>Giá bán</legend>
+                        <div class="form-grid">
+                            <div class="field"><label>Giá nhập <span class="pdg-unit">đ</span></label><input class="admin-input js-price-field" type="number" name="ImportPrice" min="0" step="1000" value="@productForm.ImportPrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                            <div class="field"><label>Giá bán <span class="pdg-unit">đ</span></label><input class="admin-input js-price-field" type="number" name="SalePrice" min="0" step="1000" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                            <div class="field"><label>Giảm giá <span class="pdg-unit">%</span></label><input class="admin-input js-price-field" type="number" name="DiscountPercent" min="0" max="100" step="0.01" value="@productForm.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                            <div class="field"><label>Giá sau giảm <span class="pdg-unit">đ</span> <span class="pdg-hint">Tự động tính</span></label><input class="admin-input" type="number" name="PriceAfterDiscount" min="0" step="1000" value="@productForm.PriceAfterDiscount.ToString("0.##", CultureInfo.InvariantCulture)" readonly /></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pdg-group">
+                        <legend>Kho</legend>
+                        <div class="form-grid">
+                            <div class="field"><label>Tồn kho</label><input class="admin-input" type="number" name="Quantity" min="0" value="@productForm.Quantity" /></div>
+                            <div class="field"><label>Ngưỡng sắp hết</label><input class="admin-input" type="number" name="LowStockThreshold" min="1" value="@(productForm.LowStockThreshold ?? 5)" /></div>
+                        </div>
+                        <div class="pdg-edit-only" hidden>
+                            <div class="form-grid pdg-edit-grid">
+                                <div class="field"><label>Đã bán</label><input class="admin-input" type="number" name="SoldCount" min="0" value="@productForm.SoldCount" /></div>
+                                <div class="field"><label>Đánh giá</label><input class="admin-input" type="number" name="Rating" min="0" max="5" value="@productForm.Rating" /></div>
+                                <div class="field"><label>Số đánh giá</label><input class="admin-input" type="number" name="ReviewCount" min="0" value="@productForm.ReviewCount" /></div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pdg-group">
+                        <legend>Thông số trầm hương</legend>
+                        <div class="form-grid">
+                            <div class="field"><label>Độ tuổi trầm</label><input class="admin-input" name="AgeYear" value="@productForm.AgeYear" /></div>
+                            <div class="field"><label>Hàm lượng tinh dầu</label><input class="admin-input" name="OilContent" value="@productForm.OilContent" /></div>
+                            <div class="field"><label>Thời gian cháy</label><input class="admin-input" name="BurningTime" value="@productForm.BurningTime" /></div>
+                            <div class="field"><label>Kích thước</label><input class="admin-input" name="Length" value="@productForm.Length" /></div>
+                            <div class="field"><label>Trọng lượng</label><input class="admin-input" name="Weight" value="@productForm.Weight" /></div>
+                            <div class="field"><label>Thẻ sử dụng</label><input class="admin-input" name="UsageTags" value="@productForm.UsageTags" /></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pdg-group">
+                        <legend>Mô tả</legend>
+                        <div class="field pdg-textarea-field">
+                            <label>Thành phần</label>
+                            <textarea class="admin-textarea" name="Ingredient" rows="2">@productForm.Ingredient</textarea>
+                        </div>
+                        <div class="field pdg-textarea-field">
+                            <label>Mô tả sản phẩm</label>
+                            <textarea class="admin-textarea" name="Description" rows="5">@productForm.Description</textarea>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="pdg-group">
+                        <legend>Hình ảnh</legend>
+                        <div class="image-upload-grid">
+                            <div class="upload-field">
+                                <label>Ảnh chính</label>
+                                <input class="admin-input" type="file" name="UploadPhoto" accept="image/*" />
+                            </div>
+                            <div class="upload-field">
+                                <label>Ảnh phụ 2</label>
+                                <input class="admin-input" type="file" name="UploadPhoto2" accept="image/*" />
+                            </div>
+                            <div class="upload-field">
+                                <label>Ảnh phụ 3</label>
+                                <input class="admin-input" type="file" name="UploadPhoto3" accept="image/*" />
+                            </div>
+                            <div class="upload-field">
+                                <label>Ảnh phụ 4</label>
+                                <input class="admin-input" type="file" name="UploadPhoto4" accept="image/*" />
+                            </div>
+                        </div>
+                        <div class="image-preview-row">
+                            @foreach (var imageUrl in new[] { productForm.ImageUrl, productForm.ImageUrl2, productForm.ImageUrl3, productForm.ImageUrl4 }.Where(url => !string.IsNullOrWhiteSpace(url)))
                             {
-                                <option value="@category.Id" selected="@(productForm.CategoryId == category.Id ? "selected" : null)">@category.CategoryName</option>
+                                <img class="image-preview image-preview-img" src="@imageUrl" alt="@productForm.ProductName" />
                             }
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label>Đơn vị tính</label>
-                        <select class="admin-select" name="UnitId" required>
-                            @foreach (var unit in units)
-                            {
-                                <option value="@unit.Id" selected="@(productForm.UnitId == unit.Id ? "selected" : null)">@unit.UnitName</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="field"><label>Giá nhập</label><input class="admin-input js-price-field" type="number" name="ImportPrice" min="0" step="1000" value="@productForm.ImportPrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                    <div class="field"><label>Giá bán</label><input class="admin-input js-price-field" type="number" name="SalePrice" min="0" step="1000" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                    <div class="field"><label>Giảm giá (%)</label><input class="admin-input js-price-field" type="number" name="DiscountPercent" min="0" max="100" step="0.01" value="@productForm.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                    <div class="field"><label>Giá sau giảm</label><input class="admin-input" type="number" name="PriceAfterDiscount" min="0" step="1000" value="@productForm.PriceAfterDiscount.ToString("0.##", CultureInfo.InvariantCulture)" readonly /></div>
-                    <input type="hidden" name="OriginalPrice" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" />
-                    <div class="field"><label>Tồn kho</label><input class="admin-input" type="number" name="Quantity" min="0" value="@productForm.Quantity" /></div>
-                    <div class="field"><label>Ngưỡng sắp hết</label><input class="admin-input" type="number" name="LowStockThreshold" min="1" value="@(productForm.LowStockThreshold ?? 5)" /></div>
-                    <div class="field"><label>Đã bán</label><input class="admin-input" type="number" name="SoldCount" min="0" value="@productForm.SoldCount" /></div>
-                    <div class="field"><label>Đánh giá</label><input class="admin-input" type="number" name="Rating" min="0" max="5" value="@productForm.Rating" /></div>
-                    <div class="field"><label>Số đánh giá</label><input class="admin-input" type="number" name="ReviewCount" min="0" value="@productForm.ReviewCount" /></div>
-                    <div class="field"><label>Xuất xứ</label><input class="admin-input" name="Origin" value="@productForm.Origin" /></div>
-                    <div class="field"><label>Độ tuổi trầm</label><input class="admin-input" name="AgeYear" value="@productForm.AgeYear" /></div>
-                    <div class="field"><label>Hàm lượng tinh dầu</label><input class="admin-input" name="OilContent" value="@productForm.OilContent" /></div>
-                    <div class="field"><label>Thời gian cháy</label><input class="admin-input" name="BurningTime" value="@productForm.BurningTime" /></div>
-                    <div class="field"><label>Kích thước</label><input class="admin-input" name="Length" value="@productForm.Length" /></div>
-                    <div class="field"><label>Trọng lượng</label><input class="admin-input" name="Weight" value="@productForm.Weight" /></div>
-                    <div class="field"><label>Thẻ sử dụng</label><input class="admin-input" name="UsageTags" value="@productForm.UsageTags" /></div>
-                </div>
-
-                <div class="field" style="margin-top:12px;">
-                    <label>Thành phần</label>
-                    <textarea class="admin-textarea" name="Ingredient" rows="2">@productForm.Ingredient</textarea>
-                </div>
-
-                <div class="field" style="margin-top:12px;">
-                    <label>Mô tả sản phẩm</label>
-                    <textarea class="admin-textarea" name="Description" rows="5">@productForm.Description</textarea>
-                </div>
-
-                <div class="field" style="margin-top:12px;">
-                    <label>Ảnh sản phẩm</label>
-                    <div class="image-upload-grid">
-                        <div class="upload-field">
-                            <label>Ảnh chính</label>
-                            <input class="admin-input" type="file" name="UploadPhoto" accept="image/*" />
                         </div>
-                        <div class="upload-field">
-                            <label>Ảnh phụ 2</label>
-                            <input class="admin-input" type="file" name="UploadPhoto2" accept="image/*" />
-                        </div>
-                        <div class="upload-field">
-                            <label>Ảnh phụ 3</label>
-                            <input class="admin-input" type="file" name="UploadPhoto3" accept="image/*" />
-                        </div>
-                        <div class="upload-field">
-                            <label>Ảnh phụ 4</label>
-                            <input class="admin-input" type="file" name="UploadPhoto4" accept="image/*" />
-                        </div>
-                    </div>
-                    <div class="image-preview-row">
-                        @foreach (var imageUrl in new[] { productForm.ImageUrl, productForm.ImageUrl2, productForm.ImageUrl3, productForm.ImageUrl4 }.Where(url => !string.IsNullOrWhiteSpace(url)))
-                        {
-                            <img class="image-preview image-preview-img" src="@imageUrl" alt="@productForm.ProductName" />
-                        }
-                    </div>
+                    </fieldset>
                 </div>
             </form>
         </div>
@@ -282,6 +317,10 @@
                 if (productModalTitle) {
                     productModalTitle.textContent = isEdit ? 'Sửa sản phẩm' : 'Thêm sản phẩm mới';
                 }
+                // Các trường do hệ thống quản lý (Đã bán, Đánh giá, Số đánh giá) chỉ hiển thị khi sửa
+                productModal.querySelectorAll('.pdg-edit-only').forEach(function (el) {
+                    el.hidden = !isEdit;
+                });
             }
         }
 
@@ -320,13 +359,35 @@
                 // Reset form
                 if (productModalForm) {
                     productModalForm.querySelectorAll('input[type="hidden"]').forEach(function (input) {
-                        input.value = input.name === 'Id' ? '0' : '';
+                        if (input.name === 'Id') {
+                            input.value = '0';
+                        } else if (input.name.indexOf('ImageUrl') === 0) {
+                            input.value = '';
+                        }
                     });
                     productModalForm.querySelectorAll('input:not([type="hidden"]):not([type="file"]), textarea').forEach(function (input) {
                         input.value = '';
                     });
                     productModalForm.querySelectorAll('input[type="file"]').forEach(function (input) {
                         input.value = '';
+                    });
+                    var defaultValues = {
+                        ImportPrice: '0',
+                        SalePrice: '0',
+                        DiscountPercent: '0',
+                        PriceAfterDiscount: '0',
+                        OriginalPrice: '0',
+                        Quantity: '0',
+                        SoldCount: '0',
+                        ReviewCount: '0',
+                        LowStockThreshold: '5',
+                        Rating: '5'
+                    };
+                    Object.keys(defaultValues).forEach(function (name) {
+                        var el = productModalForm.querySelector('[name="' + name + '"]');
+                        if (el) {
+                            el.value = defaultValues[name];
+                        }
                     });
                     productModalForm.querySelectorAll('select').forEach(function (select) {
                         select.selectedIndex = 0;
@@ -371,12 +432,18 @@
                 // Tải thông tin sản phẩm và mở modal
                 loadProductAndOpenModal(productId);
             } else if (action === 'delete') {
-                if (confirm('Bạn có chắc muốn xóa sản phẩm này?')) {
+                adminConfirm('Bạn có chắc muốn xóa sản phẩm này? Dữ liệu sẽ được lưu trữ nhưng không hiển thị nữa.', {
+                    title: 'Xóa sản phẩm',
+                    confirmText: 'Xóa'
+                }).then(function (confirmed) {
+                    if (!confirmed) {
+                        return;
+                    }
                     // Sử dụng AJAX để xóa sản phẩm
                     var form = document.createElement('form');
                     form.method = 'POST';
                     form.action = '/Management/DeleteProduct?productId=' + productId;
-                    
+
                     var antiForgery = document.querySelector('input[name="__RequestVerificationToken"]');
                     if (antiForgery) {
                         var tokenInput = document.createElement('input');
@@ -385,10 +452,10 @@
                         tokenInput.value = antiForgery.value;
                         form.appendChild(tokenInput);
                     }
-                    
+
                     document.body.appendChild(form);
                     form.submit();
-                }
+                });
             } else if (action === 'view') {
                 // Chuyển hướng đến trang chi tiết sản phẩm
                 window.location.href = '/Management/ProductDetails/' + productId;
@@ -461,17 +528,23 @@
             }
         }
 
-        // Price calculation
+        // Price calculation (chỉ preview — server tự tính lại khi lưu)
+        function updatePriceAfterDiscount() {
+            var salePriceInput = document.querySelector('input[name="SalePrice"]');
+            var discountInput = document.querySelector('input[name="DiscountPercent"]');
+            var priceAfterDiscountInput = document.querySelector('input[name="PriceAfterDiscount"]');
+            if (!priceAfterDiscountInput) {
+                return;
+            }
+            var salePrice = parseFloat(salePriceInput ? salePriceInput.value : 0) || 0;
+            var discountPercent = parseFloat(discountInput ? discountInput.value : 0) || 0;
+            // Giữ đồng bộ với ProductPricingRules.CalculatePriceAfterDiscount: giá bán <= 0 thì kết quả = 0
+            priceAfterDiscountInput.value = salePrice > 0
+                ? Math.round(salePrice * (100 - discountPercent) / 100)
+                : 0;
+        }
         document.querySelectorAll('.js-price-field').forEach(function (input) {
-            input.addEventListener('change', function () {
-                var salePrice = parseFloat(document.querySelector('input[name="SalePrice"]')?.value || 0);
-                var discountPercent = parseFloat(document.querySelector('input[name="DiscountPercent"]')?.value || 0);
-                var priceAfterDiscountInput = document.querySelector('input[name="PriceAfterDiscount"]');
-                if (priceAfterDiscountInput && salePrice > 0) {
-                    var discountAmount = salePrice * (discountPercent / 100);
-                    priceAfterDiscountInput.value = (salePrice - discountAmount).toFixed(0);
-                }
-            });
+            input.addEventListener('input', updatePriceAfterDiscount);
         });
     </script>
 }

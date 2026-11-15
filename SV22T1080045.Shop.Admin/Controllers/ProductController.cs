@@ -6,7 +6,7 @@ using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models.Mappers;
 using SV22T1080045.Shop.Models.ViewModels.Product;
 
-namespace SV22T1080045.Shop.Controllers
+namespace SV22T1080045.Shop.Admin.Controllers
 {
     [Authorize]
     public class ProductController : Controller

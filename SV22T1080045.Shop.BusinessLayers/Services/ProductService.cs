@@ -44,10 +44,43 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
         public ProductDashboardData GetManagementDashboardData()
         {
-            var bestSellers = _productDal.Query(new ProductQuery { SortBy = "bestseller", Page = 1, PageSize = 5 }).Products;
-            var lowStockQuery = new ProductQuery { StockStatus = "low-stock", SortBy = "low-stock", Page = 1, PageSize = 5 };
-            var lowStock = _productDal.Query(lowStockQuery);
-            var outOfStock = _productDal.Query(new ProductQuery { StockStatus = "out-of-stock", Page = 1, PageSize = 1 });
+            // TỐI ƯU: Query một lần lấy nhiều sản phẩm, sau đó filter trong memory
+            // Thay vì 3 query riêng biệt, chỉ cần 1 query với lấy đủ data
+            var allProducts = _productDal.Query(new ProductQuery
+            {
+                SortBy = "newest",
+                Page = 1,
+                PageSize = 100  // Lấy đủ để filter cho dashboard
+            }).Products;
+
+            // Filter best sellers trong memory
+            var bestSellers = allProducts
+                .OrderByDescending(p => p.SoldCount ?? 0)
+                .ThenByDescending(p => p.CreatedTime)
+                .Take(5)
+                .ToList();
+
+            // Filter low stock trong memory
+            var lowStockProducts = allProducts
+                .Where(p =>
+                {
+                    var qty = p.Inventory?.Quantity ?? 0;
+                    var threshold = p.Inventory?.LowStockThreshold ?? 5;
+                    return qty > 0 && qty <= threshold;
+                })
+                .OrderBy(p => p.Inventory?.Quantity ?? 0)
+                .ThenBy(p => p.ProductName)
+                .Take(5)
+                .ToList();
+
+            // Count out of stock trong memory
+            var outOfStockCount = allProducts.Count(p =>
+            {
+                var qty = p.Inventory?.Quantity ?? 0;
+                return qty <= 0;
+            });
+
+            // Calculate category sales từ bestSellers
             var groups = bestSellers.GroupBy(product => product.CategoryId).Select(group => new ProductCategorySalesData
             {
                 CategoryId = group.Key,
@@ -61,8 +94,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             return new ProductDashboardData
             {
                 BestSellers = bestSellers,
-                LowStockProducts = lowStock.Products,
-                OutOfStockCount = outOfStock.TotalCount,
+                LowStockProducts = lowStockProducts,
+                OutOfStockCount = outOfStockCount,
                 CategoryRevenueTotal = totalRevenue,
                 CategorySales = groups
             };
@@ -83,8 +116,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         public bool DeleteProduct(int id)
             => _productDal.Delete(id);
 
-        public bool UpdateInventoryQuantity(int productId, int quantityChange)
-            => _productDal.UpdateInventoryQuantity(productId, quantityChange);
+        public void RecalculateSoldCount(int productId)
+            => _productDal.SetSoldCount(productId, _productDal.GetCompletedSoldQuantity(productId));
 
         public int SaveProduct(ProductSaveRequest request)
         {
@@ -126,17 +159,17 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 Length = request.Length?.Trim(),
                 Weight = request.Weight?.Trim(),
                 UsageTags = request.UsageTags?.Trim(),
-                Quantity = request.Quantity,
+                Quantity = existing?.Inventory?.Quantity ?? 0,
                 Inventory = new ProductInventory
                 {
                     ProductId = request.Id,
-                    Quantity = request.Quantity ?? 0,
+                    Quantity = existing?.Inventory?.Quantity ?? 0,
                     LowStockThreshold = request.LowStockThreshold.GetValueOrDefault(5),
                     UpdatedTime = DateTime.Now
                 },
-                SoldCount = request.SoldCount,
-                Rating = request.Rating,
-                ReviewCount = request.ReviewCount,
+                SoldCount = existing?.SoldCount ?? 0,
+                Rating = existing?.Rating,
+                ReviewCount = existing?.ReviewCount ?? 0,
                 ImageUrl = imageUrl,
                 ImageUrl2 = imageUrl2,
                 ImageUrl3 = imageUrl3,
@@ -182,13 +215,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     throw new InvalidOperationException("Giá sau giảm không được lớn hơn giá bán.");
             }
 
-            ValidateNonNegative(request.Quantity, "Số lượng tồn không hợp lệ.");
             ValidateNonNegative(request.LowStockThreshold, "Ngưỡng sắp hết hàng không hợp lệ.");
-            ValidateNonNegative(request.SoldCount, "Số lượng đã bán không hợp lệ.");
-            ValidateNonNegative(request.ReviewCount, "Số lượng đánh giá không hợp lệ.");
-
-            if (request.Rating is < 0 or > 5)
-                throw new InvalidOperationException("Đánh giá chỉ được trong khoảng từ 0 đến 5.");
 
             ValidateImageUpload(request.UploadPhoto);
             ValidateImageUpload(request.UploadPhoto2);
@@ -205,6 +232,13 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         private static decimal CalculatePriceAfterDiscount(decimal salePrice, decimal discountPercent)
             => ProductPricingRules.CalculatePriceAfterDiscount(salePrice, discountPercent);
 
+        private const int MaxImageUploadBytes = 5 * 1024 * 1024;
+
+        private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".webp"
+        };
+
         private static void ValidateImageUpload(FileUploadData? upload)
         {
             if (upload == null)
@@ -213,11 +247,36 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (!upload.HasContent)
                 throw new InvalidOperationException("Tệp ảnh tải lên không hợp lệ.");
 
+            if (upload.Content.Length > MaxImageUploadBytes)
+                throw new InvalidOperationException("Tệp ảnh vượt quá dung lượng cho phép (5MB).");
+
             if (string.IsNullOrWhiteSpace(upload.ContentType) ||
                 !upload.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("Chỉ chấp nhận tải lên tệp ảnh.");
             }
+
+            var extension = Path.GetExtension(upload.FileName);
+            if (!AllowedImageExtensions.Contains(extension))
+                throw new InvalidOperationException("Chỉ chấp nhận ảnh JPG, PNG, GIF hoặc WebP.");
+
+            if (!HasImageSignature(upload.Content, extension))
+                throw new InvalidOperationException("Nội dung tệp không phải ảnh hợp lệ.");
+        }
+
+        private static bool HasImageSignature(byte[] content, string extension)
+        {
+            return extension.ToLowerInvariant() switch
+            {
+                ".jpg" or ".jpeg" => content.Length >= 3 && content[0] == 0xFF && content[1] == 0xD8 && content[2] == 0xFF,
+                ".png" => content.Length >= 8 && content[0] == 0x89 && content[1] == 0x50 && content[2] == 0x4E && content[3] == 0x47,
+                ".gif" => content.Length >= 6 &&
+                    (content[0] == (byte)'G' && content[1] == (byte)'I' && content[2] == (byte)'F'),
+                ".webp" => content.Length >= 12 &&
+                    content[0] == (byte)'R' && content[1] == (byte)'I' && content[2] == (byte)'F' && content[3] == (byte)'F' &&
+                    content[8] == (byte)'W' && content[9] == (byte)'E' && content[10] == (byte)'B' && content[11] == (byte)'P',
+                _ => false
+            };
         }
 
         private string? ResolveImageUrl(FileUploadData? upload, string? existingImageUrl, string? currentImageUrl)

@@ -21,20 +21,24 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var totalCount = filteredQuery.Count();
 
-            var originOptions = ApplyFilters(baseQuery, query, includeOrigin: false)
+            // TỐI ƯU: Cache các filtered queries để tránh lặp lại ApplyFilters
+            var filteredWithoutOrigin = ApplyFilters(baseQuery, query, includeOrigin: false);
+            var filteredWithoutCategory = ApplyFilters(baseQuery, query, includeCategory: false);
+
+            var originOptions = filteredWithoutOrigin
                 .Where(p => !string.IsNullOrWhiteSpace(p.Origin))
                 .Select(p => p.Origin!)
                 .Distinct()
                 .OrderBy(origin => origin)
                 .ToList();
 
-            var originCounts = ApplyFilters(baseQuery, query, includeOrigin: false)
+            var originCounts = filteredWithoutOrigin
                 .Where(p => !string.IsNullOrWhiteSpace(p.Origin))
                 .GroupBy(p => p.Origin!)
                 .Select(group => new { group.Key, Count = group.Count() })
                 .ToDictionary(x => x.Key, x => x.Count);
 
-            var categoryCounts = ApplyFilters(baseQuery, query, includeCategory: false)
+            var categoryCounts = filteredWithoutCategory
                 .GroupBy(p => p.CategoryId)
                 .Select(group => new { group.Key, Count = group.Count() })
                 .ToDictionary(x => x.Key, x => x.Count);
@@ -138,6 +142,23 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return _context.SaveChanges() > 0;
         }
 
+        public int GetCompletedSoldQuantity(int productId)
+        {
+            var total = _context.OrderDetails
+                .Where(d => d.ProductId == productId)
+                .Join(_context.Orders.Where(o => o.Status == OrderStatuses.Completed && !o.IsDeleted),
+                    d => d.OrderId, o => o.Id, (d, o) => (int?)d.Quantity)
+                .Sum();
+            return total ?? 0;
+        }
+
+        public void SetSoldCount(int productId, int soldCount)
+        {
+            _context.Products
+                .Where(p => p.Id == productId)
+                .ExecuteUpdate(s => s.SetProperty(p => p.SoldCount, (int?)soldCount));
+        }
+
         public bool Delete(int id)
         {
             var product = _context.Products.FirstOrDefault(p => p.Id == id && !p.IsDeleted);
@@ -162,33 +183,6 @@ namespace SV22T1080045.Shop.DataLayers.Implements
         public bool UnitExists(int unitId)
         {
             return _context.Units.Any(u => u.Id == unitId && !u.IsDeleted);
-        }
-
-        public bool UpdateInventoryQuantity(int productId, int quantityChange)
-        {
-            var product = _context.Products
-                .Include(p => p.Inventory)
-                .FirstOrDefault(p => p.Id == productId && !p.IsDeleted);
-
-            if (product == null)
-                return false;
-
-            if (product.Inventory == null)
-            {
-                product.Inventory = new ProductInventory
-                {
-                    ProductId = productId,
-                    Quantity = Math.Max(0, quantityChange),
-                    UpdatedTime = DateTime.Now
-                };
-            }
-            else
-            {
-                product.Inventory.Quantity = Math.Max(0, product.Inventory.Quantity + quantityChange);
-                product.Inventory.UpdatedTime = DateTime.Now;
-            }
-
-            return _context.SaveChanges() > 0;
         }
 
         private IQueryable<Product> CreateBaseQuery()
@@ -257,11 +251,11 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             query = filter.StockStatus switch
             {
-                "selling" => query.Where(p => (p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0)) >
+                "selling" => query.Where(p => (p.Inventory != null ? p.Inventory.Quantity : 0) >
                     (p.Inventory != null ? p.Inventory.LowStockThreshold : 5)),
-                "low-stock" => query.Where(p => (p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0)) > 0 &&
-                    (p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0)) <= (p.Inventory != null ? p.Inventory.LowStockThreshold : 5)),
-                "out-of-stock" => query.Where(p => (p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0)) <= 0),
+                "low-stock" => query.Where(p => (p.Inventory != null ? p.Inventory.Quantity : 0) > 0 &&
+                    (p.Inventory != null ? p.Inventory.Quantity : 0) <= (p.Inventory != null ? p.Inventory.LowStockThreshold : 5)),
+                "out-of-stock" => query.Where(p => (p.Inventory != null ? p.Inventory.Quantity : 0) <= 0),
                 _ => query
             };
 
@@ -273,7 +267,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return sortBy switch
             {
                 "bestseller" => query.OrderByDescending(p => p.SoldCount ?? 0).ThenByDescending(p => p.CreatedTime),
-                "low-stock" => query.OrderBy(p => p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0))
+                "low-stock" => query.OrderBy(p => p.Inventory != null ? p.Inventory.Quantity : 0)
                     .ThenBy(p => p.ProductName),
                 "newest" => query.OrderByDescending(p => p.CreatedTime),
                 "price-asc" => query.OrderBy(p =>

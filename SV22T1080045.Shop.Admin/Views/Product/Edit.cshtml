@@ -1,182 +1,172 @@
 @using SV22T1080045.Shop.Models.ViewModels.Product
 @model ProductEditViewModel
 @{
-    ViewBag.Title = Model.Id == 0 ? "Bổ sung sản phẩm" : "Cập nhật sản phẩm";
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = Model.Id == 0 ? "Bổ sung sản phẩm" : "Cập nhật sản phẩm";
 }
 
-<div class="box box-primary">
-    <div class="box-body">
-        <form action="~/Product/Save" method="post" enctype="multipart/form-data">
-            @Html.AntiForgeryToken()
-            @Html.ValidationSummary(false, "", new { @class = "text-danger" })
-
-            <input type="hidden" name="Id" value="@Model.Id" />
-            <input type="hidden" name="ImageUrl" value="@Model.ImageUrl" />
-            <input type="hidden" name="ImageUrl2" value="@Model.ImageUrl2" />
-            <input type="hidden" name="ImageUrl3" value="@Model.ImageUrl3" />
-            <input type="hidden" name="ImageUrl4" value="@Model.ImageUrl4" />
-
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label>Tên sản phẩm:</label>
-                        <input type="text" class="form-control" name="ProductName" value="@Model.ProductName" required autofocus />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Đơn vị tính (Nhập tạm ID):</label>
-                        <input type="number" class="form-control" name="UnitId" value="@Model.UnitId" min="1" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Loại hàng (Nhập tạm ID):</label>
-                        <input type="number" class="form-control" name="CategoryId" value="@Model.CategoryId" min="1" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Giá nhập:</label>
-                        <input type="number" class="form-control" name="ImportPrice" value="@Model.ImportPrice" min="0" step="1000" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Giá bán (niêm yết):</label>
-                        <input type="number" class="form-control" name="SalePrice" value="@Model.SalePrice" min="0" step="1000" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Giảm giá (%):</label>
-                        <input type="number" class="form-control" name="DiscountPercent" value="@Model.DiscountPercent" min="0" max="100" step="0.01" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Giá sau giảm (tự tính khi lưu):</label>
-                        <input type="number" class="form-control" value="@Model.PriceAfterDiscount" readonly />
-                    </div>
-
-                    <input type="hidden" name="OriginalPrice" value="@Model.SalePrice" />
-                    <input type="hidden" name="PriceAfterDiscount" value="@Model.PriceAfterDiscount" />
-
-                    <div class="form-group">
-                        <label>Xuất xứ:</label>
-                        <input type="text" class="form-control" name="Origin" value="@Model.Origin" placeholder="VD: Khánh Hòa" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Số lượng tồn:</label>
-                        <input type="number" class="form-control" name="Quantity" value="@Model.Quantity" min="0" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Số lượng đã bán:</label>
-                        <input type="number" class="form-control" name="SoldCount" value="@Model.SoldCount" min="0" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Độ tuổi trầm:</label>
-                        <input type="text" class="form-control" name="AgeYear" value="@Model.AgeYear" placeholder="VD: 8-12 năm" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Hàm lượng tinh dầu:</label>
-                        <input type="text" class="form-control" name="OilContent" value="@Model.OilContent" placeholder="VD: 4.5%" />
-                    </div>
-                </div>
-
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label>Thời gian cháy:</label>
-                        <input type="text" class="form-control" name="BurningTime" value="@Model.BurningTime" placeholder="VD: 30 phút, 1 tiếng..." />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Thành phần:</label>
-                        <textarea class="form-control" name="Ingredient" rows="2" placeholder="VD: Trầm hương tự nhiên, keo bời lời...">@Model.Ingredient</textarea>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Mô tả chi tiết:</label>
-                        <textarea class="form-control" name="Description" rows="4">@Model.Description</textarea>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Thẻ sử dụng:</label>
-                        <input type="text" class="form-control" name="UsageTags" value="@Model.UsageTags" placeholder="Thờ cúng, Thiền định, Thư giãn" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Kích thước/chiều dài:</label>
-                        <input type="text" class="form-control" name="Length" value="@Model.Length" placeholder="VD: 22 cm" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Trọng lượng:</label>
-                        <input type="text" class="form-control" name="Weight" value="@Model.Weight" placeholder="VD: 80g / hộp" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Đánh giá trung bình:</label>
-                        <input type="number" class="form-control" name="Rating" value="@Model.Rating" min="0" max="5" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Số lượng đánh giá:</label>
-                        <input type="number" class="form-control" name="ReviewCount" value="@Model.ReviewCount" min="0" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Ảnh chính:</label>
-                        @if (!string.IsNullOrEmpty(Model.ImageUrl))
-                        {
-                            <div style="margin-bottom: 5px;">
-                                <img src="@Model.ImageUrl" style="height: 60px; border: 1px solid #ccc;" alt="@Model.ProductName" />
-                            </div>
-                        }
-
-                        <input type="file" name="UploadPhoto" class="form-control" accept="image/*" />
-                        <small class="text-muted">Để trống nếu không muốn thay đổi ảnh.</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Ảnh phụ 2:</label>
-                        @if (!string.IsNullOrEmpty(Model.ImageUrl2))
-                        {
-                            <div style="margin-bottom: 5px;">
-                                <img src="@Model.ImageUrl2" style="height: 60px; border: 1px solid #ccc;" alt="@Model.ProductName" />
-                            </div>
-                        }
-                        <input type="file" name="UploadPhoto2" class="form-control" accept="image/*" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Ảnh phụ 3:</label>
-                        @if (!string.IsNullOrEmpty(Model.ImageUrl3))
-                        {
-                            <div style="margin-bottom: 5px;">
-                                <img src="@Model.ImageUrl3" style="height: 60px; border: 1px solid #ccc;" alt="@Model.ProductName" />
-                            </div>
-                        }
-                        <input type="file" name="UploadPhoto3" class="form-control" accept="image/*" />
-                    </div>
-
-                    <div class="form-group">
-                        <label>Ảnh phụ 4:</label>
-                        @if (!string.IsNullOrEmpty(Model.ImageUrl4))
-                        {
-                            <div style="margin-bottom: 5px;">
-                                <img src="@Model.ImageUrl4" style="height: 60px; border: 1px solid #ccc;" alt="@Model.ProductName" />
-                            </div>
-                        }
-                        <input type="file" name="UploadPhoto4" class="form-control" accept="image/*" />
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group text-right">
-                <a href="~/Product" class="btn btn-default">Quay lại</a>
-                <button type="submit" class="btn btn-primary">
-                    <i class="fa fa-save"></i> Lưu dữ liệu
-                </button>
-            </div>
-        </form>
+<div class="management-hero">
+    <div>
+        <div class="management-kicker">Precious Wood</div>
+        <h1>@ViewData["Title"]</h1>
+        <p>Nhập đầy đủ thông tin sản phẩm. Các trường giá được tính lại khi lưu.</p>
+    </div>
+    <div class="management-actions">
+        <a class="admin-btn" asp-controller="Management" asp-action="Products"><i class="fa-solid fa-arrow-left"></i> Về danh sách</a>
     </div>
 </div>
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <div>
+            <h2>Thông tin sản phẩm</h2>
+            <p class="admin-section-desc">@(Model.Id == 0 ? "Tạo sản phẩm mới." : $"Chỉnh sửa sản phẩm #{Model.Id}.")</p>
+        </div>
+    </div>
+
+    <form action="~/Product/Save" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(false, "", new { @class = "text-danger" })
+
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="ImageUrl" value="@Model.ImageUrl" />
+        <input type="hidden" name="ImageUrl2" value="@Model.ImageUrl2" />
+        <input type="hidden" name="ImageUrl3" value="@Model.ImageUrl3" />
+        <input type="hidden" name="ImageUrl4" value="@Model.ImageUrl4" />
+
+        <div class="form-grid">
+            <div class="field">
+                <label>Tên sản phẩm <span class="text-danger">*</span></label>
+                <input type="text" class="admin-input" name="ProductName" value="@Model.ProductName" required autofocus />
+            </div>
+            <div class="field">
+                <label>Đơn vị tính (ID)</label>
+                <input type="number" class="admin-input" name="UnitId" value="@Model.UnitId" min="1" />
+            </div>
+            <div class="field">
+                <label>Loại hàng (ID)</label>
+                <input type="number" class="admin-input" name="CategoryId" value="@Model.CategoryId" min="1" />
+            </div>
+            <div class="field">
+                <label>Giá nhập</label>
+                <input type="number" class="admin-input" name="ImportPrice" value="@Model.ImportPrice" min="0" step="1000" />
+            </div>
+            <div class="field">
+                <label>Giá bán (niêm yết)</label>
+                <input type="number" class="admin-input" name="SalePrice" value="@Model.SalePrice" min="0" step="1000" />
+            </div>
+            <div class="field">
+                <label>Giảm giá (%)</label>
+                <input type="number" class="admin-input" name="DiscountPercent" value="@Model.DiscountPercent" min="0" max="100" step="0.01" />
+            </div>
+            <div class="field">
+                <label>Giá sau giảm (tự tính khi lưu)</label>
+                <input type="number" class="admin-input" value="@Model.PriceAfterDiscount" readonly />
+            </div>
+            <div class="field">
+                <label>Xuất xứ</label>
+                <input type="text" class="admin-input" name="Origin" value="@Model.Origin" placeholder="VD: Khánh Hòa" />
+            </div>
+            <div class="field">
+                <label>Tồn kho (chỉ xem)</label>
+                <input type="number" class="admin-input" value="@Model.Quantity" readonly />
+                <small class="admin-section-desc">Điều chỉnh qua mục Kho.</small>
+            </div>
+            <div class="field">
+                <label>Đã bán (chỉ xem)</label>
+                <input type="number" class="admin-input" value="@Model.SoldCount" readonly />
+            </div>
+            <div class="field">
+                <label>Độ tuổi trầm</label>
+                <input type="text" class="admin-input" name="AgeYear" value="@Model.AgeYear" placeholder="VD: 8-12 năm" />
+            </div>
+            <div class="field">
+                <label>Hàm lượng tinh dầu</label>
+                <input type="text" class="admin-input" name="OilContent" value="@Model.OilContent" placeholder="VD: 4.5%" />
+            </div>
+            <div class="field">
+                <label>Thời gian cháy</label>
+                <input type="text" class="admin-input" name="BurningTime" value="@Model.BurningTime" placeholder="VD: 30 phút, 1 tiếng..." />
+            </div>
+            <div class="field">
+                <label>Kích thước / chiều dài</label>
+                <input type="text" class="admin-input" name="Length" value="@Model.Length" placeholder="VD: 22 cm" />
+            </div>
+            <div class="field">
+                <label>Trọng lượng</label>
+                <input type="text" class="admin-input" name="Weight" value="@Model.Weight" placeholder="VD: 80g / hộp" />
+            </div>
+            <div class="field">
+                <label>Thẻ sử dụng</label>
+                <input type="text" class="admin-input" name="UsageTags" value="@Model.UsageTags" placeholder="Thờ cúng, Thiền định, Thư giãn" />
+            </div>
+            <div class="field">
+                <label>Đánh giá TB (chỉ xem)</label>
+                <input type="number" class="admin-input" value="@Model.Rating" readonly />
+            </div>
+            <div class="field">
+                <label>Số đánh giá (chỉ xem)</label>
+                <input type="number" class="admin-input" value="@Model.ReviewCount" readonly />
+            </div>
+        </div>
+
+        <input type="hidden" name="OriginalPrice" value="@Model.SalePrice" />
+        <input type="hidden" name="PriceAfterDiscount" value="@Model.PriceAfterDiscount" />
+
+        <div class="field" style="margin-top:16px;">
+            <label>Thành phần</label>
+            <textarea class="admin-textarea" name="Ingredient" rows="2" placeholder="VD: Trầm hương tự nhiên, keo bời lời...">@Model.Ingredient</textarea>
+        </div>
+
+        <div class="field" style="margin-top:12px;">
+            <label>Mô tả chi tiết</label>
+            <textarea class="admin-textarea" name="Description" rows="5">@Model.Description</textarea>
+        </div>
+
+        <div class="field" style="margin-top:16px;">
+            <label>Hình ảnh sản phẩm</label>
+            <div class="image-upload-grid">
+                <div class="upload-field">
+                    <label>Ảnh chính</label>
+                    @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                    {
+                        <img src="@Model.ImageUrl" alt="@Model.ProductName" style="max-height:70px;border-radius:6px;margin-bottom:8px;display:block;" />
+                    }
+                    <input class="admin-input" type="file" name="UploadPhoto" accept="image/*" />
+                    <small class="admin-section-desc">Để trống nếu không thay đổi ảnh.</small>
+                </div>
+                <div class="upload-field">
+                    <label>Ảnh phụ 2</label>
+                    @if (!string.IsNullOrEmpty(Model.ImageUrl2))
+                    {
+                        <img src="@Model.ImageUrl2" alt="@Model.ProductName" style="max-height:70px;border-radius:6px;margin-bottom:8px;display:block;" />
+                    }
+                    <input class="admin-input" type="file" name="UploadPhoto2" accept="image/*" />
+                </div>
+                <div class="upload-field">
+                    <label>Ảnh phụ 3</label>
+                    @if (!string.IsNullOrEmpty(Model.ImageUrl3))
+                    {
+                        <img src="@Model.ImageUrl3" alt="@Model.ProductName" style="max-height:70px;border-radius:6px;margin-bottom:8px;display:block;" />
+                    }
+                    <input class="admin-input" type="file" name="UploadPhoto3" accept="image/*" />
+                </div>
+                <div class="upload-field">
+                    <label>Ảnh phụ 4</label>
+                    @if (!string.IsNullOrEmpty(Model.ImageUrl4))
+                    {
+                        <img src="@Model.ImageUrl4" alt="@Model.ProductName" style="max-height:70px;border-radius:6px;margin-bottom:8px;display:block;" />
+                    }
+                    <input class="admin-input" type="file" name="UploadPhoto4" accept="image/*" />
+                </div>
+            </div>
+        </div>
+
+        <div class="admin-section-head" style="margin-top:20px;">
+            <div class="management-actions">
+                <button type="submit" class="admin-btn primary"><i class="fa-solid fa-floppy-disk"></i> Lưu dữ liệu</button>
+                <a class="admin-btn" asp-controller="Management" asp-action="Products">Hủy</a>
+            </div>
+        </div>
+    </form>
+</section>

@@ -21,7 +21,14 @@
     
     var galleryImages = new[] { product.ImageUrl, product.ImageUrl2, product.ImageUrl3, product.ImageUrl4 }
         .Where(url => !string.IsNullOrWhiteSpace(url))
+        .Distinct()
         .ToList();
+
+    var quantity = product.Quantity ?? 0;
+    var lowStockThreshold = product.LowStockThreshold ?? 5;
+    var stockStatusClass = quantity <= 0 ? "status-cancel" : quantity <= lowStockThreshold ? "status-pending" : "status-ready";
+    var stockStatusText = quantity <= 0 ? "Hết hàng" : quantity <= lowStockThreshold ? "Sắp hết hàng" : "Đang bán";
+    var hasCost = product.ImportPrice > 0;
 }
 
 <section class="management-hero">
@@ -50,7 +57,8 @@
                 <div class="main-image-container">
                     @if (galleryImages.Any())
                     {
-                        <img id="mainImage" src="@galleryImages.First()" alt="@product.ProductName" class="main-product-image" />
+                        <img id="mainImage" src="@galleryImages.First()" alt="@product.ProductName" class="main-product-image"
+                             onerror="this.onerror=null;this.src='/images/products/no-image.jpg';" />
                     }
                     else
                     {
@@ -67,7 +75,8 @@
                         @foreach (var imageUrl in galleryImages)
                         {
                             <div class="thumbnail-item" onclick="changeMainImage('@imageUrl')">
-                                <img src="@imageUrl" alt="@product.ProductName" />
+                                <img src="@imageUrl" alt="@product.ProductName" loading="lazy"
+                                     onerror="this.onerror=null;this.src='/images/products/no-image.jpg';" />
                             </div>
                         }
                     </div>
@@ -113,14 +122,14 @@
                     </div>
                 </div>
 
-                <div class="product-specs-quick">
+                <div class="product-specs-quick adm-specs">
                     <div class="spec-row">
                         <span class="spec-label">Xuất xứ:</span>
                         <span class="spec-value">@product.Origin</span>
                     </div>
                     <div class="spec-row">
                         <span class="spec-label">Loại trầm:</span>
-                        <span class="spec-value">@product.CategoryId > 0 ? CategoryName(product.CategoryId) : "Chưa phân loại"</span>
+                        <span class="spec-value">@(product.CategoryId > 0 ? CategoryName(product.CategoryId) : "Chưa phân loại")</span>
                     </div>
                     <div class="spec-row">
                         <span class="spec-label">Độ tuổi trầm:</span>
@@ -162,8 +171,8 @@
         <div class="product-detail-tabs">
             <div class="tabs-header">
                 <button class="tab-btn active" data-tab="full-info">Thông tin đầy đủ</button>
-                <button class="tab-btn" data-tab="inventory">Quản lý tồn kho</button>
-                <button class="tab-btn" data-tab="sales">Thông tin bán hàng</button>
+                <button class="tab-btn" data-tab="inventory">Tồn kho</button>
+                <button class="tab-btn" data-tab="sales">Giá &amp; lợi nhuận</button>
             </div>
             
             <div class="tabs-content">
@@ -210,7 +219,7 @@
                 
                 <div class="tab-content" id="inventory">
                     <div class="inventory-section">
-                        <h3>Quản lý tồn kho</h3>
+                        <h3>Tồn kho</h3>
                         <div class="inventory-info">
                             <div class="inventory-item">
                                 <span class="inventory-label">Số lượng hiện tại:</span>
@@ -225,13 +234,12 @@
                             <div class="inventory-item">
                                 <span class="inventory-label">Trạng thái:</span>
                                 <span class="inventory-value">
-                                    @(product.Quantity > product.LowStockThreshold ? "Bình thường" : 
-                                      product.Quantity > 0 ? "Sắp hết hàng" : "Hết hàng")
+                                    <span class="status-badge @stockStatusClass">@stockStatusText</span>
                                 </span>
                             </div>
                             <div class="inventory-item">
                                 <span class="inventory-label">Đã bán:</span>
-                                <span class="inventory-value">@(product.SoldCount ?? 0)</span>
+                                <span class="inventory-value adm-num">@(product.SoldCount ?? 0)</span>
                             </div>
                         </div>
                         
@@ -239,33 +247,54 @@
                             <a class="admin-btn primary" asp-controller="Management" asp-action="Products" asp-route-editProductId="@product.Id">
                                 <i class="fa-solid fa-pen"></i> Cập nhật tồn kho
                             </a>
+                            <a class="admin-btn" asp-controller="Warehouse" asp-action="StockTransactions" asp-route-productId="@product.Id">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử giao dịch kho
+                            </a>
                         </div>
                     </div>
                 </div>
                 
                 <div class="tab-content" id="sales">
                     <div class="sales-section">
-                        <h3>Thông tin bán hàng</h3>
+                        <h3>Giá &amp; lợi nhuận</h3>
                         <div class="sales-info">
                             <div class="sales-item">
                                 <span class="sales-label">Giá nhập:</span>
-                                <span class="sales-value">@FormatMoney(product.ImportPrice)</span>
+                                <span class="sales-value adm-num">
+                                    @if (hasCost)
+                                    {
+                                        @FormatMoney(product.ImportPrice)
+                                    }
+                                    else
+                                    {
+                                        <span class="item-meta">Chưa có giá vốn</span>
+                                    }
+                                </span>
                             </div>
                             <div class="sales-item">
                                 <span class="sales-label">Giá bán:</span>
-                                <span class="sales-value">@FormatMoney(product.SalePrice)</span>
+                                <span class="sales-value adm-num">@FormatMoney(product.SalePrice)</span>
                             </div>
                             <div class="sales-item">
                                 <span class="sales-label">Chiết khấu:</span>
-                                <span class="sales-value">@product.DiscountPercent.ToString("F1", CultureInfo.InvariantCulture)%</span>
+                                <span class="sales-value adm-num">@product.DiscountPercent.ToString("F1", CultureInfo.InvariantCulture)%</span>
                             </div>
                             <div class="sales-item">
                                 <span class="sales-label">Giá sau chiết khấu:</span>
-                                <span class="sales-value">@FormatMoney(product.PriceAfterDiscount)</span>
+                                <span class="sales-value adm-num">@FormatMoney(product.PriceAfterDiscount)</span>
                             </div>
                             <div class="sales-item">
                                 <span class="sales-label">Lợi nhuận dự kiến:</span>
-                                <span class="sales-value">@FormatMoney(product.PriceAfterDiscount - product.ImportPrice)</span>
+                                <span class="sales-value adm-num">
+                                    @if (hasCost)
+                                    {
+                                        @FormatMoney(product.PriceAfterDiscount - product.ImportPrice)
+                                    }
+                                    else
+                                    {
+                                        <span class="item-meta">Chưa có giá vốn</span>
+                                    }
+                                </span>
                             </div>
                         </div>
                         
@@ -300,8 +329,8 @@
                     var tabId = this.getAttribute('data-tab');
                     
                     // Remove active class from all buttons and contents
-                    tabBtns.forEach(function(b) b.classList.remove('active'));
-                    tabContents.forEach(function(c) c.classList.remove('active'));
+                    tabBtns.forEach(function(b) { b.classList.remove('active'); });
+                    tabContents.forEach(function(c) { c.classList.remove('active'); });
                     
                     // Add active class to clicked button and corresponding content
                     this.classList.add('active');

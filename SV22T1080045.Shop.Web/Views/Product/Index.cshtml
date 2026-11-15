@@ -236,7 +236,6 @@
                                     @if (item.HasDiscount)
                                     {
                                         <span class="catalog-price-original">@FormatMoney(item.DisplayOriginalPrice)</span>
-                                        <span class="catalog-discount">-@item.DiscountPercent%</span>
                                     }
                                 </div>
 
@@ -251,7 +250,7 @@
                                         <input type="hidden" name="quantity" value="1" />
                                         <button type="submit" class="catalog-btn catalog-add" @(item.InStock ? null : "disabled")>
                                             <i class="fa-solid fa-cart-plus"></i>
-                                            Thêm giỏ
+                                            Thêm vào giỏ
                                         </button>
                                     </form>
                                     <a asp-controller="Home" asp-action="Details" asp-route-id="@item.Id" class="catalog-btn catalog-detail">Chi tiết</a>

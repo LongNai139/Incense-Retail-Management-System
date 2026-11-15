@@ -18,8 +18,11 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             if (!file.HasContent)
                 throw new InvalidOperationException("Tệp tải lên không có dữ liệu.");
 
-            var originalFileName = Path.GetFileName(file.FileName);
-            var fileName = $"{DateTime.Now.Ticks}_{originalFileName}";
+            var extension = Path.GetExtension(Path.GetFileName(file.FileName)).ToLowerInvariant();
+            if (extension is not (".jpg" or ".jpeg" or ".png" or ".gif" or ".webp"))
+                throw new InvalidOperationException("Loại tệp không được phép.");
+
+            var fileName = $"{DateTime.Now.Ticks}_{Guid.NewGuid():N}{extension}";
             var folderPath = Path.Combine(_environment.WebRootPath, NormalizeFolder(folder));
             Directory.CreateDirectory(folderPath);
 

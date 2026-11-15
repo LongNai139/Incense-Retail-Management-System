@@ -8,6 +8,7 @@ namespace SV22T1080045.Shop.Abstractions.Interfaces
         Category? GetById(int id);
         int Add(Category category);
         bool Update(Category category);
+        int CountActiveProducts(int categoryId);
         bool Delete(int id);
     }
 }

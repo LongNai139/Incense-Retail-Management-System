@@ -1,0 +1,77 @@
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Quản lý danh mục";
+
+    var categories = ViewBag.Categories as List<SV22T1080045.Shop.DomainModels.Category> ?? new();
+    var editing = ViewBag.EditingCategory as SV22T1080045.Shop.DomainModels.Category;
+}
+
+<div class="admin-v2">
+    <div class="hero">
+        <div>
+            <div class="ey">TRẦM HƯƠNG SHOP · DANH MỤC</div>
+            <h1>Danh mục sản phẩm</h1>
+            <p class="sub">Nhóm sản phẩm hiển thị trên cửa hàng.</p>
+        </div>
+    </div>
+
+    <div class="two">
+        <div class="card">
+            <h2>@(editing == null ? "Thêm danh mục" : $"Sửa danh mục #{editing.Id}")</h2>
+            <form asp-action="SaveCategory" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@(editing?.Id ?? 0)" />
+                <label class="lb" for="categoryName">Tên danh mục <span class="neg">*</span></label>
+                <input type="text" id="categoryName" name="categoryName" class="in" maxlength="100" required
+                       value="@editing?.CategoryName" style="margin-bottom:14px;" />
+                <label class="lb" for="description">Mô tả</label>
+                <textarea id="description" name="description" class="in" rows="3" maxlength="500"
+                          style="margin-bottom:16px;resize:vertical;">@editing?.Description</textarea>
+                <button type="submit" class="btn">
+                    <i class="fa-solid fa-check"></i> @(editing == null ? "Thêm" : "Lưu thay đổi")
+                </button>
+                @if (editing != null)
+                {
+                    <a asp-action="Categories" class="btn gh" style="margin-left:8px;">Hủy</a>
+                }
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Danh sách danh mục<span class="cnt">@categories.Count</span></h2>
+            <div class="tbl-scroll">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Tên danh mục</th><th>Mô tả</th><th>Ngày tạo</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @if (!categories.Any())
+                        {
+                            <tr><td colspan="5"><div class="em"><b>Chưa có danh mục nào</b>Thêm danh mục đầu tiên bằng form bên trái.</div></td></tr>
+                        }
+                        @foreach (var c in categories)
+                        {
+                            <tr>
+                                <td>@c.Id</td>
+                                <td>@c.CategoryName</td>
+                                <td class="mu">@(c.Description ?? "—")</td>
+                                <td class="mu">@c.CreatedTime.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div class="ac">
+                                        <a asp-action="EditCategory" asp-route-id="@c.Id">Sửa</a>
+                                        <form asp-action="DeleteCategory" method="post"
+                                              onsubmit="return confirm('Xóa danh mục @c.CategoryName? Sản phẩm thuộc danh mục này vẫn giữ nguyên.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <button type="submit" class="act neg">Xóa</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

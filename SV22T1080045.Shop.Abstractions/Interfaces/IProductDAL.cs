@@ -18,6 +18,11 @@ namespace SV22T1080045.Shop.Abstractions.Interfaces
         bool IsNameExists(string productName, int id);
         bool CategoryExists(int categoryId);
         bool UnitExists(int unitId);
-        bool UpdateInventoryQuantity(int productId, int quantityChange);
+
+        /// <summary>Tổng số lượng đã bán = SUM(OrderDetails.Quantity) của các đơn Hoàn thành (Status = 4).</summary>
+        int GetCompletedSoldQuantity(int productId);
+
+        /// <summary>Cập nhật riêng cột SoldCount — thống kê dẫn xuất, không ghi đè entity.</summary>
+        void SetSoldCount(int productId, int soldCount);
     }
 }

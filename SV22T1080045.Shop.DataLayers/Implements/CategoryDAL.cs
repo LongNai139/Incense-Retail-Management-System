@@ -46,10 +46,20 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return _context.SaveChanges() > 0;
         }
 
+        public int CountActiveProducts(int categoryId)
+        {
+            return _context.Products
+                .Count(p => p.CategoryId == categoryId && !p.IsDeleted);
+        }
+
         public bool Delete(int id)
         {
             var category = _context.Categories.FirstOrDefault(c => c.Id == id && !c.IsDeleted);
             if (category == null)
+                return false;
+
+            // Chặn xóa khi còn sản phẩm đang dùng — tránh sản phẩm mồ côi danh mục
+            if (CountActiveProducts(id) > 0)
                 return false;
 
             category.IsDeleted = true;

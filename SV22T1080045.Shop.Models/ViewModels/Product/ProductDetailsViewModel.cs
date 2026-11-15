@@ -27,6 +27,10 @@ namespace SV22T1080045.Shop.Models.ViewModels.Product
         public List<string> UsageTags { get; set; } = new();
         public List<string> GalleryImageUrls { get; set; } = new();
         public List<ProductCardViewModel> RelatedProducts { get; set; } = new();
+        public List<ProductReviewItemViewModel> Reviews { get; set; } = new();
+        public int ReviewTotalCount { get; set; }
+        public int[] RatingDistribution { get; set; } = new int[6];
+        public double AverageRating { get; set; }
 
         public decimal DisplayOriginalPrice => SalePrice > 0 ? SalePrice : OriginalPrice;
 
