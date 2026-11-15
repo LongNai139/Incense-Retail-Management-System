@@ -1,0 +1,107 @@
+@model List<SV22T1080045.Shop.Abstractions.Models.Warehouse.CODReceiptListItem>
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Phiếu thu COD";
+
+    string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string StatusBadge(string status) => status switch
+    {
+        CODReceiptStatuses.Pending => "<span class='bd wn'>Chờ xác minh</span>",
+        CODReceiptStatuses.Verified => "<span class='bd ok'>Đã xác minh</span>",
+        CODReceiptStatuses.Rejected => "<span class='bd er'>Bị từ chối</span>",
+        CODReceiptStatuses.Voided => "<span class='bd mu'>Đã vô hiệu</span>",
+        _ => $"<span class='bd mu'>{status}</span>"
+    };
+    string StatusLabel(string status) => status switch
+    {
+        CODReceiptStatuses.Pending => "Chờ xác minh",
+        CODReceiptStatuses.Verified => "Đã xác minh",
+        CODReceiptStatuses.Rejected => "Bị từ chối",
+        CODReceiptStatuses.Voided => "Đã vô hiệu",
+        _ => status
+    };
+    string OrderStatusText(int status) => OrderStatusLabels.GetStatusText(status);
+    string ShortCode(string code) =>
+        code.Length > 20 ? $"{code[..10]}…{code[^8..]}" : code;
+}
+
+<div class="admin-v2">
+    <div class="hero">
+        <div>
+            <div class="ey">TRẦM HƯƠNG SHOP · THU HỘ</div>
+            <h1>Phiếu thu COD</h1>
+            <p class="sub">Đối soát tiền thu hộ từ đơn vị giao hàng.</p>
+        </div>
+        <a class="btn" asp-action="Create"><i class="fa-solid fa-plus"></i> Ghi nhận phiếu thu</a>
+    </div>
+
+    <div class="card">
+        <form asp-action="Index" method="get" class="f">
+            <div>
+                <label class="lb" for="status">Trạng thái</label>
+                <select id="status" name="status" class="in">
+                    <option value="">Tất cả</option>
+                    @foreach (var s in ViewBag.Statuses)
+                    {
+                        <option value="@s" selected="@(ViewBag.SelectedStatus == s ? "selected" : null)">@StatusLabel(s)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn">Lọc</button>
+            <a asp-action="Index" class="btn gh">Đặt lại</a>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="tbl-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Mã phiếu</th>
+                        <th>Đơn hàng</th>
+                        <th>Khách hàng</th>
+                        <th class="r">Số tiền</th>
+                        <th>Phương thức</th>
+                        <th>Trạng thái</th>
+                        <th>Người thu</th>
+                        <th>Thời gian thu</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Count > 0)
+                    {
+                        foreach (var r in Model)
+                        {
+                            <tr>
+                                <td><span class="cd" title="@r.ReceiptCode">@ShortCode(r.ReceiptCode)</span></td>
+                                <td>
+                                    @(r.OrderCode ?? $"#{r.OrderId}")
+                                    <br /><span class="mu">@OrderStatusText(r.OrderStatus) · Phải thu @Money(r.OrderFinalAmount)</span>
+                                </td>
+                                <td>
+                                    @(r.ShippingName ?? "—")
+                                    <br /><span class="mu">@(r.ShippingPhone ?? "")</span>
+                                </td>
+                                <td class="r">@Money(r.Amount)</td>
+                                <td>@r.PaymentMethod</td>
+                                <td>@Html.Raw(StatusBadge(r.Status))</td>
+                                <td>@(r.CollectedByName ?? $"#{r.CollectedBy}")</td>
+                                <td class="mu">@r.CollectedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td><a asp-action="Details" asp-route-id="@r.Id" class="mu" style="text-decoration:none;">Chi tiết</a></td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="9">
+                                <div class="em"><b>Chưa có phiếu thu COD nào</b>Nhấn “Ghi nhận phiếu thu” để tạo phiếu đầu tiên.</div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

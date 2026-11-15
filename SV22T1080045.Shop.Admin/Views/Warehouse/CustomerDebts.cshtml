@@ -9,34 +9,25 @@
     ViewData["Title"] = "Công nợ khách hàng";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string MaskPhone(string? phone) => string.IsNullOrWhiteSpace(phone) || phone.Length < 4 ? "***" : "***" + phone[^4..];
     string StatusText(string status) => status switch
     {
-        "Pending" => "Chưa thanh toán",
-        "PartiallyPaid" => "Thanh toán một phần",
-        "Paid" => "Đã thanh toán",
-        "Overdue" => "Quá hạn",
+        CustomerDebtStatuses.Pending => "Chưa thanh toán",
+        CustomerDebtStatuses.PartiallyPaid => "Thanh toán một phần",
+        CustomerDebtStatuses.Paid => "Đã thanh toán",
+        CustomerDebtStatuses.Overdue => "Quá hạn",
         _ => status
     };
     string StatusClass(string status) => status switch
     {
-        "Pending" => "status-pending",
-        "PartiallyPaid" => "status-ready",
-        "Paid" => "status-done",
-        "Overdue" => "status-cancel",
+        CustomerDebtStatuses.Pending => "status-pending",
+        CustomerDebtStatuses.PartiallyPaid => "status-ready",
+        CustomerDebtStatuses.Paid => "status-done",
+        CustomerDebtStatuses.Overdue => "status-cancel",
         _ => "status-ready"
     };
-    string TransactionTypeText(string type) => type switch
-    {
-        "DEBIT" => "Tăng nợ",
-        "CREDIT" => "Giảm nợ",
-        _ => type
-    };
-    string TransactionTypeClass(string type) => type switch
-    {
-        "DEBIT" => "text-danger",
-        "CREDIT" => "text-success",
-        _ => ""
-    };
+    var debtCustomersJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.Customers.Select(c => new { id = c.Value, text = c.Text }));
 }
 
 <section class="management-hero">
@@ -50,6 +41,24 @@
     </div>
 </section>
 
+<div class="kpi-grid" aria-label="Tổng quan công nợ">
+    <div class="kpi-card primary">
+        <div class="kpi-label">Tổng còn phải thu</div>
+        <div class="kpi-value">@FormatMoney(Model.TotalRemaining)</div>
+        <div class="kpi-note">Trên @Model.TotalCount khoản công nợ đang lọc</div>
+    </div>
+    <div class="kpi-card secondary">
+        <div class="kpi-label">Khoản quá hạn</div>
+        <div class="kpi-value">@Model.OverdueCount</div>
+        <div class="kpi-note">Còn dư nợ và đã qua hạn thanh toán</div>
+    </div>
+    <div class="kpi-card secondary">
+        <div class="kpi-label">Tổng số khoản</div>
+        <div class="kpi-value">@Model.TotalCount</div>
+        <div class="kpi-note">Kết quả sau bộ lọc hiện tại</div>
+    </div>
+</div>
+
 <section class="admin-section">
     <div class="admin-section-head">
         <div>
@@ -58,6 +67,32 @@
         </div>
     </div>
 
+    <form method="get" asp-action="CustomerDebts" class="form-grid" style="margin-bottom: 16px;">
+        @if (Model.CustomerId.HasValue)
+        {
+            <input type="hidden" name="customerId" value="@Model.CustomerId" />
+        }
+        <div class="field">
+            <label for="debtSearch">Tìm kiếm</label>
+            <input class="admin-input" type="search" id="debtSearch" name="search" value="@Model.Search"
+                   placeholder="Tên khách, SĐT hoặc mã đơn..." autocomplete="off" />
+        </div>
+        <div class="field">
+            <label for="debtStatus">Trạng thái</label>
+            <select class="admin-input" id="debtStatus" name="status">
+                <option value="">Tất cả</option>
+                <option value="@CustomerDebtStatuses.Pending" selected="@(Model.Status == CustomerDebtStatuses.Pending)">Chưa thanh toán</option>
+                <option value="@CustomerDebtStatuses.PartiallyPaid" selected="@(Model.Status == CustomerDebtStatuses.PartiallyPaid)">Thanh toán một phần</option>
+                <option value="@CustomerDebtStatuses.Paid" selected="@(Model.Status == CustomerDebtStatuses.Paid)">Đã thanh toán</option>
+                <option value="@CustomerDebtStatuses.Overdue" selected="@(Model.Status == CustomerDebtStatuses.Overdue)">Quá hạn</option>
+            </select>
+        </div>
+        <div class="field field-actions">
+            <button class="admin-btn primary" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
+            <a class="admin-btn" asp-action="CustomerDebts" asp-route-customerId="@Model.CustomerId">Đặt lại</a>
+        </div>
+    </form>
+
     <div class="admin-table-wrap">
         <table class="admin-table">
             <thead>
@@ -65,9 +100,9 @@
                     <th>ID</th>
                     <th>Khách hàng</th>
                     <th>Mã đơn hàng</th>
-                    <th>Số nợ</th>
-                    <th>Đã thanh toán</th>
-                    <th>Còn lại</th>
+                    <th class="adm-num">Số nợ</th>
+                    <th class="adm-num">Đã thanh toán</th>
+                    <th class="adm-num">Còn lại</th>
                     <th>Hạn thanh toán</th>
                     <th>Trạng thái</th>
                     <th>Thao tác</th>
@@ -78,23 +113,39 @@
                 {
                     foreach (var debt in Model.Debts)
                     {
-                        var paymentReference = $"PAYUI-{Guid.NewGuid():N}";
                         <tr>
-                            <td>@debt.Id</td>
-                            <td>Khách ID: @debt.CustomerId</td>
-                            <td>@debt.OrderCode</td>
-                            <td>@FormatMoney(debt.DebtAmount)</td>
-                            <td>@FormatMoney(debt.PaidAmount)</td>
-                            <td><strong>@FormatMoney(debt.RemainingAmount)</strong></td>
-                            <td>@debt.DueDate.ToString("dd/MM/yyyy")</td>
-                            <td><span class="status-badge @StatusClass(debt.Status)">@StatusText(debt.Status)</span></td>
+                            <td class="adm-num">@debt.Id</td>
                             <td>
+                                @(string.IsNullOrWhiteSpace(debt.CustomerName) ? $"Khách ID: {debt.CustomerId}" : debt.CustomerName)
+                                @if (!string.IsNullOrWhiteSpace(debt.CustomerPhone))
+                                {
+                                    <br /><small style="color: var(--control-placeholder);">@MaskPhone(debt.CustomerPhone)</small>
+                                }
+                            </td>
+                            <td>@debt.OrderCode</td>
+                            <td class="adm-num">@FormatMoney(debt.DebtAmount)</td>
+                            <td class="adm-num">@FormatMoney(debt.PaidAmount)</td>
+                            <td class="adm-num"><strong>@FormatMoney(debt.RemainingAmount)</strong></td>
+                            <td>@debt.DueDate.ToString("dd/MM/yyyy")</td>
+                            <td><span class="status-badge @StatusClass(debt.EffectiveStatus)">@StatusText(debt.EffectiveStatus)</span></td>
+                            <td>
+                                <button class="admin-btn" type="button" data-debt-history
+                                        data-debt-id="@debt.Id"
+                                        data-customer="@(debt.CustomerName ?? $"Khách ID: {debt.CustomerId}")"
+                                        data-order-code="@(debt.OrderCode ?? "—")"
+                                        style="padding: 4px 8px; font-size: 11px;">
+                                    <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử
+                                </button>
                                 @if (debt.RemainingAmount > 0)
                                 {
-                                    <button class="admin-btn primary" type="button" data-pay-debt data-debt-id="@debt.Id" data-payment-reference="@paymentReference" style="padding: 4px 8px; font-size: 11px;">
+                                    <button class="admin-btn primary" type="button" data-pay-debt
+                                            data-debt-id="@debt.Id"
+                                            data-remaining="@debt.RemainingAmount"
+                                            data-order-code="@debt.OrderCode"
+                                            data-customer="@(debt.CustomerName ?? $"Khách ID: {debt.CustomerId}")"
+                                            style="padding: 4px 8px; font-size: 11px;">
                                         <i class="fa-solid fa-money-bill"></i> Thanh toán
                                     </button>
-                                    @Html.AntiForgeryToken()
                                 }
                             </td>
                         </tr>
@@ -107,6 +158,54 @@
             </tbody>
         </table>
     </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="pagination-container">
+            <div class="pagination-info">
+                Trang @Model.Page / @Model.TotalPages (Tổng @Model.TotalCount khoản)
+            </div>
+            <div class="pagination-controls">
+                @if (Model.Page > 1)
+                {
+                    <a class="admin-btn" asp-action="CustomerDebts"
+                       asp-route-page="@(Model.Page - 1)"
+                       asp-route-customerId="@Model.CustomerId"
+                       asp-route-search="@Model.Search"
+                       asp-route-status="@Model.Status">
+                        <i class="fa-solid fa-chevron-left"></i> Trang trước
+                    </a>
+                }
+
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    if (i == 1 || i == Model.TotalPages || (i >= Model.Page - 1 && i <= Model.Page + 1))
+                    {
+                        <a class="admin-btn @(i == Model.Page ? "active" : "")" asp-action="CustomerDebts"
+                           asp-route-page="@i"
+                           asp-route-customerId="@Model.CustomerId"
+                           asp-route-search="@Model.Search"
+                           asp-route-status="@Model.Status">@i</a>
+                    }
+                    else if (i == Model.Page - 2 || i == Model.Page + 2)
+                    {
+                        <span class="pagination-ellipsis">...</span>
+                    }
+                }
+
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="admin-btn" asp-action="CustomerDebts"
+                       asp-route-page="@(Model.Page + 1)"
+                       asp-route-customerId="@Model.CustomerId"
+                       asp-route-search="@Model.Search"
+                       asp-route-status="@Model.Status">
+                        Trang sau <i class="fa-solid fa-chevron-right"></i>
+                    </a>
+                }
+            </div>
+        </div>
+    }
 </section>
 
 <section class="admin-section">
@@ -119,78 +218,324 @@
 
     <form asp-action="AddCustomerDebt" method="post" class="form-grid">
         <div class="field">
-            <label>Khách hàng</label>
-            <input class="admin-input" name="CustomerId" type="number" required />
+            <label for="debtCustomerSearch">Khách hàng</label>
+            <input class="admin-input" type="search" id="debtCustomerSearch" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" />
+            <select class="admin-input" id="debtCustomerSelect" name="CustomerId" required style="margin-top: 6px;">
+                <option value="">— Chọn khách hàng —</option>
+                @foreach (var c in Model.Customers)
+                {
+                    <option value="@c.Value" selected="@c.Selected">@c.Text</option>
+                }
+            </select>
         </div>
         <div class="field">
-            <label>Mã đơn hàng</label>
-            <input class="admin-input" name="OrderCode" placeholder="#TH000001" />
+            <label for="debtOrderPicker">Đơn hàng (tùy chọn)</label>
+            <select class="admin-input" id="debtOrderPicker" disabled>
+                <option value="">— Chọn khách hàng trước —</option>
+            </select>
+            <input class="admin-input" name="OrderCode" id="debtOrderCode" placeholder="Hoặc nhập mã đơn thủ công (VD: TH000123)" style="margin-top: 6px;" />
+            <small style="color: var(--control-placeholder);">Chọn đơn sẽ tự điền mã đơn; vẫn có thể nhập tay.</small>
         </div>
         <div class="field">
             <label>Số tiền nợ</label>
-            <input class="admin-input" name="DebtAmount" type="number" step="0.01" required />
-        </div>
-        <div class="field">
-            <label>Số tiền thanh toán</label>
-            <input class="admin-input" name="PaidAmount" type="number" step="0.01" value="0" />
+            <input class="admin-input" name="DebtAmount" type="number" step="1" min="1" required />
         </div>
         <div class="field">
             <label>Hạn thanh toán</label>
             <input class="admin-input" name="DueDate" type="date" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
         </div>
         <div class="field">
-            <label>Mã tham chiếu</label>
-            <input class="admin-input" name="PaymentReference" placeholder="Mã thanh toán..." />
-        </div>
-        <div class="field">
             <label>Ghi chú</label>
             <input class="admin-input" name="Notes" placeholder="Ghi chú..." />
         </div>
-        <div class="field" style="display: flex; align-items: flex-end;">
+        <div class="field field-actions">
             <button class="admin-btn primary" type="submit"><i class="fa-solid fa-plus"></i> Thêm công nợ</button>
         </div>
     </form>
 </section>
 
+<div class="modal-overlay" id="payDebtModal">
+    <div class="modal-content" style="max-width: 480px;">
+        <div class="modal-header">
+            <h3>Thanh toán công nợ</h3>
+            <button class="modal-close" type="button" id="closePayDebtModal" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>Khách hàng</label>
+                <div class="admin-input" id="payDebtCustomer" style="background: var(--control-bg);"></div>
+            </div>
+            <div class="field">
+                <label>Đơn hàng</label>
+                <div class="admin-input" id="payDebtOrder" style="background: var(--control-bg);"></div>
+            </div>
+            <div class="field">
+                <label>Còn lại phải trả</label>
+                <div class="admin-input" id="payDebtRemaining" style="background: var(--control-bg); font-weight: 700;"></div>
+            </div>
+            <div class="field">
+                <label for="payDebtAmount">Số tiền thanh toán (VND) *</label>
+                <input class="admin-input" type="number" id="payDebtAmount" min="1" step="1" inputmode="numeric" placeholder="VD: 500000" />
+                <small style="color: var(--control-placeholder);">Số tiền nguyên, từ 1đ đến số còn lại.</small>
+            </div>
+            <div class="validation-summary" id="payDebtError" style="display:none;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="admin-btn" type="button" id="cancelPayDebt">Hủy</button>
+            <button class="admin-btn primary" type="button" id="confirmPayDebt">Xác nhận thanh toán</button>
+        </div>
+        @Html.AntiForgeryToken()
+    </div>
+</div>
+
+<div class="modal-overlay" id="debtHistoryModal">
+    <div class="modal-content" style="max-width: 640px;">
+        <div class="modal-header">
+            <h3>Lịch sử công nợ</h3>
+            <button class="modal-close" type="button" id="closeDebtHistoryModal" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>Khách hàng / Đơn hàng</label>
+                <div class="admin-input" id="debtHistoryTarget" style="background: var(--control-bg);"></div>
+            </div>
+            <div class="admin-table-wrap" style="max-height: 320px; overflow-y: auto;">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Loại</th>
+                            <th class="adm-num">Số tiền</th>
+                            <th class="adm-num">Số dư sau</th>
+                            <th>Diễn giải</th>
+                        </tr>
+                    </thead>
+                    <tbody id="debtHistoryBody">
+                        <tr><td colspan="5">Đang tải...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="admin-btn" type="button" id="cancelDebtHistory">Đóng</button>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
-        document.addEventListener('click', function (event) {
-            var payBtn = event.target.closest('[data-pay-debt]');
-            if (!payBtn) return;
+        var debtCustomers = @Html.Raw(debtCustomersJson);
+    </script>
+    <script>
+        (function () {
+            var modal = document.getElementById('payDebtModal');
+            var historyModal = document.getElementById('debtHistoryModal');
+            var currentDebtId = null;
+            var currentPaymentReference = null;
+            var submitting = false;
 
-            event.preventDefault();
-            var debtId = payBtn.getAttribute('data-debt-id');
-            var paymentReference = payBtn.getAttribute('data-payment-reference');
-            var token = payBtn.parentElement.querySelector('input[name="__RequestVerificationToken"]');
-            var amount = prompt('Nhập số tiền thanh toán:');
-            
-            if (amount && !isNaN(amount) && Number(amount) > 0) {
-                var formData = new FormData();
-                formData.append('debtId', debtId);
-                formData.append('paymentAmount', amount);
-                formData.append('paymentReference', paymentReference);
-                if (token) formData.append('__RequestVerificationToken', token.value);
-                
-                fetch('/Warehouse/ProcessPayment', {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(function (response) {
-                    if (response.ok) {
-                        return response.text();
+            function fmtMoney(value) {
+                return Number(value).toLocaleString('vi-VN') + 'đ';
+            }
+
+            function openModal(btn) {
+                currentDebtId = btn.getAttribute('data-debt-id');
+                currentPaymentReference = 'PAY-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+                document.getElementById('payDebtCustomer').textContent = btn.getAttribute('data-customer') || '';
+                document.getElementById('payDebtOrder').textContent = btn.getAttribute('data-order-code') || '';
+                document.getElementById('payDebtRemaining').textContent = fmtMoney(btn.getAttribute('data-remaining'));
+                document.getElementById('payDebtAmount').value = '';
+                document.getElementById('payDebtAmount').max = btn.getAttribute('data-remaining');
+                document.getElementById('payDebtError').style.display = 'none';
+                document.getElementById('confirmPayDebt').disabled = false;
+                modal.classList.add('active');
+            }
+
+            function closeModal() {
+                modal.classList.remove('active');
+                currentDebtId = null;
+                currentPaymentReference = null;
+            }
+
+            // ---- Bộ chọn khách hàng có ô tìm kiếm (lọc phía client) ----
+            var customerSearch = document.getElementById('debtCustomerSearch');
+            var customerSelect = document.getElementById('debtCustomerSelect');
+            var orderPicker = document.getElementById('debtOrderPicker');
+            var orderCodeInput = document.getElementById('debtOrderCode');
+
+            function renderCustomerOptions(keyword) {
+                var kw = (keyword || '').trim().toLowerCase();
+                var html = '<option value="">— Chọn khách hàng —</option>';
+                debtCustomers.forEach(function (c) {
+                    if (!kw || c.text.toLowerCase().indexOf(kw) >= 0 || c.id.indexOf(kw) >= 0) {
+                        var selected = customerSelect.value === c.id ? ' selected' : '';
+                        html += '<option value="' + c.id + '"' + selected + '>' + c.text + '</option>';
                     }
-                    throw new Error('Không thể xử lý thanh toán.');
+                });
+                customerSelect.innerHTML = html;
+            }
+
+            if (customerSearch && customerSelect) {
+                customerSearch.addEventListener('input', function () {
+                    renderCustomerOptions(customerSearch.value);
+                });
+            }
+
+            // ---- Nạp đơn hàng theo khách đã chọn ----
+            function loadCustomerOrders(customerId) {
+                orderPicker.innerHTML = '<option value="">— Đang tải... —</option>';
+                orderPicker.disabled = true;
+                if (!customerId) {
+                    orderPicker.innerHTML = '<option value="">— Chọn khách hàng trước —</option>';
+                    return;
+                }
+                fetch('/Warehouse/CustomerOrdersForDebt?customerId=' + encodeURIComponent(customerId), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 })
-                .then(function () {
-                    alert('Đã xử lý thanh toán thành công.');
-                    location.reload();
+                .then(function (r) { return r.json(); })
+                .then(function (orders) {
+                    var html = '<option value="">— Không gắn đơn / nhập tay —</option>';
+                    (orders || []).forEach(function (o) {
+                        html += '<option value="' + o.code + '">' + o.code + ' · ' + o.date + ' · ' + fmtMoney(o.amount) + '</option>';
+                    });
+                    orderPicker.innerHTML = html;
+                    orderPicker.disabled = false;
                 })
                 .catch(function () {
-                    alert('Không thể xử lý thanh toán. Vui lòng thử lại.');
+                    orderPicker.innerHTML = '<option value="">— Không tải được đơn hàng —</option>';
                 });
-            } else if (amount !== null) {
-                alert('Vui lòng nhập số tiền hợp lệ lớn hơn 0.');
             }
-        });
+
+            if (customerSelect) {
+                customerSelect.addEventListener('change', function () {
+                    orderCodeInput.value = '';
+                    loadCustomerOrders(customerSelect.value);
+                });
+                // Khách đã chọn sẵn (từ filter) thì nạp đơn luôn
+                if (customerSelect.value) {
+                    loadCustomerOrders(customerSelect.value);
+                }
+            }
+
+            if (orderPicker) {
+                orderPicker.addEventListener('change', function () {
+                    if (orderPicker.value) {
+                        orderCodeInput.value = orderPicker.value;
+                    }
+                });
+            }
+
+            // ---- Modal lịch sử giao dịch ----
+            function openHistory(btn) {
+                var debtId = btn.getAttribute('data-debt-id');
+                document.getElementById('debtHistoryTarget').textContent =
+                    (btn.getAttribute('data-customer') || '') + ' · ' + (btn.getAttribute('data-order-code') || '');
+                var body = document.getElementById('debtHistoryBody');
+                body.innerHTML = '<tr><td colspan="5">Đang tải...</td></tr>';
+                historyModal.classList.add('active');
+
+                fetch('/Warehouse/DebtTransactions?debtId=' + encodeURIComponent(debtId), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (items) {
+                    if (!items || !items.length) {
+                        body.innerHTML = '<tr><td colspan="5">Chưa có giao dịch nào.</td></tr>';
+                        return;
+                    }
+                    body.innerHTML = items.map(function (t) {
+                        var isDebit = t.TransactionType === 'DEBIT';
+                        var typeText = isDebit ? 'Tăng nợ' : 'Giảm nợ';
+                        var amountText = (isDebit ? '+' : '-') + fmtMoney(t.Amount);
+                        var desc = t.Description || '';
+                        if (t.Reference) desc += (desc ? ' · ' : '') + t.Reference;
+                        return '<tr>' +
+                            '<td>' + t.TransactionDate + '</td>' +
+                            '<td>' + typeText + '</td>' +
+                            '<td class="adm-num">' + amountText + '</td>' +
+                            '<td class="adm-num">' + fmtMoney(t.BalanceAfter) + '</td>' +
+                            '<td>' + desc + '</td>' +
+                            '</tr>';
+                    }).join('');
+                })
+                .catch(function () {
+                    body.innerHTML = '<tr><td colspan="5">Không tải được lịch sử.</td></tr>';
+                });
+            }
+
+            function closeHistory() {
+                historyModal.classList.remove('active');
+            }
+
+            document.addEventListener('click', function (event) {
+                var payBtn = event.target.closest('[data-pay-debt]');
+                if (payBtn) {
+                    event.preventDefault();
+                    openModal(payBtn);
+                    return;
+                }
+                var historyBtn = event.target.closest('[data-debt-history]');
+                if (historyBtn) {
+                    event.preventDefault();
+                    openHistory(historyBtn);
+                    return;
+                }
+                if (event.target === modal || event.target.closest('#closePayDebtModal') || event.target.closest('#cancelPayDebt')) {
+                    closeModal();
+                }
+                if (event.target === historyModal || event.target.closest('#closeDebtHistoryModal') || event.target.closest('#cancelDebtHistory')) {
+                    closeHistory();
+                }
+            });
+
+            document.getElementById('confirmPayDebt').addEventListener('click', function () {
+                if (!currentDebtId || submitting) return;
+
+                var amountInput = document.getElementById('payDebtAmount');
+                var amount = Number(amountInput.value);
+                var remaining = Number(document.getElementById('payDebtAmount').max);
+                var errorBox = document.getElementById('payDebtError');
+
+                if (!amountInput.value || !Number.isInteger(amount) || amount <= 0 || amount > remaining) {
+                    errorBox.textContent = 'Số tiền phải là số nguyên dương và không vượt quá số còn lại.';
+                    errorBox.style.display = 'block';
+                    return;
+                }
+
+                var token = modal.querySelector('input[name="__RequestVerificationToken"]');
+                var formData = new FormData();
+                formData.append('debtId', currentDebtId);
+                formData.append('paymentAmount', amount);
+                formData.append('paymentReference', currentPaymentReference);
+                if (token) formData.append('__RequestVerificationToken', token.value);
+
+                submitting = true;
+                document.getElementById('confirmPayDebt').disabled = true;
+                errorBox.style.display = 'none';
+
+                fetch('/Warehouse/ProcessPayment', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: formData
+                })
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (data && data.success) {
+                        location.reload();
+                        return;
+                    }
+                    errorBox.textContent = (data && data.message) || 'Không thể xử lý thanh toán. Vui lòng thử lại.';
+                    errorBox.style.display = 'block';
+                })
+                .catch(function () {
+                    errorBox.textContent = 'Không thể kết nối máy chủ. Vui lòng thử lại.';
+                    errorBox.style.display = 'block';
+                })
+                .finally(function () {
+                    submitting = false;
+                    document.getElementById('confirmPayDebt').disabled = false;
+                });
+            });
+        })();
     </script>
 }

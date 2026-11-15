@@ -1,0 +1,85 @@
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Ghi nhận phiếu thu COD";
+
+    var order = ViewBag.Order as SV22T1080045.Shop.DomainModels.Order;
+    string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+}
+
+<div class="page-header">
+    <h2 class="page-title">Ghi nhận phiếu thu COD</h2>
+</div>
+
+@if (order == null)
+{
+    <div class="card" style="max-width: 480px;">
+        <div class="card-body">
+            <p class="text-muted">Nhập mã đơn hàng COD (dạng số, ví dụ: <code>123</code> cho đơn #TH000123) để ghi nhận phiếu thu.</p>
+            <form asp-action="Create" method="get" class="form-inline">
+                <div class="form-group mr-2">
+                    <label for="orderId">Mã đơn (Order ID):</label>
+                    <input type="number" id="orderId" name="orderId" class="form-control" min="1" required />
+                </div>
+                <button type="submit" class="btn btn-primary">Tiếp tục</button>
+                <a asp-action="Index" class="btn btn-secondary">Hủy</a>
+            </form>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info" style="max-width: 720px;">
+        <strong>Đơn #TH@order.Id.ToString("D6")</strong> — @order.ShippingName (@order.ShippingPhone)<br />
+        Phải thu: <strong>@Money(order.FinalAmount)</strong>
+        @if ((decimal)ViewBag.VerifiedTotal > 0)
+        {
+            <text> · Đã xác minh: <strong>@Money((decimal)ViewBag.VerifiedTotal)</strong> · Còn lại: <strong>@Money((decimal)ViewBag.SuggestedAmount)</strong></text>
+        }
+    </div>
+
+    <div class="card" style="max-width: 720px;">
+        <div class="card-body">
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="orderId" value="@order.Id" />
+                <input type="hidden" name="idempotencyKey" value="@ViewBag.IdempotencyKey" />
+
+                <div class="form-group">
+                    <label for="amount">Số tiền thực thu <span class="text-danger">*</span></label>
+                    <input type="number" id="amount" name="amount" class="form-control"
+                           min="0.01" max="@(order.FinalAmount - (decimal)ViewBag.VerifiedTotal)" step="0.01"
+                           value="@(((decimal)ViewBag.SuggestedAmount).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" required />
+                    <small class="form-text text-muted">Không vượt quá số tiền còn lại của đơn.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="paymentMethod">Phương thức thực nhận <span class="text-danger">*</span></label>
+                    <select id="paymentMethod" name="paymentMethod" class="form-control" required>
+                        <option value="Cash">Tiền mặt</option>
+                        <option value="BankTransfer">Chuyển khoản</option>
+                        <option value="Other">Khác</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="reference">Mã giao dịch / biên nhận (nếu có)</label>
+                    <input type="text" id="reference" name="reference" class="form-control" maxlength="100" />
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Ghi chú</label>
+                    <textarea id="description" name="description" class="form-control" rows="2" maxlength="500"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Lưu phiếu thu (chờ xác minh)</button>
+                <a asp-action="Index" class="btn btn-secondary">Hủy</a>
+            </form>
+        </div>
+    </div>
+
+    <p class="text-muted" style="max-width: 720px;">
+        <i class="fa-solid fa-circle-info"></i>
+        Phiếu thu ở trạng thái <strong>Chờ xác minh</strong> cần một nhân viên khác xác minh trước khi tính vào số tiền đã thu của đơn.
+        Người thu không được tự xác minh phiếu của mình.
+    </p>
+}

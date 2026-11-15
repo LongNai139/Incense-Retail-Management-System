@@ -9,84 +9,62 @@
     ViewData["Title"] = "Tổng quan công nợ";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    bool hasOverdue = Model.TotalOverdue > Model.TotalCurrentBalance && Model.TotalOverdue > 0;
 }
 
-<div class="page-header">
-    <h2 class="page-title">Tổng quan công nợ</h2>
-</div>
+<div class="admin-v2">
+    <div class="hero">
+        <div>
+            <div class="ey">TRẦM HƯƠNG SHOP · CÔNG NỢ</div>
+            <h1>Tổng quan công nợ</h1>
+            <p class="sub">Toàn cảnh công nợ khách hàng tại thời điểm hiện tại.</p>
+        </div>
+    </div>
 
-<div class="overview-cards">
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Tổng khách hàng</h5>
-            <p class="card-text display-4">@Model.TotalCustomers</p>
+    <div class="g3">
+        <div class="k">
+            <span>TỔNG KHÁCH HÀNG</span>
+            <b>@Model.TotalCustomers</b>
+            <small class="mu"></small>
+        </div>
+        <div class="k">
+            <span>KHÁCH CÓ NỢ</span>
+            <b>@Model.CustomersWithDebt</b>
+            <small class="mu"></small>
+        </div>
+        <div class="k">
+            <span>TỔNG NỢ PHÁT SINH</span>
+            <b>@FormatMoney(Model.TotalDebt)</b>
+            <small class="mu"></small>
+        </div>
+        <div class="k">
+            <span>ĐÃ THANH TOÁN</span>
+            <b>@FormatMoney(Model.TotalPaid)</b>
+            <small class="mu"></small>
+        </div>
+        <div class="k">
+            <span>DƯ NỢ HIỆN TẠI</span>
+            <b>@FormatMoney(Model.TotalCurrentBalance)</b>
+            <small class="mu"></small>
+        </div>
+        <div class="k">
+            <span>NỢ QUÁ HẠN</span>
+            <b class="@(Model.TotalOverdue > 0 ? "neg" : "")">@FormatMoney(Model.TotalOverdue)</b>
+            <small class="mu">@(Model.TotalOverdue > 0 ? "Cần theo dõi" : "")</small>
         </div>
     </div>
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Khách có nợ</h5>
-            <p class="card-text display-4">@Model.CustomersWithDebt</p>
+
+    @if (hasOverdue)
+    {
+        <div class="al">
+            <b>Có nợ quá hạn</b>
+            Nợ quá hạn đang cao hơn dư nợ hiện tại. Hãy kiểm tra lại số liệu trong báo cáo tuổi nợ.
         </div>
-    </div>
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Tổng nợ phát sinh</h5>
-            <p class="card-text display-4">@FormatMoney(Model.TotalDebt)</p>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Đã thanh toán</h5>
-            <p class="card-text display-4">@FormatMoney(Model.TotalPaid)</p>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Dư nợ hiện tại</h5>
-            <p class="card-text display-4">@FormatMoney(Model.TotalCurrentBalance)</p>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-body">
-            <h5 class="card-title">Nợ quá hạn</h5>
-            <p class="card-text display-4 text-danger">@FormatMoney(Model.TotalOverdue)</p>
-        </div>
+    }
+
+    <div class="card f">
+        <a asp-action="Summary" class="btn">Báo cáo tổng hợp</a>
+        <a asp-action="Aging" class="btn gh">Báo cáo tuổi nợ</a>
+        <a asp-controller="Warehouse" asp-action="CustomerDebts" class="btn gh">Quản lý công nợ</a>
     </div>
 </div>
-
-<div class="action-buttons mt-4">
-    <a asp-action="Summary" class="btn btn-primary">Báo cáo tổng hợp</a>
-    <a asp-action="Aging" class="btn btn-info">Báo cáo tuổi nợ</a>
-    <a asp-controller="Warehouse" asp-action="CustomerDebts" class="btn btn-secondary">Quản lý công nợ</a>
-</div>
-
-<style>
-    .overview-cards {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 20px;
-        margin-bottom: 20px;
-    }
-    .card {
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .card-body {
-        padding: 20px;
-    }
-    .card-title {
-        font-size: 0.9rem;
-        color: #666;
-        margin-bottom: 10px;
-    }
-    .display-4 {
-        font-size: 2rem;
-        font-weight: bold;
-        margin: 0;
-    }
-    .action-buttons {
-        display: flex;
-        gap: 10px;
-    }
-</style>

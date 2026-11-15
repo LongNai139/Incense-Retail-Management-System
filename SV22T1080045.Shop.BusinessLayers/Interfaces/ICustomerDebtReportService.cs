@@ -9,5 +9,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
         List<CustomerDebtTransaction> GetDebtLedger(int customerId, DateTime? startDate = null, DateTime? endDate = null);
         List<CustomerDebtAgingModel> GetDebtAging(DateTime asOfDate, int? customerId = null);
         DebtOverviewModel GetDebtOverview(DateTime? startDate = null, DateTime? endDate = null);
+
+        /// <summary>Khách hàng có công nợ — nguồn cho bộ lọc khách hàng của báo cáo.</summary>
+        List<SV22T1080045.Shop.DomainModels.Customer> ListDebtCustomers();
     }
 }

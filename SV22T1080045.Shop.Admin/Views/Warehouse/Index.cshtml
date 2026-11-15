@@ -13,23 +13,23 @@
     string FormatMoney(decimal value) => value.ToString("N0", culture) + "đ";
     string FormatQuantity(int quantity, string type) => type switch
     {
-        "Import" or "Restock" or "Reimport" => "+" + quantity.ToString("N0", culture),
-        "Export" or "Return" => "−" + Math.Abs(quantity).ToString("N0", culture),
+        StockTransactionTypes.Import or StockTransactionTypes.Restock or StockTransactionTypes.Reimport => "+" + quantity.ToString("N0", culture),
+        StockTransactionTypes.Export or StockTransactionTypes.Return => "−" + Math.Abs(quantity).ToString("N0", culture),
         _ => quantity > 0 ? "+" + quantity.ToString("N0", culture) : quantity.ToString("N0", culture)
     };
     string TransactionLabel(string type) => type switch
     {
-        "Import" => "Nhập kho",
-        "Restock" => "Bổ sung tồn kho",
-        "Reimport" => "Tái nhập hàng trả",
-        "Export" => "Xuất kho",
-        "Return" => "Trả hàng",
-        "Adjustment" => "Điều chỉnh",
+        StockTransactionTypes.Import => "Nhập kho",
+        StockTransactionTypes.Restock => "Bổ sung tồn kho",
+        StockTransactionTypes.Reimport => "Tái nhập hàng trả",
+        StockTransactionTypes.Export => "Xuất kho",
+        StockTransactionTypes.Return => "Trả hàng",
+        StockTransactionTypes.Adjustment => "Điều chỉnh",
         _ => type
     };
     string TransactionCode(SV22T1080045.Shop.Models.ViewModels.Warehouse.WarehouseTransactionRowViewModel transaction) => !string.IsNullOrWhiteSpace(transaction.ReferenceNumber)
         ? transaction.ReferenceNumber!
-        : $"{(transaction.TransactionType is "Export" or "Return" ? "XK" : "NK")}{transaction.Id:D5}";
+        : $"{(transaction.TransactionType is StockTransactionTypes.Export or StockTransactionTypes.Return ? "XK" : "NK")}{transaction.Id:D5}";
 }
 
 @section Styles {
@@ -106,14 +106,14 @@
                         {
                             foreach (var transaction in Model.RecentTransactions)
                             {
-                                var isInbound = transaction.TransactionType is "Import" or "Restock" or "Reimport";
-                                var isOutbound = transaction.TransactionType is "Export" or "Return";
+                                var isInbound = transaction.TransactionType is StockTransactionTypes.Import or StockTransactionTypes.Restock or StockTransactionTypes.Reimport;
+                                var isOutbound = transaction.TransactionType is StockTransactionTypes.Export or StockTransactionTypes.Return;
                                 <tr>
                                     <td class="warehouse-code">@TransactionCode(transaction)</td>
                                     <td><span class="warehouse-type @(isInbound ? "inbound" : isOutbound ? "outbound" : "neutral")"><i class="fa-solid @(isInbound ? "fa-arrow-right-to-bracket" : isOutbound ? "fa-arrow-right-from-bracket" : "fa-sliders")"></i>@TransactionLabel(transaction.TransactionType)</span></td>
                                     <td><span class="warehouse-product-name">@(string.IsNullOrWhiteSpace(transaction.ProductName) ? $"Sản phẩm #{transaction.ProductId}" : transaction.ProductName)</span></td>
                                     <td class="numeric warehouse-quantity @(isInbound ? "positive" : "negative")">@FormatQuantity(transaction.Quantity, transaction.TransactionType) SP</td>
-                                    <td>@(transaction.CreatedBy.HasValue ? $"Nhân viên #{transaction.CreatedBy}" : "Hệ thống")</td>
+                                    <td>@(transaction.CreatedByName ?? (transaction.CreatedBy.HasValue ? $"Nhân viên #{transaction.CreatedBy}" : "Hệ thống"))</td>
                                     <td class="warehouse-date">@transaction.TransactionDate.ToString("HH:mm dd/MM")</td>
                                     <td><span class="warehouse-status"><i></i>Đã ghi nhận</span></td>
                                 </tr>
@@ -210,7 +210,16 @@
                                 <td><span class="warehouse-product-name">@(item.ProductName ?? $"Sản phẩm #{item.ProductId}")</span><small class="warehouse-secondary-text">Mã SP @item.ProductId</small></td>
                                 <td class="numeric warehouse-stock-count">@item.CurrentQuantity.ToString("N0", culture)</td>
                                 <td class="numeric">@item.LowStockThreshold.ToString("N0", culture)</td>
-                                <td class="warehouse-stock-value">@FormatMoney(itemValue)</td>
+                                <td class="warehouse-stock-value">
+                                    @if (item.IsCostMissing)
+                                    {
+                                        <span class="warehouse-secondary-text">Chưa có giá vốn</span>
+                                    }
+                                    else
+                                    {
+                                        @FormatMoney(itemValue)
+                                    }
+                                </td>
                                 <td class="warehouse-date">@item.LastUpdated.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td><span class="warehouse-stock-status @statusClass"><i></i>@statusText</span></td>
                                 <td>

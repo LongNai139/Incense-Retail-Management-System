@@ -1,3 +1,5 @@
+using SV22T1080045.Shop.DomainModels.Warehouse;
+
 namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
 {
     public class WarehouseDashboardViewModel
@@ -31,6 +33,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public int CurrentQuantity { get; set; }
         public int LowStockThreshold { get; set; }
         public decimal EstimatedValue { get; set; }
+        public bool IsCostMissing { get; set; }
         public DateTime LastUpdated { get; set; }
         public bool IsLowStock => CurrentQuantity > 0 && CurrentQuantity <= LowStockThreshold;
         public bool IsOutOfStock => CurrentQuantity == 0;
@@ -46,6 +49,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public string? ReferenceNumber { get; set; }
         public DateTime TransactionDate { get; set; }
         public int? CreatedBy { get; set; }
+        public string? CreatedByName { get; set; }
     }
 
     public class WarehouseTopExportViewModel
@@ -61,7 +65,12 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public int? ProductId { get; set; }
         public DateTime? FromDate { get; set; }
         public DateTime? ToDate { get; set; }
-        public string TransactionType { get; set; } = "Import";
+        public string TransactionType { get; set; } = "";
+        public string? Reference { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 20;
+        public int TotalCount { get; set; }
+        public int TotalPages { get; set; } = 1;
         public List<WarehouseOptionViewModel> AvailableProducts { get; set; } = new();
         public List<WarehouseOptionViewModel> ReimportOrders { get; set; } = new();
         public int? ReimportOrderId { get; set; }
@@ -87,13 +96,18 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public string? ReferenceNumber { get; set; }
         public DateTime TransactionDate { get; set; }
         public int? CreatedBy { get; set; }
+        public string? CreatedByName { get; set; }
+        public int SignedQuantity => StockTransactionLabels.GetSignedQuantity(TransactionType, Quantity);
+        public string TypeText => StockTransactionLabels.GetTransactionTypeText(TransactionType);
+        public string TypeBadgeClass => StockTransactionLabels.GetTransactionTypeBadgeClass(TransactionType);
+        public string? DisplayReference => StockTransactionLabels.FormatReferenceNumber(ReferenceNumber);
     }
 
     public class StockTransactionInputViewModel
     {
         public int ProductId { get; set; }
         public int Quantity { get; set; }
-        public string TransactionType { get; set; } = "Import";
+        public string TransactionType { get; set; } = StockTransactionTypes.Import;
         public decimal UnitPrice { get; set; }
         public string? ReferenceNumber { get; set; }
         public string? Reason { get; set; }
@@ -125,19 +139,32 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
     public class CustomerDebtPageViewModel
     {
         public List<CustomerDebtRowViewModel> Debts { get; set; } = new();
+        public List<WarehouseOptionViewModel> Customers { get; set; } = new();
         public int? CustomerId { get; set; }
+        public string? Search { get; set; }
+        public string? Status { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 20;
+        public int TotalCount { get; set; }
+        public int TotalPages { get; set; } = 1;
+        public decimal TotalRemaining { get; set; }
+        public int OverdueCount { get; set; }
     }
 
     public class CustomerDebtRowViewModel
     {
         public int Id { get; set; }
         public int CustomerId { get; set; }
+        public string? CustomerName { get; set; }
+        public string? CustomerPhone { get; set; }
         public string? OrderCode { get; set; }
         public decimal DebtAmount { get; set; }
         public decimal PaidAmount { get; set; }
         public decimal RemainingAmount => DebtAmount - PaidAmount;
         public DateTime DueDate { get; set; }
-        public string Status { get; set; } = "Pending";
+        public string Status { get; set; } = CustomerDebtStatuses.Pending;
+        public string EffectiveStatus { get; set; } = CustomerDebtStatuses.Pending;
+        public bool IsOverdue => RemainingAmount > 0 && DueDate.Date < DateTime.Today;
     }
 
     public class CustomerDebtInputViewModel

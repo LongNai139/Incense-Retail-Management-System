@@ -11,14 +11,14 @@
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string TransactionTypeText(string type) => type switch
     {
-        "DEBIT" => "Tăng nợ",
-        "CREDIT" => "Giảm nợ",
+        CustomerDebtTransactionTypes.Debit => "Tăng nợ",
+        CustomerDebtTransactionTypes.Credit => "Giảm nợ",
         _ => type
     };
     string TransactionTypeClass(string type) => type switch
     {
-        "DEBIT" => "text-danger",
-        "CREDIT" => "text-success",
+        CustomerDebtTransactionTypes.Debit => "text-danger",
+        CustomerDebtTransactionTypes.Credit => "text-success",
         _ => ""
     };
 }
@@ -35,7 +35,7 @@
 
 <div class="filter-bar mb-4">
     <form asp-action="Ledger" method="get" class="form-inline">
-        <input type="hidden" name="customerId" value="@ViewBag.Customer?.CustomerId" />
+        <input type="hidden" name="customerId" value="@ViewBag.Customer?.Id" />
         <div class="form-group mr-2">
             <label for="startDate">Từ ngày:</label>
             <input type="date" id="startDate" name="startDate" class="form-control" value="@ViewBag.StartDate">
@@ -45,7 +45,7 @@
             <input type="date" id="endDate" name="endDate" class="form-control" value="@ViewBag.EndDate">
         </div>
         <button type="submit" class="btn btn-primary">Lọc</button>
-        <a asp-action="Ledger" asp-route-customerId="@ViewBag.Customer?.CustomerId" class="btn btn-secondary">Đặt lại</a>
+        <a asp-action="Ledger" asp-route-customerId="@ViewBag.Customer?.Id" class="btn btn-secondary">Đặt lại</a>
     </form>
 </div>
 
@@ -69,7 +69,7 @@
                 var runningBalance = 0m;
                 @foreach (var item in Model)
                 {
-                    var amount = item.TransactionType == "DEBIT" ? item.Amount : -item.Amount;
+                    var amount = item.TransactionType == CustomerDebtTransactionTypes.Debit ? item.Amount : -item.Amount;
                     runningBalance += amount;
 
                     <tr>
@@ -78,10 +78,10 @@
                         <td>@TransactionTypeText(item.TransactionType)</td>
                         <td>@item.Description</td>
                         <td class="@TransactionTypeClass(item.TransactionType)">
-                            @(item.TransactionType == "DEBIT" ? FormatMoney(item.Amount) : "-")
+                            @(item.TransactionType == CustomerDebtTransactionTypes.Debit ? FormatMoney(item.Amount) : "-")
                         </td>
                         <td class="@TransactionTypeClass(item.TransactionType)">
-                            @(item.TransactionType == "CREDIT" ? FormatMoney(item.Amount) : "-")
+                            @(item.TransactionType == CustomerDebtTransactionTypes.Credit ? FormatMoney(item.Amount) : "-")
                         </td>
                         <td class="font-weight-bold">@FormatMoney(runningBalance)</td>
                         <td>

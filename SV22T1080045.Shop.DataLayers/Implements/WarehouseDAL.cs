@@ -10,6 +10,9 @@ using SV22T1080045.Shop.DomainModels.Warehouse;
 
 namespace SV22T1080045.Shop.DataLayers.Implements
 {
+    // LƯU Ý: WarehouseDAL cố ý dùng connection riêng + transaction Serializable tự quản
+    // (kho là write-path độc lập, không enlist vào EF ambient transaction).
+    // Nếu chuyển sang ambient tx phải test kỹ reimport/update/delete trên DB thật.
     public class WarehouseDAL : IWarehouseDAL
     {
         private readonly ShopDbContext _context;
@@ -19,30 +22,65 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             _context = context;
         }
 
-        public List<StockTransaction> ListStockTransactions(int productId, DateTime? fromDate, DateTime? toDate, string? transactionType = null)
+        public List<StockTransaction> ListStockTransactions(int productId, DateTime? fromDate, DateTime? toDate, string? transactionType, string? reference, int page, int pageSize, out int totalCount)
         {
             using var conn = _context.GetConnection();
-            var sql = @"
-                SELECT st.*, p.ProductName
-                FROM StockTransactions st
-                LEFT JOIN Products p ON st.ProductId = p.Id
-                WHERE st.IsDeleted = 0";
-            
-            if (productId > 0)
-                sql += " AND st.ProductId = @ProductId";
-            
-            if (fromDate.HasValue)
-                sql += " AND st.TransactionDate >= @FromDate";
-            
-            if (toDate.HasValue)
-                sql += " AND st.TransactionDate < DATEADD(day, 1, CAST(@ToDate AS date))";
+            var where = BuildStockTransactionWhere(productId, fromDate, toDate, transactionType, reference, out var filterParameters);
+            var safePage = Math.Max(1, page);
+            var safePageSize = Math.Clamp(pageSize, 1, 100);
 
-            if (!string.IsNullOrWhiteSpace(transactionType))
-                sql += " AND st.TransactionType = @TransactionType";
-            
-            sql += " ORDER BY st.TransactionDate DESC";
-            
-            return conn.Query<StockTransaction>(sql, new { ProductId = productId, FromDate = fromDate, ToDate = toDate, TransactionType = transactionType?.Trim() }).ToList();
+            filterParameters.Add("Offset", (safePage - 1) * safePageSize);
+            filterParameters.Add("PageSize", safePageSize);
+
+            using var result = conn.QueryMultiple(
+                $"SELECT COUNT(1) FROM StockTransactions st WHERE {where};"
+                + $"SELECT st.*, p.ProductName, c.CustomerName AS CreatedByName"
+                + $" FROM StockTransactions st"
+                + $" LEFT JOIN Products p ON st.ProductId = p.Id"
+                + $" LEFT JOIN Customers c ON c.Id = st.CreatedBy"
+                + $" WHERE {where}"
+                + " ORDER BY st.TransactionDate DESC, st.Id DESC"
+                + " OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
+                filterParameters);
+
+            totalCount = result.ReadFirst<int>();
+            return result.Read<StockTransaction>().ToList();
+        }
+
+        // Dựng mệnh đề WHERE dùng chung cho đếm và phân trang. Trả về danh sách
+        // điều kiện kèm tham số DynamicParameters (chỉ thêm điều kiện khi có lọc).
+        private static string BuildStockTransactionWhere(int productId, DateTime? fromDate, DateTime? toDate, string? transactionType, string? reference, out DynamicParameters parameters)
+        {
+            var conditions = new List<string> { "st.IsDeleted = 0" };
+            var referenceKeyword = reference?.Trim();
+            var referenceDigits = string.IsNullOrEmpty(referenceKeyword)
+                ? ""
+                : new string(referenceKeyword.Where(char.IsDigit).ToArray()).TrimStart('0');
+            if (string.IsNullOrEmpty(referenceDigits) && !string.IsNullOrEmpty(referenceKeyword))
+                referenceDigits = new string(referenceKeyword.Where(char.IsDigit).ToArray());
+            var referenceMatch = !string.IsNullOrEmpty(referenceKeyword);
+
+            parameters = new DynamicParameters();
+            parameters.Add("ProductId", productId);
+            parameters.Add("FromDate", fromDate);
+            parameters.Add("ToDate", toDate);
+            parameters.Add("TransactionType", transactionType?.Trim());
+
+            if (productId > 0) conditions.Add("st.ProductId = @ProductId");
+            if (fromDate.HasValue) conditions.Add("st.TransactionDate >= @FromDate");
+            if (toDate.HasValue) conditions.Add("st.TransactionDate < DATEADD(day, 1, CAST(@ToDate AS date))");
+            if (!string.IsNullOrWhiteSpace(transactionType)) conditions.Add("st.TransactionType = @TransactionType");
+            if (referenceMatch)
+            {
+                parameters.Add("ReferencePattern", $"%{referenceKeyword}%");
+                if (referenceDigits.Length > 0)
+                    parameters.Add("ReferenceDigitsPattern", $"%{referenceDigits}%");
+                conditions.Add(referenceDigits.Length > 0
+                    ? "(st.ReferenceNumber LIKE @ReferencePattern OR st.ReferenceNumber LIKE @ReferenceDigitsPattern)"
+                    : "st.ReferenceNumber LIKE @ReferencePattern");
+            }
+
+            return string.Join(" AND ", conditions);
         }
 
         public StockTransaction? GetStockTransaction(int id)
@@ -53,8 +91,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 new { Id = id });
         }
 
-        public int AddStockTransaction(StockTransaction transaction)
+        public int AddStockTransaction(StockTransaction transaction, out string error)
         {
+            error = "";
             using var conn = _context.GetConnection();
             if (conn.State != ConnectionState.Open)
                 conn.Open();
@@ -62,7 +101,12 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             try
             {
                 var quantityChange = GetStockQuantityDelta(transaction);
-                UpdateInventoryInTransaction(conn, dbTransaction, transaction.ProductId, quantityChange);
+                if (!UpdateInventoryInTransaction(conn, dbTransaction, transaction.ProductId, quantityChange))
+                {
+                    dbTransaction.Rollback();
+                    error = "Số lượng xuất/điều chỉnh vượt quá tồn kho hiện tại.";
+                    return 0;
+                }
                 var transactionId = conn.ExecuteScalar<int>(@"
                 INSERT INTO StockTransactions
                     (ProductId, Quantity, TransactionType, UnitPrice, ReferenceNumber, Reason,
@@ -77,18 +121,14 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             catch
             {
                 dbTransaction.Rollback();
+                error = "Không thể lưu giao dịch kho. Vui lòng thử lại.";
                 return 0;
             }
         }
 
-        public List<ReimportOrderOption> ListOrdersForReimport()
-        {
-            using var conn = _context.GetConnection();
-            return conn.Query<ReimportOrderOption>(@"
-                SELECT o.Id AS OrderId, o.OrderDate, COALESCE(c.CustomerName, o.ShippingName, N'Khách hàng') AS CustomerName
-                FROM Orders o
-                LEFT JOIN Customers c ON c.Id = o.CustomerId
-                WHERE o.Status = 4 AND o.IsDeleted = 0
+        // Điều kiện "đơn hoàn thành còn dòng hàng chưa tái nhập hết" dùng chung
+        // cho danh sách đơn tái nhập và tìm kiếm đơn tái nhập.
+        private const string ReimportableOrderExists = @"
                   AND EXISTS (
                       SELECT 1 FROM OrderDetails od
                       LEFT JOIN (
@@ -98,14 +138,61 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                             AND RelatedOrderDetailId IS NOT NULL
                           GROUP BY RelatedOrderDetailId
                       ) ret ON ret.RelatedOrderDetailId = od.Id
-                      WHERE od.OrderId = o.Id AND od.Quantity > COALESCE(ret.ReturnedQuantity, 0))
+                      WHERE od.OrderId = o.Id AND od.Quantity > COALESCE(ret.ReturnedQuantity, 0))";
+
+        public List<ReimportOrderOption> ListOrdersForReimport()
+        {
+            using var conn = _context.GetConnection();
+            return conn.Query<ReimportOrderOption>($@"
+                SELECT o.Id AS OrderId, o.OrderDate, COALESCE(c.CustomerName, o.ShippingName, N'Khách hàng') AS CustomerName
+                FROM Orders o
+                LEFT JOIN Customers c ON c.Id = o.CustomerId
+                WHERE o.Status = {OrderStatuses.Completed} AND o.IsDeleted = 0"
+                + ReimportableOrderExists + @"
                 ORDER BY o.OrderDate DESC, o.Id DESC").ToList();
+        }
+
+        public List<ReimportOrderOption> SearchReimportOrders(string? keyword, int take = 10)
+        {
+            using var conn = _context.GetConnection();
+            var keywordText = keyword?.Trim() ?? "";
+            var keywordDigits = new string(keywordText.Where(char.IsDigit).ToArray()).TrimStart('0');
+            if (keywordDigits.Length == 0 && keywordText.Length > 0)
+                keywordDigits = new string(keywordText.Where(char.IsDigit).ToArray());
+            var hasKeyword = keywordText.Length > 0;
+            var exactOrderId = int.TryParse(keywordDigits, out var parsedId) ? parsedId : 0;
+
+            return conn.Query<ReimportOrderOption>($@"
+                SELECT TOP (@Take) o.Id AS OrderId, o.OrderDate, COALESCE(c.CustomerName, o.ShippingName, N'Khách hàng') AS CustomerName
+                FROM Orders o
+                LEFT JOIN Customers c ON c.Id = o.CustomerId
+                WHERE o.Status = {OrderStatuses.Completed} AND o.IsDeleted = 0"
+                + ReimportableOrderExists + @"
+                  AND (
+                      @HasKeyword = 0
+                      OR o.ShippingName LIKE @KeywordPattern
+                      OR o.ShippingPhone LIKE @KeywordPattern
+                      OR c.CustomerName LIKE @KeywordPattern
+                      OR c.Phone LIKE @KeywordPattern
+                      OR (@KeywordDigits <> N'' AND CAST(o.Id AS nvarchar(20)) LIKE @KeywordDigitsPattern)
+                      OR o.Id = @ExactOrderId
+                  )
+                ORDER BY CASE WHEN o.Id = @ExactOrderId THEN 0 ELSE 1 END, o.OrderDate DESC, o.Id DESC",
+                new
+                {
+                    Take = Math.Clamp(take, 1, 50),
+                    HasKeyword = hasKeyword ? 1 : 0,
+                    KeywordPattern = $"%{keywordText}%",
+                    KeywordDigits = keywordDigits,
+                    KeywordDigitsPattern = keywordDigits.Length > 0 ? $"%{keywordDigits}%" : null,
+                    ExactOrderId = exactOrderId
+                }).ToList();
         }
 
         public List<ReimportOrderLine> ListReimportOrderLines(int orderId)
         {
             using var conn = _context.GetConnection();
-            return conn.Query<ReimportOrderLine>(@"
+            return conn.Query<ReimportOrderLine>($@"
                 SELECT od.Id AS OrderDetailId, od.OrderId, od.ProductId, p.ProductName,
                        od.Quantity AS ExportedQuantity,
                        COALESCE(ret.ReturnedQuantity, 0) AS ReturnedQuantity,
@@ -120,7 +207,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                       AND RelatedOrderDetailId IS NOT NULL
                     GROUP BY RelatedOrderDetailId
                 ) ret ON ret.RelatedOrderDetailId = od.Id
-                WHERE od.OrderId = @OrderId AND o.Status = 4 AND o.IsDeleted = 0
+                WHERE od.OrderId = @OrderId AND o.Status = {OrderStatuses.Completed} AND o.IsDeleted = 0
                   AND od.Quantity > COALESCE(ret.ReturnedQuantity, 0)
                 ORDER BY od.Id", new { OrderId = orderId }).ToList();
         }
@@ -149,7 +236,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                       AND o.IsDeleted = 0 AND od.Quantity > 0",
                     new { OrderId = orderId, OrderDetailId = orderDetailId }, dbTransaction);
 
-                if (source == null || source.Status != 4)
+                if (source == null || source.Status != OrderStatuses.Completed)
                 {
                     error = "Chỉ có thể tái nhập hàng từ đơn đã hoàn thành.";
                     dbTransaction.Rollback();
@@ -169,15 +256,22 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 }
 
                 transaction.ProductId = source.ProductId;
-                transaction.TransactionType = "Reimport";
+                transaction.TransactionType = StockTransactionTypes.Reimport;
                 transaction.UnitPrice = source.ImportPrice;
                 transaction.RelatedOrderDetailId = orderDetailId;
-                transaction.ReferenceNumber = $"DH-{orderId}";
+                // Mã tham chiếu dùng mã đơn người dùng nhìn thấy (#TH{orderId:D6});
+                // liên kết đơn hàng thật nằm ở RelatedOrderDetailId, không ai parse ReferenceNumber này.
+                transaction.ReferenceNumber = $"#TH{orderId:D6}";
                 transaction.CreatedTime = DateTime.Now;
                 transaction.TransactionDate = transaction.TransactionDate == default ? DateTime.Now : transaction.TransactionDate;
                 transaction.IsDeleted = false;
 
-                UpdateInventoryInTransaction(conn, dbTransaction, transaction.ProductId, transaction.Quantity);
+                if (!UpdateInventoryInTransaction(conn, dbTransaction, transaction.ProductId, transaction.Quantity))
+                {
+                    error = "Không thể cập nhật tồn kho cho phiếu tái nhập.";
+                    dbTransaction.Rollback();
+                    return false;
+                }
 
                 conn.Execute(@"
                     INSERT INTO StockTransactions
@@ -197,137 +291,38 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             }
         }
 
-        public bool UpdateStockTransaction(StockTransaction transaction)
-        {
-            using var conn = _context.GetConnection();
-            if (conn.State != ConnectionState.Open)
-                conn.Open();
-            using var dbTransaction = conn.BeginTransaction(IsolationLevel.Serializable);
-            try
-            {
-                var existing = conn.QueryFirstOrDefault<StockTransaction>(
-                    "SELECT * FROM StockTransactions WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND IsDeleted = 0",
-                    new { transaction.Id }, dbTransaction);
-                if (existing == null)
-                {
-                    dbTransaction.Rollback();
-                    return false;
-                }
-
-                var oldDelta = GetStockQuantityDelta(existing);
-                var newDelta = GetStockQuantityDelta(transaction);
-                if (existing.ProductId != transaction.ProductId)
-                {
-                    conn.Execute(@"UPDATE ProductInventories SET Quantity = Quantity - @QuantityChange, UpdatedTime = GETDATE()
-                                   WHERE ProductId = @ProductId",
-                        new { existing.ProductId, QuantityChange = oldDelta }, dbTransaction);
-                    UpdateInventoryInTransaction(conn, dbTransaction, transaction.ProductId, newDelta);
-                }
-                else
-                {
-                    UpdateInventoryInTransaction(conn, dbTransaction, transaction.ProductId, newDelta - oldDelta);
-                }
-                var affected = conn.Execute(@"
-                UPDATE StockTransactions
-                SET Quantity = @Quantity, TransactionType = @TransactionType, UnitPrice = @UnitPrice,
-                    ReferenceNumber = @ReferenceNumber, Reason = @Reason, RelatedOrderDetailId = @RelatedOrderDetailId,
-                    TransactionDate = @TransactionDate,
-                    UpdatedTime = GETDATE()
-                WHERE Id = @Id AND IsDeleted = 0", transaction, dbTransaction);
-                if (affected == 0)
-                {
-                    dbTransaction.Rollback();
-                    return false;
-                }
-                dbTransaction.Commit();
-                return true;
-            }
-            catch
-            {
-                dbTransaction.Rollback();
-                return false;
-            }
-        }
-
-        public bool DeleteStockTransaction(int id)
-        {
-            using var conn = _context.GetConnection();
-            if (conn.State != ConnectionState.Open)
-                conn.Open();
-            using var dbTransaction = conn.BeginTransaction(IsolationLevel.Serializable);
-            try
-            {
-                var existing = conn.QueryFirstOrDefault<StockTransaction>(
-                    "SELECT * FROM StockTransactions WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND IsDeleted = 0",
-                    new { Id = id }, dbTransaction);
-                if (existing == null)
-                {
-                    dbTransaction.Rollback();
-                    return false;
-                }
-
-                var quantityChange = -GetStockQuantityDelta(existing);
-                conn.Execute(@"UPDATE ProductInventories SET Quantity = Quantity + @QuantityChange, UpdatedTime = GETDATE()
-                               WHERE ProductId = @ProductId", new { existing.ProductId, QuantityChange = quantityChange }, dbTransaction);
-                var affected = conn.Execute("UPDATE StockTransactions SET IsDeleted = 1 WHERE Id = @Id AND IsDeleted = 0",
-                    new { Id = id }, dbTransaction);
-                if (affected == 0)
-                {
-                    dbTransaction.Rollback();
-                    return false;
-                }
-                dbTransaction.Commit();
-                return true;
-            }
-            catch
-            {
-                dbTransaction.Rollback();
-                return false;
-            }
-        }
-
-        public bool UpdateStockInventory(int productId, int quantityChange, decimal averageCost)
-        {
-            using var conn = _context.GetConnection();
-            if (conn.State != ConnectionState.Open)
-                conn.Open();
-            using var dbTransaction = conn.BeginTransaction(IsolationLevel.Serializable);
-            try
-            {
-                UpdateInventoryInTransaction(conn, dbTransaction, productId, quantityChange);
-                dbTransaction.Commit();
-                return true;
-            }
-            catch
-            {
-                dbTransaction.Rollback();
-                return false;
-            }
-        }
-
         private static int GetStockQuantityDelta(StockTransaction transaction) => transaction.TransactionType?.Trim().ToLowerInvariant() switch
         {
-            "import" or "restock" or "reimport" => Math.Abs(transaction.Quantity),
-            "export" or "return" => -Math.Abs(transaction.Quantity),
+            // Return = hàng hoàn lại kho (hủy đơn) → cộng tồn, khớp InventoryService.ReturnInventory
+            "import" or "restock" or "reimport" or "return" => Math.Abs(transaction.Quantity),
+            "export" => -Math.Abs(transaction.Quantity),
             _ => transaction.Quantity
         };
 
-        private static void UpdateInventoryInTransaction(System.Data.IDbConnection conn, IDbTransaction dbTransaction, int productId, int quantityChange)
+        // Trả false khi biến động làm tồn kho xuống dưới 0. Tồn đang âm vẫn cho nhập/hoàn,
+        // chỉ chặn các biến động âm làm âm thêm.
+        private static bool UpdateInventoryInTransaction(System.Data.IDbConnection conn, IDbTransaction dbTransaction, int productId, int quantityChange)
         {
-            var inventoryExists = conn.ExecuteScalar<int>(
-                "SELECT COUNT(1) FROM ProductInventories WITH (UPDLOCK, HOLDLOCK) WHERE ProductId = @ProductId",
-                new { ProductId = productId }, dbTransaction) > 0;
-            if (inventoryExists)
+            var currentQuantity = conn.ExecuteScalar<int?>(
+                "SELECT Quantity FROM ProductInventories WITH (UPDLOCK, HOLDLOCK) WHERE ProductId = @ProductId",
+                new { ProductId = productId }, dbTransaction);
+
+            if (currentQuantity.HasValue)
             {
+                if (quantityChange < 0 && currentQuantity.Value + quantityChange < 0)
+                    return false;
                 conn.Execute(@"UPDATE ProductInventories SET Quantity = Quantity + @QuantityChange, UpdatedTime = GETDATE()
                                WHERE ProductId = @ProductId", new { ProductId = productId, QuantityChange = quantityChange }, dbTransaction);
             }
             else
             {
+                if (quantityChange < 0)
+                    return false;
                 conn.Execute(@"INSERT INTO ProductInventories (ProductId, Quantity, LowStockThreshold, UpdatedTime)
                                VALUES (@ProductId, @Quantity, 5, GETDATE())",
                     new { ProductId = productId, Quantity = quantityChange }, dbTransaction);
             }
+            return true;
         }
 
         public List<StockInventory> ListStockInventories()
@@ -337,6 +332,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 @"SELECT pi.ProductId, p.ProductName, pi.Quantity as CurrentQuantity, pi.LowStockThreshold, pi.UpdatedTime as LastUpdated, GETDATE() as CreatedTime, COALESCE(p.ImportPrice, 0) as AverageCost, 1000 as MaxStockThreshold
                 FROM ProductInventories pi
                 LEFT JOIN Products p ON pi.ProductId = p.Id
+                WHERE p.Id IS NULL OR p.IsDeleted = 0
                 ORDER BY pi.Quantity ASC").ToList();
         }
 
@@ -347,13 +343,16 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             var safePageSize = Math.Clamp(pageSize, 1, 100);
             using var result = conn.QueryMultiple(@"
                 SELECT COUNT(1)
-                FROM ProductInventories;
+                FROM ProductInventories pi
+                LEFT JOIN Products p ON p.Id = pi.ProductId
+                WHERE p.Id IS NULL OR p.IsDeleted = 0;
 
                 SELECT pi.ProductId, p.ProductName, pi.Quantity as CurrentQuantity, pi.LowStockThreshold,
                        pi.UpdatedTime as LastUpdated, GETDATE() as CreatedTime,
                        COALESCE(p.ImportPrice, 0) as AverageCost, 1000 as MaxStockThreshold
                 FROM ProductInventories pi
                 LEFT JOIN Products p ON pi.ProductId = p.Id
+                WHERE p.Id IS NULL OR p.IsDeleted = 0
                 ORDER BY pi.Quantity ASC, p.ProductName ASC
                 OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;",
                 new { Offset = (safePage - 1) * safePageSize, PageSize = safePageSize });
@@ -373,6 +372,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 FROM ProductInventories pi
                 LEFT JOIN Products p ON p.Id = pi.ProductId
                 WHERE pi.Quantity > 0 AND pi.Quantity <= pi.LowStockThreshold
+                  AND (p.Id IS NULL OR p.IsDeleted = 0)
                 ORDER BY pi.Quantity, p.ProductName OFFSET 0 ROWS FETCH NEXT @Take ROWS ONLY", new { Take = safeTake }).ToList();
             var outOfStock = conn.Query<StockInventory>(@"
                 SELECT pi.ProductId, p.ProductName, pi.Quantity AS CurrentQuantity, pi.LowStockThreshold,
@@ -380,6 +380,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                        COALESCE(p.ImportPrice, 0) AS AverageCost, 1000 AS MaxStockThreshold
                 FROM ProductInventories pi LEFT JOIN Products p ON p.Id = pi.ProductId
                 WHERE pi.Quantity = 0
+                  AND (p.Id IS NULL OR p.IsDeleted = 0)
                 ORDER BY p.ProductName OFFSET 0 ROWS FETCH NEXT @Take ROWS ONLY", new { Take = safeTake }).ToList();
             return (lowStock, outOfStock);
         }
@@ -388,8 +389,10 @@ namespace SV22T1080045.Shop.DataLayers.Implements
         {
             using var conn = _context.GetConnection();
             return conn.Query<StockTransaction>(@"
-                SELECT TOP (@Take) st.*, p.ProductName
-                FROM StockTransactions st LEFT JOIN Products p ON p.Id = st.ProductId
+                SELECT TOP (@Take) st.*, p.ProductName, c.CustomerName AS CreatedByName
+                FROM StockTransactions st
+                LEFT JOIN Products p ON p.Id = st.ProductId
+                LEFT JOIN Customers c ON c.Id = st.CreatedBy
                 WHERE st.IsDeleted = 0 AND st.TransactionDate >= @FromDate AND st.TransactionDate <= @ToDate
                 ORDER BY st.TransactionDate DESC", new { Take = Math.Clamp(take, 0, 100), FromDate = fromDate, ToDate = toDate }).ToList();
         }
@@ -429,7 +432,8 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     COALESCE(SUM(CASE WHEN pi.Quantity = 0 THEN 1 ELSE 0 END), 0) AS OutOfStockCount,
                     COALESCE(SUM(CASE WHEN pi.Quantity > 0 THEN pi.Quantity * COALESCE(p.ImportPrice, 0) ELSE 0 END), 0) AS InventoryValue
                 FROM ProductInventories pi
-                LEFT JOIN Products p ON pi.ProductId = p.Id");
+                LEFT JOIN Products p ON pi.ProductId = p.Id
+                WHERE p.Id IS NULL OR p.IsDeleted = 0");
         }
 
         public StockInventory? GetStockInventory(int productId)
@@ -443,288 +447,5 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 new { ProductId = productId });
         }
 
-        public List<CustomerDebt> ListCustomerDebts(int? customerId)
-        {
-            using var conn = _context.GetConnection();
-            var sql = @"
-                SELECT cd.*, c.CustomerName
-                FROM CustomerDebts cd
-                LEFT JOIN Customers c ON cd.CustomerId = c.Id
-                WHERE cd.IsDeleted = 0";
-
-            if (customerId.HasValue)
-                sql += " AND cd.CustomerId = @CustomerId";
-
-            sql += " ORDER BY cd.DueDate ASC";
-
-            return conn.Query<CustomerDebt>(sql, new { CustomerId = customerId }).ToList();
-        }
-
-        public CustomerDebt? GetCustomerDebt(int id)
-        {
-            using var conn = _context.GetConnection();
-            return conn.QueryFirstOrDefault<CustomerDebt>(
-                "SELECT * FROM CustomerDebts WHERE Id = @Id AND IsDeleted = 0",
-                new { Id = id });
-        }
-
-        public int AddCustomerDebt(CustomerDebt debt)
-        {
-            using var conn = _context.GetConnection();
-            return conn.ExecuteScalar<int>(@"
-                INSERT INTO CustomerDebts
-                    (CustomerId, OrderId, OrderCode, OrderAmount, DebtAmount, PaidAmount, PaymentReference, DueDate, PaidDate,
-                     Status, Notes, CreatedTime, UpdatedTime, IsDeleted)
-                VALUES
-                    (@CustomerId, @OrderId, @OrderCode, @OrderAmount, @DebtAmount, @PaidAmount, @PaymentReference, @DueDate, @PaidDate,
-                     @Status, @Notes, @CreatedTime, @UpdatedTime, @IsDeleted);
-                SELECT CAST(SCOPE_IDENTITY() AS int);", debt);
-        }
-
-        public bool UpdateCustomerDebt(CustomerDebt debt)
-        {
-            using var conn = _context.GetConnection();
-            return conn.Execute(@"
-                UPDATE CustomerDebts
-                SET PaidAmount = @PaidAmount, PaidDate = @PaidDate, Status = @Status,
-                    Notes = @Notes, UpdatedTime = GETDATE()
-                WHERE Id = @Id AND IsDeleted = 0", debt) > 0;
-        }
-
-        public bool DeleteCustomerDebt(int id)
-        {
-            using var conn = _context.GetConnection();
-            return conn.Execute(
-                "UPDATE CustomerDebts SET IsDeleted = 1 WHERE Id = @Id",
-                new { Id = id }) > 0;
-        }
-
-        public CustomerDebt? GetCustomerDebtByOrderId(int orderId)
-        {
-            using var conn = _context.GetConnection();
-            return conn.QueryFirstOrDefault<CustomerDebt>(
-                "SELECT * FROM CustomerDebts WHERE OrderId = @OrderId AND IsDeleted = 0",
-                new { OrderId = orderId });
-        }
-
-        public bool CreateDebtFromOrder(CustomerDebt debt, CustomerDebtTransaction initialDebit)
-        {
-            if (debt.OrderId is not > 0 || debt.CustomerId <= 0 || debt.DebtAmount <= 0 ||
-                initialDebit.Amount != debt.DebtAmount || initialDebit.BalanceAfter != debt.DebtAmount)
-            {
-                return false;
-            }
-
-            var executionStrategy = _context.Database.CreateExecutionStrategy();
-            return executionStrategy.Execute(() =>
-            {
-                using var transaction = _context.Database.BeginTransaction(IsolationLevel.Serializable);
-                var connection = _context.Database.GetDbConnection();
-                var dbTransaction = transaction.GetDbTransaction();
-
-                try
-                {
-                    var orderIsValid = connection.QuerySingle<bool>(@"
-                        SELECT CONVERT(bit, CASE WHEN EXISTS
-                        (
-                            SELECT 1 FROM dbo.Orders WITH (UPDLOCK, HOLDLOCK)
-                            WHERE Id = @OrderId AND CustomerId = @CustomerId
-                              AND Status = 4 AND PaymentMethod = 1 AND IsDeleted = 0
-                        ) AND EXISTS
-                        (
-                            SELECT 1 FROM dbo.Customers
-                            WHERE Id = @CustomerId AND IsDeleted = 0
-                        ) THEN 1 ELSE 0 END)",
-                        new { OrderId = debt.OrderId.Value, debt.CustomerId }, dbTransaction);
-
-                    if (!orderIsValid)
-                    {
-                        transaction.Rollback();
-                        return false;
-                    }
-
-                    var debtAlreadyExists = connection.QueryFirstOrDefault<int?>(@"
-                        SELECT TOP (1) Id FROM dbo.CustomerDebts WITH (UPDLOCK, HOLDLOCK)
-                        WHERE OrderId = @OrderId",
-                        new { OrderId = debt.OrderId.Value }, dbTransaction);
-                    if (debtAlreadyExists.HasValue)
-                    {
-                        transaction.Rollback();
-                        return false;
-                    }
-
-                    var debtId = connection.QuerySingle<int>(@"
-                        INSERT INTO dbo.CustomerDebts
-                            (CustomerId, OrderId, OrderCode, OrderAmount, DebtAmount, PaidAmount, PaymentReference,
-                             DueDate, PaidDate, Status, Notes, CreatedTime, UpdatedTime, IsDeleted)
-                        VALUES
-                            (@CustomerId, @OrderId, @OrderCode, @OrderAmount, @DebtAmount, @PaidAmount, @PaymentReference,
-                             @DueDate, @PaidDate, @Status, @Notes, @CreatedTime, @UpdatedTime, @IsDeleted);
-                        SELECT CAST(SCOPE_IDENTITY() AS int);", debt, dbTransaction);
-
-                    connection.Execute(@"
-                        INSERT INTO dbo.CustomerDebtTransactions
-                            (CustomerDebtId, OrderId, TransactionType, Amount, BalanceAfter, Reference, Description,
-                             TransactionDate, CreatedTime, CreatedBy, IsDeleted)
-                        VALUES
-                            (@CustomerDebtId, @OrderId, N'DEBIT', @Amount, @BalanceAfter, @Reference, @Description,
-                             @TransactionDate, @CreatedTime, @CreatedBy, @IsDeleted);",
-                        new
-                        {
-                            CustomerDebtId = debtId,
-                            OrderId = debt.OrderId.Value,
-                            initialDebit.Amount,
-                            initialDebit.BalanceAfter,
-                            initialDebit.Reference,
-                            initialDebit.Description,
-                            initialDebit.TransactionDate,
-                            initialDebit.CreatedTime,
-                            initialDebit.CreatedBy,
-                            initialDebit.IsDeleted
-                        }, dbTransaction);
-
-                    transaction.Commit();
-                    return true;
-                }
-                catch (SqlException exception) when (IsUniqueConstraintViolation(exception))
-                {
-                    TryRollback(transaction);
-                    return false;
-                }
-                catch
-                {
-                    TryRollback(transaction);
-                    throw;
-                }
-            });
-        }
-
-        private static bool IsUniqueConstraintViolation(SqlException exception)
-        {
-            return exception.Number is 2601 or 2627;
-        }
-
-        private static void TryRollback(IDbContextTransaction transaction)
-        {
-            try
-            {
-                transaction.Rollback();
-            }
-            catch
-            {
-                // Preserve the original database exception; disposal also rolls back
-                // any transaction that is still active.
-            }
-        }
-
-        public List<CustomerDebtTransaction> ListDebtTransactions(int customerDebtId)
-        {
-            using var conn = _context.GetConnection();
-            return conn.Query<CustomerDebtTransaction>(@"
-                SELECT * FROM CustomerDebtTransactions
-                WHERE CustomerDebtId = @CustomerDebtId AND IsDeleted = 0
-                ORDER BY TransactionDate DESC", new { CustomerDebtId = customerDebtId }).ToList();
-        }
-
-        public int AddDebtTransaction(CustomerDebtTransaction transaction)
-        {
-            using var conn = _context.GetConnection();
-            return conn.ExecuteScalar<int>(@"
-                INSERT INTO CustomerDebtTransactions
-                    (CustomerDebtId, OrderId, TransactionType, Amount, BalanceAfter, Reference, Description,
-                     TransactionDate, CreatedTime, CreatedBy, IsDeleted)
-                VALUES
-                    (@CustomerDebtId, @OrderId, @TransactionType, @Amount, @BalanceAfter, @Reference, @Description,
-                     @TransactionDate, @CreatedTime, @CreatedBy, @IsDeleted);
-                SELECT CAST(SCOPE_IDENTITY() AS int);", transaction);
-        }
-
-        public bool ProcessDebtPayment(int debtId, decimal paymentAmount, int? staffId, string reference)
-        {
-            if (paymentAmount <= 0 || string.IsNullOrWhiteSpace(reference))
-                return false;
-
-            using var conn = _context.GetConnection();
-            using var transaction = conn.BeginTransaction(IsolationLevel.Serializable);
-            try
-            {
-                var debt = conn.QueryFirstOrDefault<CustomerDebt>(@"
-                    SELECT * FROM CustomerDebts WITH (UPDLOCK, HOLDLOCK)
-                    WHERE Id = @DebtId AND IsDeleted = 0", new { DebtId = debtId }, transaction);
-                if (debt == null)
-                {
-                    transaction.Rollback();
-                    return false;
-                }
-
-                // A retried form submission with the same key is successful but does not
-                // add a second receipt.
-                var existingReceipt = conn.QueryFirstOrDefault<int?>(@"
-                    SELECT TOP (1) Id FROM CustomerDebtTransactions WITH (UPDLOCK, HOLDLOCK)
-                    WHERE CustomerDebtId = @DebtId AND Reference = @Reference
-                      AND TransactionType = N'CREDIT' AND IsDeleted = 0",
-                    new { DebtId = debtId, Reference = reference }, transaction);
-                if (existingReceipt.HasValue)
-                {
-                    transaction.Commit();
-                    return true;
-                }
-
-                var remaining = debt.DebtAmount - debt.PaidAmount;
-                if (remaining <= 0 || paymentAmount > remaining)
-                {
-                    transaction.Rollback();
-                    return false;
-                }
-
-                var newPaidAmount = debt.PaidAmount + paymentAmount;
-                var newBalance = debt.DebtAmount - newPaidAmount;
-                var now = DateTime.Now;
-                var newStatus = newBalance == 0
-                    ? "Paid"
-                    : newPaidAmount > 0
-                        ? "PartiallyPaid"
-                        : debt.DueDate.Date < now.Date ? "Overdue" : "Pending";
-
-                conn.Execute(@"
-                    UPDATE CustomerDebts
-                    SET PaidAmount = @PaidAmount, PaidDate = @PaidDate, Status = @Status,
-                        UpdatedTime = @UpdatedTime
-                    WHERE Id = @Id AND IsDeleted = 0;
-                    INSERT INTO CustomerDebtTransactions
-                        (CustomerDebtId, OrderId, TransactionType, Amount, BalanceAfter, Reference,
-                         Description, TransactionDate, CreatedTime, CreatedBy, IsDeleted)
-                    VALUES
-                        (@Id, @OrderId, N'CREDIT', @Amount, @BalanceAfter, @Reference,
-                         N'Thu tiền công nợ', @TransactionDate, @CreatedTime, @CreatedBy, 0);
-                    IF @OrderId IS NOT NULL
-                        UPDATE Orders SET PaymentStatus = CASE WHEN @BalanceAfter = 0 THEN 1 ELSE 3 END,
-                            PaidAt = CASE WHEN @BalanceAfter = 0 THEN @TransactionDate ELSE PaidAt END
-                        WHERE Id = @OrderId AND IsDeleted = 0;",
-                    new
-                    {
-                        Id = debt.Id,
-                        debt.OrderId,
-                        PaidAmount = newPaidAmount,
-                        PaidDate = newBalance == 0 ? now : debt.PaidDate,
-                        Status = newStatus,
-                        UpdatedTime = now,
-                        Amount = paymentAmount,
-                        BalanceAfter = newBalance,
-                        Reference = reference,
-                        TransactionDate = now,
-                        CreatedTime = now,
-                        CreatedBy = staffId
-                    }, transaction);
-
-                transaction.Commit();
-                return true;
-            }
-            catch
-            {
-                transaction.Rollback();
-                throw;
-            }
-        }
     }
 }

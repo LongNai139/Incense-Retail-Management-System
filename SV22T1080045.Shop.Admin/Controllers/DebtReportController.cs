@@ -1,12 +1,16 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SV22T1080045.Shop.Abstractions.Interfaces;
+using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
+using SV22T1080045.Shop.DomainModels;
+using SV22T1080045.Shop.DomainModels.Warehouse;
 
 
 namespace SV22T1080045.Shop.Admin.Controllers
 {
     [Authorize]
+    [Permission(PermissionConstants.ViewDebt)]
     public class DebtReportController : Controller
     {
         private readonly ICustomerDebtReportService _reportService;
@@ -26,9 +30,14 @@ namespace SV22T1080045.Shop.Admin.Controllers
 
         public IActionResult Summary(DateTime? startDate, DateTime? endDate, int? customerId, string? status)
         {
+            if (!DebtReportRules.IsValidDateRange(startDate, endDate))
+            {
+                TempData["ErrorMessage"] = "Từ ngày không được sau đến ngày.";
+                return RedirectToAction(nameof(Summary), new { customerId, status });
+            }
+
             var summary = _reportService.GetDebtSummary(startDate, endDate, customerId, status);
-            var customers = _customerDAL.ListForPermissionAssignment();
-            ViewBag.Customers = customers;
+            ViewBag.Customers = _reportService.ListDebtCustomers();
             ViewBag.SelectedCustomerId = customerId;
             ViewBag.SelectedStatus = status;
             ViewBag.StartDate = startDate?.ToString("yyyy-MM-dd");
@@ -38,6 +47,12 @@ namespace SV22T1080045.Shop.Admin.Controllers
 
         public IActionResult Ledger(int customerId, DateTime? startDate, DateTime? endDate)
         {
+            if (!DebtReportRules.IsValidDateRange(startDate, endDate))
+            {
+                TempData["ErrorMessage"] = "Từ ngày không được sau đến ngày.";
+                return RedirectToAction(nameof(Ledger), new { customerId });
+            }
+
             var customer = _customerDAL.GetById(customerId);
             if (customer == null)
             {
@@ -54,10 +69,9 @@ namespace SV22T1080045.Shop.Admin.Controllers
 
         public IActionResult Aging(DateTime? asOfDate, int? customerId)
         {
-            var date = asOfDate ?? DateTime.Now;
+            var date = (asOfDate ?? DateTime.Today).Date;
             var aging = _reportService.GetDebtAging(date, customerId);
-            var customers = _customerDAL.ListForPermissionAssignment();
-            ViewBag.Customers = customers;
+            ViewBag.Customers = _reportService.ListDebtCustomers();
             ViewBag.SelectedCustomerId = customerId;
             ViewBag.AsOfDate = date.ToString("yyyy-MM-dd");
             return View(aging);

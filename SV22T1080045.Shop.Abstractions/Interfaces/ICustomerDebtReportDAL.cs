@@ -24,5 +24,11 @@ namespace SV22T1080045.Shop.Abstractions.Interfaces
         /// Lấy thông tin tổng quan công nợ
         /// </summary>
         DebtOverviewModel GetDebtOverview(DateTime? startDate = null, DateTime? endDate = null);
+
+        /// <summary>
+        /// Danh sách khách hàng có công nợ (distinct CustomerId từ CustomerDebts join Customers),
+        /// kèm mục placeholder cho CustomerId không còn bản ghi Customers.
+        /// </summary>
+        List<DomainModels.Customer> ListDebtCustomers();
     }
 }

@@ -28,62 +28,95 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             if (startDate.HasValue)
                 query = query.Where(d => d.CreatedTime >= startDate.Value);
 
+            // endDate là ngày kết thúc BAO GỒM — quy về đầu ngày hôm sau (exclusive)
             if (endDate.HasValue)
-                query = query.Where(d => d.CreatedTime <= endDate.Value);
+                query = query.Where(d => d.CreatedTime < endDate.Value.Date.AddDays(1));
 
             var debts = query.ToList();
 
-            var result = debts.Select(d =>
+            var customerIds = debts.Select(d => d.CustomerId).Distinct().ToList();
+            var customers = _context.Customers
+                .AsNoTracking()
+                .Where(c => customerIds.Contains(c.Id))
+                .ToDictionary(c => c.Id);
+
+            var periodStart = startDate ?? DateTime.MinValue;
+            var periodEndExclusive = endDate.HasValue ? endDate.Value.Date.AddDays(1) : DateTime.MaxValue;
+
+            var result = debts.GroupBy(d => d.CustomerId).Select(group =>
             {
+                var debtIds = group.Select(d => d.Id).ToList();
                 var transactions = _context.CustomerDebtTransactions
                     .AsNoTracking()
-                    .Where(t => t.CustomerDebtId == d.Id && !t.IsDeleted)
+                    .Where(t => debtIds.Contains(t.CustomerDebtId) && !t.IsDeleted)
                     .ToList();
 
                 var openingBalance = transactions
-                    .Where(t => t.TransactionDate < (startDate ?? DateTime.MinValue))
-                    .Sum(t => t.TransactionType == "DEBIT" ? t.Amount : -t.Amount);
+                    .Where(t => t.TransactionDate < periodStart)
+                    .Sum(t => t.TransactionType == CustomerDebtTransactionTypes.Debit ? t.Amount : -t.Amount);
 
                 var debitAmount = transactions
-                    .Where(t => t.TransactionDate >= (startDate ?? DateTime.MinValue) &&
-                                t.TransactionDate <= (endDate ?? DateTime.MaxValue) &&
-                                t.TransactionType == "DEBIT")
+                    .Where(t => t.TransactionDate >= periodStart &&
+                                t.TransactionDate < periodEndExclusive &&
+                                t.TransactionType == CustomerDebtTransactionTypes.Debit)
                     .Sum(t => t.Amount);
 
                 var creditAmount = transactions
-                    .Where(t => t.TransactionDate >= (startDate ?? DateTime.MinValue) &&
-                                t.TransactionDate <= (endDate ?? DateTime.MaxValue) &&
-                                t.TransactionType == "CREDIT")
+                    .Where(t => t.TransactionDate >= periodStart &&
+                                t.TransactionDate < periodEndExclusive &&
+                                t.TransactionType == CustomerDebtTransactionTypes.Credit)
                     .Sum(t => t.Amount);
 
+                // CREDIT thanh toán có Reference dạng PAY-*/PAYUI-*; CREDIT điều chỉnh dùng ADJUST-*
                 var paidAmount = transactions
-                    .Where(t => t.TransactionType == "CREDIT" && t.Reference?.StartsWith("PAYMENT") == true)
+                    .Where(t => t.TransactionType == CustomerDebtTransactionTypes.Credit && t.Reference != null && t.Reference.StartsWith("PAY"))
                     .Sum(t => t.Amount);
 
                 var closingBalance = openingBalance + debitAmount - creditAmount;
 
+                // Nợ quá hạn: cộng closing balance của từng khoản nợ đã quá hạn
                 var overdueAmount = 0m;
-                if (DateTime.Today > d.DueDate)
+                foreach (var debt in group)
                 {
-                    overdueAmount = closingBalance;
+                    // So sánh ngày: khoản đến hạn trong hôm nay chưa quá hạn.
+                    if (debt.DueDate.Date >= DateTime.Today)
+                        continue;
+
+                    var debtTransactions = transactions.Where(t => t.CustomerDebtId == debt.Id).ToList();
+                    var debtOpening = debtTransactions
+                        .Where(t => t.TransactionDate < periodStart)
+                        .Sum(t => t.TransactionType == CustomerDebtTransactionTypes.Debit ? t.Amount : -t.Amount);
+                    var debtDebit = debtTransactions
+                        .Where(t => t.TransactionDate >= periodStart &&
+                                    t.TransactionDate < periodEndExclusive &&
+                                    t.TransactionType == CustomerDebtTransactionTypes.Debit)
+                        .Sum(t => t.Amount);
+                    var debtCredit = debtTransactions
+                        .Where(t => t.TransactionDate >= periodStart &&
+                                    t.TransactionDate < periodEndExclusive &&
+                                    t.TransactionType == CustomerDebtTransactionTypes.Credit)
+                        .Sum(t => t.Amount);
+                    overdueAmount += debtOpening + debtDebit - debtCredit;
                 }
 
-                var debtStatus = "Pending";
+                var debtStatus = CustomerDebtStatuses.Pending;
                 if (closingBalance <= 0)
-                    debtStatus = "Paid";
-                else if (paidAmount > 0)
-                    debtStatus = "PartiallyPaid";
+                    debtStatus = CustomerDebtStatuses.Paid;
                 else if (overdueAmount > 0)
-                    debtStatus = "Overdue";
+                    debtStatus = CustomerDebtStatuses.Overdue;
+                else if (paidAmount > 0)
+                    debtStatus = CustomerDebtStatuses.PartiallyPaid;
 
                 if (!string.IsNullOrEmpty(status) && debtStatus != status)
                     return null;
 
+                var representative = group.OrderByDescending(d => d.CreatedTime).First();
+                var customer = customers.GetValueOrDefault(group.Key);
                 return new CustomerDebtSummaryModel
                 {
-                    CustomerId = d.CustomerId,
-                    CustomerName = d.CustomerName ?? "",
-                    CustomerPhone = "", // Customer phone not in CustomerDebt
+                    CustomerId = group.Key,
+                    CustomerName = !string.IsNullOrWhiteSpace(representative.CustomerName) ? representative.CustomerName! : (customer?.CustomerName ?? ""),
+                    CustomerPhone = customer?.Phone ?? "",
                     OpeningBalance = openingBalance,
                     DebitAmount = debitAmount,
                     CreditAmount = creditAmount,
@@ -92,7 +125,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     OverdueAmount = overdueAmount,
                     Status = debtStatus
                 };
-            }).Where(m => m != null).ToList()!;
+            }).OfType<CustomerDebtSummaryModel>().ToList();
 
             return result;
         }
@@ -112,8 +145,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             if (startDate.HasValue)
                 query = query.Where(t => t.TransactionDate >= startDate.Value);
 
+            // endDate bao gồm trọn ngày cuối
             if (endDate.HasValue)
-                query = query.Where(t => t.TransactionDate <= endDate.Value);
+                query = query.Where(t => t.TransactionDate < endDate.Value.Date.AddDays(1));
 
             return query
                 .OrderBy(t => t.TransactionDate)
@@ -132,38 +166,54 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var debts = query.ToList();
 
-            var result = debts.Select(d =>
+            var customerIds = debts.Select(d => d.CustomerId).Distinct().ToList();
+            var customers = _context.Customers
+                .AsNoTracking()
+                .Where(c => customerIds.Contains(c.Id))
+                .ToDictionary(c => c.Id);
+
+            var result = debts.GroupBy(d => d.CustomerId).Select(group =>
             {
+                var debtIds = group.Select(d => d.Id).ToList();
                 var transactions = _context.CustomerDebtTransactions
                     .AsNoTracking()
-                    .Where(t => t.CustomerDebtId == d.Id && !t.IsDeleted)
+                    .Where(t => debtIds.Contains(t.CustomerDebtId) && !t.IsDeleted)
                     .ToList();
 
                 var currentBalance = transactions
-                    .Sum(t => t.TransactionType == "DEBIT" ? t.Amount : -t.Amount);
+                    .Sum(t => t.TransactionType == CustomerDebtTransactionTypes.Debit ? t.Amount : -t.Amount);
 
                 var notDue = 0m;
                 var overdue1To30 = 0m;
                 var overdue31To60 = 0m;
                 var overdueOver60 = 0m;
 
-                var dueDate = d.DueDate;
-                var daysOverdue = (asOfDate - dueDate).Days;
+                foreach (var debt in group)
+                {
+                    var debtBalance = transactions
+                        .Where(t => t.CustomerDebtId == debt.Id)
+                        .Sum(t => t.TransactionType == CustomerDebtTransactionTypes.Debit ? t.Amount : -t.Amount);
 
-                if (daysOverdue <= 0)
-                    notDue = currentBalance;
-                else if (daysOverdue <= 30)
-                    overdue1To30 = currentBalance;
-                else if (daysOverdue <= 60)
-                    overdue31To60 = currentBalance;
-                else
-                    overdueOver60 = currentBalance;
+                    // So sánh tuổi nợ ở mức ngày — asOfDate có thể mang giờ.
+                    var bucket = DebtReportRules.AgingBucketIndex(asOfDate, debt.DueDate);
 
+                    if (bucket == 0)
+                        notDue += debtBalance;
+                    else if (bucket == 1)
+                        overdue1To30 += debtBalance;
+                    else if (bucket == 2)
+                        overdue31To60 += debtBalance;
+                    else
+                        overdueOver60 += debtBalance;
+                }
+
+                var representative = group.OrderByDescending(d => d.CreatedTime).First();
+                var customer = customers.GetValueOrDefault(group.Key);
                 return new CustomerDebtAgingModel
                 {
-                    CustomerId = d.CustomerId,
-                    CustomerName = d.CustomerName ?? "",
-                    CustomerPhone = "", // Customer phone not in CustomerDebt
+                    CustomerId = group.Key,
+                    CustomerName = !string.IsNullOrWhiteSpace(representative.CustomerName) ? representative.CustomerName! : (customer?.CustomerName ?? ""),
+                    CustomerPhone = customer?.Phone ?? "",
                     CurrentBalance = currentBalance,
                     NotDue = notDue,
                     Overdue1To30 = overdue1To30,
@@ -184,8 +234,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             if (startDate.HasValue)
                 query = query.Where(d => d.CreatedTime >= startDate.Value);
 
+            // endDate bao gồm trọn ngày cuối
             if (endDate.HasValue)
-                query = query.Where(d => d.CreatedTime <= endDate.Value);
+                query = query.Where(d => d.CreatedTime < endDate.Value.Date.AddDays(1));
 
             var debts = query.ToList();
 
@@ -198,13 +249,17 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .Where(t => debtIds.Contains(t.CustomerDebtId) && !t.IsDeleted)
                 .ToList();
 
-            var totalDebt = transactions.Where(t => t.TransactionType == "DEBIT").Sum(t => t.Amount);
-            var totalPaid = transactions.Where(t => t.TransactionType == "CREDIT").Sum(t => t.Amount);
+            var totalDebt = transactions.Where(t => t.TransactionType == CustomerDebtTransactionTypes.Debit).Sum(t => t.Amount);
+            var totalPaid = transactions.Where(t => t.TransactionType == CustomerDebtTransactionTypes.Credit).Sum(t => t.Amount);
             var totalCurrentBalance = totalDebt - totalPaid;
 
-            var totalOverdue = debts
-                .Where(d => DateTime.Now > d.DueDate)
-                .Sum(d => d.DebtAmount);
+            // Nợ quá hạn = tổng SỐ DƯ CÒN LẠI (ledger DEBIT−CREDIT) của các khoản
+            // đã quá hạn — không phải DebtAmount gốc, để khoản đã trả một phần
+            // chỉ tính phần thiếu.
+            var transactionsByDebt = transactions
+                .GroupBy(t => t.CustomerDebtId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+            var totalOverdue = CustomerDebtMath.OverdueTotal(debts, transactionsByDebt, DateTime.Now);
 
             return new DebtOverviewModel
             {
@@ -215,6 +270,38 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 TotalOverdue = totalOverdue,
                 TotalCurrentBalance = totalCurrentBalance
             };
+        }
+
+        public List<Customer> ListDebtCustomers()
+        {
+            var debtCustomerIds = _context.CustomerDebts
+                .AsNoTracking()
+                .Where(d => !d.IsDeleted)
+                .Select(d => d.CustomerId)
+                .Distinct()
+                .ToList();
+
+            var customers = _context.Customers
+                .AsNoTracking()
+                .Where(c => !c.IsDeleted && debtCustomerIds.Contains(c.Id))
+                .OrderBy(c => c.CustomerName)
+                .Select(c => new Customer
+                {
+                    Id = c.Id,
+                    CustomerName = c.CustomerName,
+                    Phone = c.Phone
+                })
+                .ToList();
+
+            // Khoản nợ có CustomerId không còn bản ghi Customers (xóa/không join được)
+            // vẫn phải lọc được — thêm mục giữ chỗ theo Id.
+            var knownIds = customers.Select(c => c.Id).ToHashSet();
+            foreach (var id in debtCustomerIds.Where(id => !knownIds.Contains(id)).OrderBy(id => id))
+            {
+                customers.Add(new Customer { Id = id, CustomerName = $"Khách #{id}", Phone = "" });
+            }
+
+            return customers;
         }
     }
 }

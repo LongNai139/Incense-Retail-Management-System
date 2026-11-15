@@ -6,12 +6,11 @@ namespace SV22T1080045.Shop.Abstractions.Interfaces
     public interface IWarehouseDAL
     {
         // Stock Transaction methods
-        List<StockTransaction> ListStockTransactions(int productId, DateTime? fromDate, DateTime? toDate, string? transactionType = null);
+        List<StockTransaction> ListStockTransactions(int productId, DateTime? fromDate, DateTime? toDate, string? transactionType, string? reference, int page, int pageSize, out int totalCount);
         StockTransaction? GetStockTransaction(int id);
-        int AddStockTransaction(StockTransaction transaction);
-        bool UpdateStockTransaction(StockTransaction transaction);
-        bool DeleteStockTransaction(int id);
+        int AddStockTransaction(StockTransaction transaction, out string error);
         List<ReimportOrderOption> ListOrdersForReimport();
+        List<ReimportOrderOption> SearchReimportOrders(string? keyword, int take = 10);
         List<ReimportOrderLine> ListReimportOrderLines(int orderId);
         bool AddReimportTransaction(StockTransaction transaction, int orderId, int orderDetailId, out string error);
 
@@ -24,20 +23,5 @@ namespace SV22T1080045.Shop.Abstractions.Interfaces
         StockDashboardData GetStockDashboardData(DateTime fromDate, DateTime toDate);
         StockInventorySummary GetStockInventorySummary();
         StockInventory? GetStockInventory(int productId);
-        bool UpdateStockInventory(int productId, int quantityChange, decimal averageCost);
-        
-        // Customer Debt methods
-        List<CustomerDebt> ListCustomerDebts(int? customerId);
-        CustomerDebt? GetCustomerDebt(int id);
-        CustomerDebt? GetCustomerDebtByOrderId(int orderId);
-        bool CreateDebtFromOrder(CustomerDebt debt, CustomerDebtTransaction initialDebit);
-        int AddCustomerDebt(CustomerDebt debt);
-        bool UpdateCustomerDebt(CustomerDebt debt);
-        bool DeleteCustomerDebt(int id);
-
-        // Customer Debt Transaction methods
-        List<CustomerDebtTransaction> ListDebtTransactions(int customerDebtId);
-        int AddDebtTransaction(CustomerDebtTransaction transaction);
-        bool ProcessDebtPayment(int debtId, decimal paymentAmount, int? staffId, string reference);
     }
 }

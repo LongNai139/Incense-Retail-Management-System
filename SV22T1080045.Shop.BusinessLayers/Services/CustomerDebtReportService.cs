@@ -33,5 +33,10 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             return _reportDAL.GetDebtOverview(startDate, endDate);
         }
+
+        public List<SV22T1080045.Shop.DomainModels.Customer> ListDebtCustomers()
+        {
+            return _reportDAL.ListDebtCustomers();
+        }
     }
 }

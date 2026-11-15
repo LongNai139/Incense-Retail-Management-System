@@ -1,0 +1,47 @@
+@{
+    // Bộ lọc khách hàng có ô tìm kiếm — dùng chung cho Summary/Aging.
+    // ViewBag.Customers: List<Customer> (khách có công nợ); ViewBag.SelectedCustomerId: int?
+    var customers = ViewBag.Customers as List<SV22T1080045.Shop.DomainModels.Customer>
+        ?? new List<SV22T1080045.Shop.DomainModels.Customer>();
+    var selectedCustomerId = ViewBag.SelectedCustomerId as int?;
+}
+<div>
+    <label class="lb" for="customerSearch">Khách hàng</label>
+    <input type="search" id="customerSearch" class="in" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" style="margin-bottom: 6px;" />
+    <select id="customerId" name="customerId" class="in">
+        <option value="">Tất cả</option>
+        @foreach (var customer in customers)
+        {
+            <option value="@customer.Id" selected="@(selectedCustomerId == customer.Id)">
+                @customer.CustomerName - @customer.Phone
+            </option>
+        }
+    </select>
+</div>
+<script>
+    (function () {
+        var search = document.getElementById('customerSearch');
+        var select = document.getElementById('customerId');
+        if (!search || !select) return;
+
+        // Snapshot options gốc để lọc lại mà không mất item đã chọn.
+        var allOptions = Array.prototype.map.call(select.options, function (o) {
+            return { value: o.value, text: o.text, selected: o.selected };
+        });
+
+        search.addEventListener('input', function () {
+            var kw = search.value.trim().toLowerCase();
+            var current = select.value;
+            select.innerHTML = '';
+            allOptions.forEach(function (o) {
+                if (o.value === '' || !kw || o.text.toLowerCase().indexOf(kw) >= 0) {
+                    var opt = document.createElement('option');
+                    opt.value = o.value;
+                    opt.textContent = o.text;
+                    if (o.value === current) opt.selected = true;
+                    select.appendChild(opt);
+                }
+            });
+        });
+    })();
+</script>

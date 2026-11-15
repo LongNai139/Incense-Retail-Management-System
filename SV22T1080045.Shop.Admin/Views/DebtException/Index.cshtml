@@ -1,0 +1,138 @@
+@model List<SV22T1080045.Shop.Abstractions.Models.Warehouse.DebtExceptionListItem>
+@using SV22T1080045.Shop.DomainModels.Warehouse
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Ngoại lệ công nợ";
+
+    string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string DateTimeText(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "—";
+    string StatusBadge(string status) => status switch
+    {
+        DebtExceptionStatuses.Pending => "<span class='bd wn'>Chờ xử lý</span>",
+        DebtExceptionStatuses.Reviewed => "<span class='bd mu'>Đã xem xét</span>",
+        DebtExceptionStatuses.Resolved => "<span class='bd ok'>Đã giải quyết</span>",
+        _ => $"<span class='bd mu'>{status}</span>"
+    };
+}
+
+<div class="admin-v2">
+    <div class="hero">
+        <div>
+            <div class="ey">TRẦM HƯƠNG SHOP · CÔNG NỢ</div>
+            <h1>Ngoại lệ công nợ</h1>
+            <p class="sub">Theo dõi các trường hợp công nợ cần xử lý riêng.</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <form method="get" class="f">
+            <div>
+                <label class="lb" for="status">Trạng thái</label>
+                <select id="status" name="status" class="in">
+                    <option value="">Tất cả</option>
+                    @foreach (var s in (string[])ViewBag.Statuses)
+                    {
+                        <option value="@s" selected="@(ViewBag.SelectedStatus == s)">@DebtExceptionLabels.StatusLabel(s)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="lb" for="exceptionType">Loại ngoại lệ</label>
+                <select id="exceptionType" name="exceptionType" class="in">
+                    <option value="">Tất cả</option>
+                    @foreach (var t in (string[])ViewBag.ExceptionTypes)
+                    {
+                        <option value="@t" selected="@(ViewBag.SelectedType == t)">@DebtExceptionLabels.TypeLabel(t)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn">Lọc</button>
+            <a asp-action="Index" class="btn gh">Xóa lọc</a>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="tbl-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Thời điểm</th>
+                        <th>Đơn hàng</th>
+                        <th>Khách hàng</th>
+                        <th>Loại ngoại lệ</th>
+                        <th class="r">Số tiền cuối</th>
+                        <th>Trạng thái</th>
+                        <th>Người xử lý</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8">
+                                <div class="em">
+                                    <b>Chưa có ngoại lệ công nợ nào</b>
+                                    Khi có đơn cần điều chỉnh công nợ, chúng sẽ hiện ở đây.
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="mu">@DateTimeText(item.DetectedAt)</td>
+                            <td><span class="cd">@(item.OrderCode ?? $"TH{item.OrderId:D6}")</span></td>
+                            <td>
+                                @(item.ShippingName ?? "—")
+                                <br /><span class="mu">@(item.ShippingPhone ?? "")</span>
+                            </td>
+                            <td>@DebtExceptionLabels.TypeLabel(item.ExceptionType)</td>
+                            <td class="r">@Money(item.FinalAmount)</td>
+                            <td>@Html.Raw(StatusBadge(item.Status))</td>
+                            <td class="mu">@(item.ReviewedByName ?? "—")</td>
+                            <td><a asp-action="Details" asp-route-id="@item.Id" class="mu" style="text-decoration:none;">Xem</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if ((int)ViewBag.TotalPages > 1)
+    {
+        int currentPage = (int)ViewBag.Page;
+        int totalPageCount = (int)ViewBag.TotalPages;
+        int totalItemCount = (int)ViewBag.TotalCount;
+        <div class="pagination-container">
+            <div class="pagination-info">
+                Trang @currentPage / @totalPageCount (Tổng @totalItemCount ngoại lệ)
+            </div>
+            <div class="pagination-controls">
+                @if (currentPage > 1)
+                {
+                    <a class="admin-btn" asp-action="Index" asp-route-page="@(currentPage - 1)" asp-route-status="@ViewBag.SelectedStatus" asp-route-exceptionType="@ViewBag.SelectedType">
+                        <i class="fa-solid fa-chevron-left"></i> Trang trước
+                    </a>
+                }
+                @for (int i = 1; i <= totalPageCount; i++)
+                {
+                    if (i == 1 || i == totalPageCount || (i >= currentPage - 1 && i <= currentPage + 1))
+                    {
+                        <a class="admin-btn @(i == currentPage ? "active" : "")" asp-action="Index" asp-route-page="@i" asp-route-status="@ViewBag.SelectedStatus" asp-route-exceptionType="@ViewBag.SelectedType">@i</a>
+                    }
+                    else if (i == currentPage - 2 || i == currentPage + 2)
+                    {
+                        <span class="pagination-ellipsis">...</span>
+                    }
+                }
+                @if (currentPage < totalPageCount)
+                {
+                    <a class="admin-btn" asp-action="Index" asp-route-page="@(currentPage + 1)" asp-route-status="@ViewBag.SelectedStatus" asp-route-exceptionType="@ViewBag.SelectedType">
+                        Trang sau <i class="fa-solid fa-chevron-right"></i>
+                    </a>
+                }
+            </div>
+        </div>
+    }
+</div>

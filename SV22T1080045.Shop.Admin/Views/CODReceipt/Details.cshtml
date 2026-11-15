@@ -1,0 +1,166 @@
+@model SV22T1080045.Shop.Abstractions.Models.Warehouse.CODReceiptListItem
+@{
+    Layout = "_ManagementLayout";
+    ViewData["Title"] = "Chi tiết phiếu thu COD";
+
+    string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string DateTimeText(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "—";
+    string StatusBadge(string status) => status switch
+    {
+        CODReceiptStatuses.Pending => "<span class='badge bg-warning text-dark'>Chờ xác minh</span>",
+        CODReceiptStatuses.Verified => "<span class='badge bg-success'>Đã xác minh</span>",
+        CODReceiptStatuses.Rejected => "<span class='badge bg-danger'>Bị từ chối</span>",
+        CODReceiptStatuses.Voided => "<span class='badge bg-secondary'>Đã vô hiệu</span>",
+        _ => $"<span class='badge bg-light text-dark'>{status}</span>"
+    };
+    var currentUserId = User.GetUserId() ?? 0;
+    var isCollector = Model.CollectedBy == currentUserId;
+    var orderStatusText = OrderStatusLabels.GetStatusText(Model.OrderStatus);
+}
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h2 class="page-title">Phiếu thu @Model.ReceiptCode</h2>
+    <a class="btn btn-outline-secondary" asp-action="Index">← Danh sách phiếu thu</a>
+</div>
+
+@if (isCollector && Model.Status == CODReceiptStatuses.Pending)
+{
+    <div class="alert alert-warning">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        Bạn là người thu phiếu này — không được tự xác minh (maker-checker). Cần nhân viên khác xác minh.
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header"><strong>Thông tin phiếu thu</strong></div>
+            <div class="admin-table-wrap">
+            <table class="table table-sm mb-0">
+                <tbody>
+                    <tr><th style="width:40%">Mã phiếu</th><td><code>@Model.ReceiptCode</code></td></tr>
+                    <tr><th>Trạng thái</th><td>@Html.Raw(StatusBadge(Model.Status))</td></tr>
+                    <tr><th>Số tiền</th><td><strong>@Money(Model.Amount)</strong></td></tr>
+                    <tr><th>Phương thức thực nhận</th><td>@Model.PaymentMethod</td></tr>
+                    <tr><th>Mã giao dịch / biên nhận</th><td>@(Model.Reference ?? "—")</td></tr>
+                    <tr><th>Ghi chú</th><td>@(Model.Description ?? "—")</td></tr>
+                    <tr><th>Người thu</th><td>@(Model.CollectedByName ?? $"#{Model.CollectedBy}")</td></tr>
+                    <tr><th>Thời gian thu</th><td>@DateTimeText(Model.CollectedAt)</td></tr>
+                    @if (Model.VerifiedBy.HasValue)
+                    {
+                        <tr><th>Người xác minh</th><td>@(Model.VerifiedByName ?? $"#{Model.VerifiedBy}")</td></tr>
+                        <tr><th>Thời gian xác minh</th><td>@DateTimeText(Model.VerifiedAt)</td></tr>
+                    }
+                    @if (Model.RejectedBy.HasValue)
+                    {
+                        <tr><th>Người từ chối</th><td>@DateTimeText(Model.RejectedAt)</td></tr>
+                        <tr><th>Lý do từ chối</th><td>@Model.RejectionReason</td></tr>
+                    }
+                    @if (Model.VoidedBy.HasValue)
+                    {
+                        <tr><th>Người vô hiệu</th><td>@DateTimeText(Model.VoidedAt)</td></tr>
+                        <tr><th>Lý do vô hiệu</th><td>@Model.VoidReason</td></tr>
+                    }
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header"><strong>Đơn hàng @Model.OrderCode</strong></div>
+            <div class="admin-table-wrap">
+            <table class="table table-sm mb-0">
+                <tbody>
+                    <tr><th style="width:40%">Khách hàng</th><td>@(Model.ShippingName ?? "—") (@(Model.ShippingPhone ?? "—"))</td></tr>
+                    <tr><th>Trạng thái đơn</th><td>@orderStatusText</td></tr>
+                    <tr><th>Số tiền phải thu</th><td>@Money(Model.OrderFinalAmount)</td></tr>
+                    <tr><th>Đã xác minh (gồm phiếu này nếu đã verify)</th><td>@Money(Model.VerifiedTotalExcludingThis + (Model.Status == CODReceiptStatuses.Verified ? Model.Amount : 0))</td></tr>
+                    <tr><th>Còn lại chưa thu</th><td>@Money(Math.Max(0, Model.OrderFinalAmount - Model.VerifiedTotalExcludingThis - (Model.Status == CODReceiptStatuses.Verified ? Model.Amount : 0)))</td></tr>
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        @if (Model.Status == CODReceiptStatuses.Pending)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><strong>Thao tác</strong></div>
+                <div class="card-body">
+                    @if (ViewBag.CanVerify == true && !isCollector)
+                    {
+                        <form asp-action="Verify" method="post" class="mb-3" onsubmit="return confirm('Xác minh phiếu thu @Model.ReceiptCode số tiền @Money(Model.Amount)?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Xác minh đã nhận tiền</button>
+                        </form>
+                    }
+                    else if (ViewBag.CanVerify == true && isCollector)
+                    {
+                        <p class="text-muted small mb-3">Bạn không thể tự xác minh phiếu mình thu.</p>
+                    }
+
+                    @if (ViewBag.CanReject == true)
+                    {
+                        <form asp-action="Reject" method="post" class="mb-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <div class="form-group">
+                                <label>Lý do từ chối <span class="text-danger">*</span></label>
+                                <input type="text" name="rejectionReason" class="form-control" maxlength="500" required />
+                            </div>
+                            <button type="submit" class="btn btn-danger"><i class="fa-solid fa-xmark"></i> Từ chối phiếu</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (Model.Status == CODReceiptStatuses.Verified && ViewBag.CanVoid == true)
+        {
+            <div class="card mb-3 border-warning">
+                <div class="card-header"><strong>Vô hiệu hóa phiếu đã xác minh</strong></div>
+                <div class="card-body">
+                    <p class="text-muted small">Chỉ vô hiệu hóa được khi công nợ của đơn chưa được tạo. Nếu đã phát sinh công nợ, phải xử lý qua màn hình công nợ.</p>
+                    <form asp-action="Void" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <div class="form-group">
+                            <label>Lý do vô hiệu hóa <span class="text-danger">*</span></label>
+                            <input type="text" name="voidReason" class="form-control" maxlength="500" required />
+                        </div>
+                        <button type="submit" class="btn btn-warning" onclick="return confirm('Vô hiệu hóa phiếu @Model.ReceiptCode?');"><i class="fa-solid fa-ban"></i> Vô hiệu hóa</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (ViewBag.SiblingReceipts is List<SV22T1080045.Shop.DomainModels.Warehouse.CODReceipt> siblings && siblings.Count > 1)
+{
+    <div class="card mt-3">
+        <div class="card-header"><strong>Các phiếu thu khác của đơn @Model.OrderCode</strong></div>
+        <div class="admin-table-wrap">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr><th>Mã phiếu</th><th>Số tiền</th><th>Trạng thái</th><th>Người thu</th><th>Thời gian</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var s in siblings)
+                {
+                    <tr>
+                        <td><code>@s.ReceiptCode</code></td>
+                        <td>@Money(s.Amount)</td>
+                        <td>@Html.Raw(StatusBadge(s.Status))</td>
+                        <td>@s.CollectedBy</td>
+                        <td>@s.CollectedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@s.Id">Xem</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    </div>
+}
