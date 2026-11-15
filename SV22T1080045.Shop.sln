@@ -25,6 +25,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SV22T1080045.Shop.Web", "SV
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SV22T1080045.Shop.Common", "SV22T1080045.Shop.Common\SV22T1080045.Shop.Common.csproj", "{D4A3B7E8-8B3E-4F2A-9E3C-1A8C9A2E7D5F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SV22T1080045.Shop.Tests", "SV22T1080045.Shop.Tests\SV22T1080045.Shop.Tests.csproj", "{574270D0-82D2-4E2A-BF44-7A05BDF40B5C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -67,6 +69,10 @@ Global
 		{D4A3B7E8-8B3E-4F2A-9E3C-1A8C9A2E7D5F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D4A3B7E8-8B3E-4F2A-9E3C-1A8C9A2E7D5F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D4A3B7E8-8B3E-4F2A-9E3C-1A8C9A2E7D5F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{574270D0-82D2-4E2A-BF44-7A05BDF40B5C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{574270D0-82D2-4E2A-BF44-7A05BDF40B5C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{574270D0-82D2-4E2A-BF44-7A05BDF40B5C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{574270D0-82D2-4E2A-BF44-7A05BDF40B5C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
