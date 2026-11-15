@@ -252,7 +252,13 @@
 
 .management-main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 22px;
+    min-width: 0;
+}
+
+.management-main > * {
+    min-width: 0;
 }
 
 .management-hero {
@@ -397,6 +403,7 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    flex-wrap: wrap;
     gap: 18px;
     margin-bottom: 18px;
 }
@@ -526,10 +533,11 @@
 }
 
 .admin-panel {
+    min-width: 0;
     border-radius: 4px;
-    background: rgba(45, 31, 20, 0.7);
+    background: var(--wood-panel, #241a10);
     padding: 16px;
-    border: 1px solid #6b4f2e;
+    border: 1px solid var(--border-wood);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
@@ -634,6 +642,7 @@
     background: rgba(45, 31, 20, 0.5);
     border-radius: 8px;
     overflow: hidden;
+    font-variant-numeric: tabular-nums;
 }
 
     .admin-table th {
@@ -675,6 +684,10 @@
     font-size: 11px;
     font-weight: 700;
     white-space: nowrap;
+}
+
+.admin-section ul .status-badge {
+    white-space: normal;
 }
 
 .status-pending {
@@ -1299,6 +1312,7 @@
 
 .form-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
 }
 
 .field {
@@ -1307,52 +1321,240 @@
 }
 
     .field label {
-        font-size: 12px;
-        font-weight: 700;
+        font-size: 13px;
+        font-weight: 600;
         color: #e8d9b8;
     }
 
-.admin-input,
-.admin-select,
-.admin-textarea {
+/* ── Form controls: một nguồn style duy nhất cho toàn bộ khu quản trị ── */
+.management-shell:not(.staff-shell) .management-main .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]),
+.management-shell:not(.staff-shell) .management-main .admin-select,
+.management-shell:not(.staff-shell) .management-main .admin-textarea,
+.management-shell:not(.staff-shell) .management-main .form-control,
+.management-shell:not(.staff-shell) .management-main input:not(.admin-input):not(.admin-select):not(.admin-textarea):not(.form-control):not(.in):not(.stock-input):not(.field-input):not(.otp-input):not(.catalog-input):not(.catalog-select):not(.form-input-ctrl):not(.form-textarea-ctrl):not(.staff-btn):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="color"]),
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn),
+.management-shell:not(.staff-shell) .management-main textarea:not(.admin-textarea):not(.admin-input):not(.form-control):not(.in):not(.form-textarea-ctrl) {
     width: 100%;
-    border: 1px solid rgba(107, 79, 46, 0.6);
-    border-radius: 4px;
-    background: rgba(45, 31, 20, 0.8);
-    color: #f5e6c8;
-    padding: 9px 11px;
+    min-height: 42px;
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    background: var(--control-bg);
+    color: var(--control-text);
+    padding: 10px 12px;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
+    line-height: 1.4;
+    box-sizing: border-box;
+    color-scheme: dark;
     outline: none;
 }
 
-    .admin-input::placeholder,
-    .admin-select::placeholder {
-        color: #a89878;
-    }
+.management-shell:not(.staff-shell) .management-main .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"])::placeholder,
+.management-shell:not(.staff-shell) .management-main .admin-select::placeholder,
+.management-shell:not(.staff-shell) .management-main .admin-textarea::placeholder,
+.management-shell:not(.staff-shell) .management-main .form-control::placeholder,
+.management-shell:not(.staff-shell) .management-main input:not(.admin-input):not(.admin-select):not(.admin-textarea):not(.form-control):not(.in):not(.stock-input):not(.field-input):not(.otp-input):not(.catalog-input):not(.catalog-select):not(.form-input-ctrl):not(.form-textarea-ctrl):not(.staff-btn):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="color"])::placeholder,
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn)::placeholder,
+.management-shell:not(.staff-shell) .management-main textarea:not(.admin-textarea):not(.admin-input):not(.form-control):not(.in):not(.form-textarea-ctrl)::placeholder {
+    color: var(--control-placeholder);
+    opacity: 1;
+}
 
-    .admin-input:focus,
-    .admin-select:focus,
-    .admin-textarea:focus {
-        border-color: #c9a961;
-        outline: 2px solid rgba(201, 169, 97, 0.3);
-        outline-offset: 1px;
-        box-shadow: none;
-    }
+.management-shell:not(.staff-shell) .management-main .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):hover:not(:disabled):not([readonly]):not(:focus),
+.management-shell:not(.staff-shell) .management-main .admin-select:hover:not(:disabled):not([readonly]):not(:focus),
+.management-shell:not(.staff-shell) .management-main .admin-textarea:hover:not(:disabled):not([readonly]):not(:focus),
+.management-shell:not(.staff-shell) .management-main .form-control:hover:not(:disabled):not([readonly]):not(:focus),
+.management-shell:not(.staff-shell) .management-main input:not(.admin-input):not(.admin-select):not(.admin-textarea):not(.form-control):not(.in):not(.stock-input):not(.field-input):not(.otp-input):not(.catalog-input):not(.catalog-select):not(.form-input-ctrl):not(.form-textarea-ctrl):not(.staff-btn):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="color"]):hover:not(:disabled):not([readonly]):not(:focus),
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn):hover:not(:disabled):not([readonly]):not(:focus),
+.management-shell:not(.staff-shell) .management-main textarea:not(.admin-textarea):not(.admin-input):not(.form-control):not(.in):not(.form-textarea-ctrl):hover:not(:disabled):not([readonly]):not(:focus) {
+    border-color: var(--control-border-hover);
+}
 
-.admin-textarea {
-    min-height: 112px;
+.management-shell:not(.staff-shell) .management-main .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):focus,
+.management-shell:not(.staff-shell) .management-main .admin-select:focus,
+.management-shell:not(.staff-shell) .management-main .admin-textarea:focus,
+.management-shell:not(.staff-shell) .management-main .form-control:focus,
+.management-shell:not(.staff-shell) .management-main input:not(.admin-input):not(.admin-select):not(.admin-textarea):not(.form-control):not(.in):not(.stock-input):not(.field-input):not(.otp-input):not(.catalog-input):not(.catalog-select):not(.form-input-ctrl):not(.form-textarea-ctrl):not(.staff-btn):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="color"]):focus,
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn):focus,
+.management-shell:not(.staff-shell) .management-main textarea:not(.admin-textarea):not(.admin-input):not(.form-control):not(.in):not(.form-textarea-ctrl):focus {
+    border-color: var(--control-border-focus);
+    box-shadow: 0 0 0 3px var(--control-focus-ring);
+    outline: none;
+}
+
+.management-shell:not(.staff-shell) .management-main .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):disabled,
+.management-shell:not(.staff-shell) .management-main .admin-select:disabled,
+.management-shell:not(.staff-shell) .management-main .admin-textarea:disabled,
+.management-shell:not(.staff-shell) .management-main .form-control:disabled,
+.management-shell:not(.staff-shell) .management-main input:not(.admin-input):not(.admin-select):not(.admin-textarea):not(.form-control):not(.in):not(.stock-input):not(.field-input):not(.otp-input):not(.catalog-input):not(.catalog-select):not(.form-input-ctrl):not(.form-textarea-ctrl):not(.staff-btn):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="color"]):disabled,
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn):disabled,
+.management-shell:not(.staff-shell) .management-main textarea:not(.admin-textarea):not(.admin-input):not(.form-control):not(.in):not(.form-textarea-ctrl):disabled,
+.management-shell:not(.staff-shell) .management-main .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"])[readonly],
+.management-shell:not(.staff-shell) .management-main .admin-select[readonly],
+.management-shell:not(.staff-shell) .management-main .admin-textarea[readonly],
+.management-shell:not(.staff-shell) .management-main .form-control[readonly],
+.management-shell:not(.staff-shell) .management-main input:not(.admin-input):not(.admin-select):not(.admin-textarea):not(.form-control):not(.in):not(.stock-input):not(.field-input):not(.otp-input):not(.catalog-input):not(.catalog-select):not(.form-input-ctrl):not(.form-textarea-ctrl):not(.staff-btn):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="color"])[readonly],
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn)[readonly],
+.management-shell:not(.staff-shell) .management-main textarea:not(.admin-textarea):not(.admin-input):not(.form-control):not(.in):not(.form-textarea-ctrl)[readonly] {
+    background: var(--control-bg-disabled);
+    color: #a89878;
+    cursor: not-allowed;
+}
+
+/* Select: ẩn mũi tên native, dùng chevron SVG */
+.management-shell:not(.staff-shell) .management-main .admin-select,
+.management-shell:not(.staff-shell) .management-main select.form-control,
+.management-shell:not(.staff-shell) .management-main select:not(.admin-select):not(.admin-input):not(.form-control):not(.in):not(.catalog-select):not(.staff-btn) {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c9a45c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 12px 12px;
+    cursor: pointer;
+}
+
+.management-shell:not(.staff-shell) .management-main select option {
+    background: var(--control-bg);
+    color: var(--control-text);
+}
+
+/* Textarea */
+.management-shell:not(.staff-shell) .management-main textarea:not(.in) {
     resize: vertical;
 }
 
+.management-shell:not(.staff-shell) .management-main .admin-textarea {
+    min-height: 112px;
+}
+
+/* Input nhỏ trong bảng (giữ nguyên kích thước, chỉ đồng bộ tông màu) */
 .stock-input {
     width: 76px;
-    border: 1px solid #6b4f2e;
-    border-radius: 4px;
-    background: rgba(45, 31, 20, 0.8);
+    min-height: 0;
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    background: var(--control-bg);
     padding: 7px 8px;
     text-align: center;
-    color: #f5e6c8;
+    color: var(--control-text);
+    font-size: 13px;
+}
+
+/* Number: ẩn spinner; Date/time: icon lịch sáng trên nền tối */
+.management-shell:not(.staff-shell) .management-main input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.management-shell:not(.staff-shell) .management-main input[type="number"]::-webkit-inner-spin-button,
+.management-shell:not(.staff-shell) .management-main input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.management-shell:not(.staff-shell) .management-main input::-webkit-calendar-picker-indicator {
+    filter: invert(.8) sepia(.4);
+    cursor: pointer;
+    opacity: .9;
+}
+
+.management-shell:not(.staff-shell) .management-main input[type="checkbox"],
+.management-shell:not(.staff-shell) .management-main input[type="radio"] {
+    accent-color: #c9a45c;
+}
+
+/* File input */
+.management-shell:not(.staff-shell) .management-main input[type="file"]:not(.in):not(.catalog-input):not(.field-input):not(.otp-input):not(.staff-btn):not(.form-input-ctrl):not(.form-textarea-ctrl) {
+    width: 100%;
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    background: var(--control-bg);
+    color: var(--control-text);
+    padding: 8px 12px;
+    font-size: 13px;
+    box-sizing: border-box;
+    color-scheme: dark;
+}
+
+.management-shell:not(.staff-shell) .management-main input[type="file"]:not(.in):not(.catalog-input):not(.field-input):not(.otp-input):not(.staff-btn):not(.form-input-ctrl):not(.form-textarea-ctrl)::file-selector-button {
+    background: #c9a45c;
+    color: #2a1a0c;
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 14px;
+    margin-right: 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.management-shell:not(.staff-shell) .management-main input[type="file"]:not(.in):not(.catalog-input):not(.field-input):not(.otp-input):not(.staff-btn):not(.form-input-ctrl):not(.form-textarea-ctrl)::file-selector-button:hover {
+    background: #d8b877;
+}
+
+/* ── Layout form ── */
+.management-shell:not(.staff-shell) .management-main .field-actions {
+    display: flex;
+    align-items: flex-end;
+}
+
+.management-shell:not(.staff-shell) .management-main .filter-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    margin: 12px 0 18px;
+}
+
+.management-shell:not(.staff-shell) .management-main .filter-fields > .field {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.management-shell:not(.staff-shell) .management-main .filter-fields > .field-actions {
+    flex: 0 0 auto;
+}
+
+.management-shell:not(.staff-shell) .management-main .filter-fields > .field-wide {
+    flex: 2 1 320px;
+}
+
+.management-shell:not(.staff-shell) .management-main .grid-full {
+    grid-column: 1 / -1;
+}
+
+.management-shell:not(.staff-shell) .management-main .form-grid .admin-btn,
+.management-shell:not(.staff-shell) .management-main .filter-fields .admin-btn,
+.management-shell:not(.staff-shell) .management-main .time-filter-row .admin-btn {
+    min-height: 42px;
+}
+
+.management-shell:not(.staff-shell) .management-main .form-group > label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e8d9b8;
+}
+
+.management-shell:not(.staff-shell) .management-main .form-inline .form-group > label {
+    display: inline;
+    margin: 0 8px 0 0;
+    vertical-align: middle;
+}
+
+.admin-section-head > .filter-fields {
+    flex: 1 1 480px;
+    margin-bottom: 0;
+}
+
+@media (min-width: 561px) and (max-width: 900px) {
+    .form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .pagination-compact {
@@ -2097,12 +2299,14 @@
 
 .modal-content {
     background: rgba(45, 31, 20, 0.95);
-    border: 1px solid #6b4f2e;
-    border-radius: 8px;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-lg);
     max-width: 600px;
     width: 90%;
     max-height: 90vh;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
 }
 
@@ -2116,6 +2320,7 @@
     align-items: center;
     padding: 20px 24px;
     border-bottom: 1px solid rgba(107, 79, 46, 0.3);
+    flex-shrink: 0;
 }
 
 .modal-header h3 {
@@ -2123,37 +2328,43 @@
     font-weight: 700;
     color: #f5e6c8;
     margin: 0;
+    text-align: left;
 }
 
 .modal-close {
     width: 36px;
     height: 36px;
-    border: 1px solid rgba(107, 79, 46, 0.3);
+    border: 1px solid var(--control-border);
     border-radius: 8px;
-    background: rgba(45, 31, 20, 0.8);
+    background: var(--control-bg);
     color: #a89878;
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: all 0.2s ease;
+    flex-shrink: 0;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
 
 .modal-close:hover {
-    background: rgba(169, 79, 69, 0.2);
-    border-color: #a94f45;
-    color: #a94f45;
+    border-color: var(--control-border-focus);
+    background: rgba(201, 164, 92, 0.12);
+    color: var(--control-text);
 }
 
 .modal-body {
-    padding: 24px;
+    padding: 20px 24px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .modal-footer {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
-    padding: 20px 24px;
+    padding: 16px 24px;
     border-top: 1px solid rgba(107, 79, 46, 0.3);
+    flex-shrink: 0;
 }
 
 .input-group {
@@ -2370,16 +2581,6 @@
     border-color: #c9a961;
 }
 
-/* Focus states: chỉ thêm outline mảnh */
-.admin-input:focus,
-.admin-select:focus,
-.admin-textarea:focus {
-    border-color: #c9a961;
-    outline: 2px solid rgba(201, 169, 97, 0.3);
-    outline-offset: 1px;
-    box-shadow: none;
-}
-
 /* Animation: chỉ modal, dropdown mới có animation */
 .modal-overlay {
     transition: opacity 0.2s ease;
@@ -2448,7 +2649,7 @@
 
 @media (max-width: 1024px) {
     .management-wrap {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         padding: var(--space-lg);
     }
 
@@ -2458,16 +2659,16 @@
     }
 
     .kpi-grid {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .dashboard-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .orders-layout,
     .customers-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .orders-sidebar,
@@ -2482,7 +2683,7 @@
     }
 
     .kpi-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .kpi-card.primary,
@@ -2514,7 +2715,7 @@
     }
 
     .product-tools {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .admin-table {
@@ -2562,32 +2763,6 @@
    Nhóm 10: CONSISTENCY — Đừng sáng tạo mỗi chỗ một kiểu
 ════════════════════════════════════════════ */
 
-/* 1 modal style duy nhất */
-.modal-content {
-    background: rgba(45, 31, 20, 0.95);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    max-width: 600px;
-    width: 90%;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-}
-
-.modal-header {
-    padding: var(--space-lg);
-    border-bottom: 1px solid rgba(107, 79, 46, 0.3);
-}
-
-.modal-body {
-    padding: var(--space-lg);
-}
-
-.modal-footer {
-    padding: var(--space-lg);
-    border-top: 1px solid rgba(107, 79, 46, 0.3);
-}
-
 /* Grid system cho spacing */
 .management-section-head {
     margin-bottom: var(--space-lg);
@@ -2625,9 +2800,6 @@
 
 /* 1 biến border-color duy nhất */
 .admin-btn,
-.admin-input,
-.admin-select,
-.admin-textarea,
 .kpi-card,
 .admin-panel,
 .admin-section {
@@ -2640,7 +2812,7 @@
 
 @media (max-width: 1180px) {
     .management-wrap {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .management-sidebar {
@@ -2655,7 +2827,7 @@
     .customer-grid,
     .coupon-grid,
     .report-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .order-board {
@@ -3148,4 +3320,838 @@
     .btn-favorite {
         width: 100%;
     }
+}
+
+/* ═══════════════════════════════════════════════════════
+   BOOTSTRAP 3 COMPAT — DARK WOOD THEME
+   Admin dùng Bootstrap 3.3; các trang cũ (Debt*, CODReceipt,
+   Catalog, Product/Edit) còn dùng class Bootstrap nên cần
+   override về tông gỗ tối. Scope trong .management-shell.
+═══════════════════════════════════════════════════════ */
+
+/* --- Page scaffolding --- */
+.management-shell .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border-wood);
+}
+
+.management-shell .page-title {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--cream-warm);
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.management-shell .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+    margin-bottom: 20px;
+}
+
+.management-shell .overview-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.management-shell .overview-cards .card {
+    margin-bottom: 0;
+}
+
+.management-shell .overview-cards .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.management-shell .overview-cards .display-4 {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+    .management-shell .overview-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .management-shell .overview-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+.management-shell .action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.management-shell .row {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.management-shell .col-md-1, .management-shell .col-md-2, .management-shell .col-md-3,
+.management-shell .col-md-4, .management-shell .col-md-5, .management-shell .col-md-6,
+.management-shell .col-md-7, .management-shell .col-md-8, .management-shell .col-md-9,
+.management-shell .col-md-10, .management-shell .col-md-11, .management-shell .col-md-12,
+.management-shell .col-sm-6, .management-shell .col-sm-12, .management-shell .col-xs-12 {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+/* --- Cards --- */
+.management-shell .card {
+    background: var(--wood-darker);
+    border: 1px solid var(--border-gold);
+    border-radius: 12px;
+    color: var(--cream-warm);
+    box-shadow: var(--shadow-wood);
+    margin-bottom: 1rem;
+}
+
+.management-shell .card-body {
+    padding: 1.25rem;
+}
+
+.management-shell .card-title {
+    color: var(--cream-warm);
+    font-weight: 600;
+    margin-top: 0;
+}
+
+.management-shell .display-4 {
+    font-size: 2.1rem;
+    font-weight: 600;
+    color: var(--gold-bright);
+    line-height: 1.2;
+}
+
+.management-shell .display-4.text-danger {
+    color: #e08e79;
+}
+
+/* --- Tables --- */
+.management-shell .table {
+    color: var(--cream-warm);
+    background: transparent;
+    margin-bottom: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.management-shell .table > thead > tr > th,
+.management-shell .table > tbody > tr > th,
+.management-shell .table > tfoot > tr > th,
+.management-shell .table > thead > tr > td,
+.management-shell .table > tbody > tr > td,
+.management-shell .table > tfoot > tr > td {
+    border-color: var(--border-wood);
+    vertical-align: middle;
+}
+
+.management-shell .table > thead > tr > th {
+    color: var(--gold-bright);
+    font-weight: 600;
+    border-bottom: 2px solid var(--border-wood);
+    background: rgba(201, 169, 97, 0.08);
+    white-space: nowrap;
+}
+
+.management-shell .table > tbody > tr > td {
+    border-top: 1px solid var(--border-wood);
+}
+
+.management-shell .table-striped > tbody > tr:nth-of-type(odd) {
+    background: rgba(245, 230, 200, 0.04);
+}
+
+.management-shell .table-hover > tbody > tr:hover > td,
+.management-shell .table-hover > tbody > tr:hover > th {
+    background: rgba(201, 169, 97, 0.1);
+}
+
+.management-shell .table-bordered {
+    border: 1px solid var(--border-wood);
+}
+
+.management-shell .table-bordered > thead > tr > th,
+.management-shell .table-bordered > tbody > tr > th,
+.management-shell .table-bordered > tfoot > tr > th,
+.management-shell .table-bordered > thead > tr > td,
+.management-shell .table-bordered > tbody > tr > td,
+.management-shell .table-bordered > tfoot > tr > td {
+    border: 1px solid var(--border-wood);
+}
+
+.management-shell .table-responsive {
+    -webkit-overflow-scrolling: touch;
+    border-radius: 12px;
+    background: var(--wood-panel, #241a10);
+    border: 1px solid var(--border-wood);
+    padding: 8px 12px;
+}
+
+.management-shell .table .text-end,
+.management-shell .table .text-right {
+    text-align: right;
+}
+
+/* --- Badges (Bootstrap 3 không có bg-*) --- */
+.management-shell .badge {
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.management-shell .bg-primary { background-color: var(--gold-primary); }
+.management-shell .bg-success { background-color: #52745b; }
+.management-shell .bg-danger  { background-color: #a94f45; }
+.management-shell .bg-warning { background-color: #b98a2f; }
+.management-shell .bg-info    { background-color: #506c83; }
+.management-shell .bg-secondary { background-color: var(--wood-medium); }
+.management-shell .bg-light   { background-color: var(--cream-soft); }
+
+.management-shell .badge.bg-warning,
+.management-shell .badge.bg-light {
+    color: var(--wood-deepest);
+}
+
+/* --- Buttons (Bootstrap 3) --- */
+.management-shell .btn {
+    border-radius: 8px;
+    font-weight: 500;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.management-shell .btn-primary {
+    background: var(--gold-primary);
+    border-color: var(--gold-primary);
+    color: var(--wood-deepest);
+}
+
+.management-shell .btn-primary:hover,
+.management-shell .btn-primary:focus {
+    background: var(--gold-accent);
+    border-color: var(--gold-accent);
+    color: var(--wood-deepest);
+}
+
+.management-shell .btn-default,
+.management-shell .btn-secondary {
+    background: var(--wood-medium);
+    border-color: var(--border-wood);
+    color: var(--cream-warm);
+}
+
+.management-shell .btn-default:hover,
+.management-shell .btn-default:focus,
+.management-shell .btn-secondary:hover,
+.management-shell .btn-secondary:focus {
+    background: var(--wood-light);
+    border-color: var(--gold-primary);
+    color: var(--cream-warm);
+}
+
+.management-shell .btn-info {
+    background: #3f5a70;
+    border-color: #3f5a70;
+    color: #e8f0f7;
+}
+
+.management-shell .btn-info:hover,
+.management-shell .btn-info:focus {
+    background: #4d6d86;
+    border-color: #4d6d86;
+    color: #fff;
+}
+
+.management-shell .btn-warning {
+    background: #8a6d28;
+    border-color: #8a6d28;
+    color: var(--cream-warm);
+}
+
+.management-shell .btn-warning:hover,
+.management-shell .btn-warning:focus {
+    background: #a5853a;
+    border-color: #a5853a;
+    color: var(--cream-warm);
+}
+
+.management-shell .btn-success {
+    background: #3f5f4b;
+    border-color: #3f5f4b;
+    color: #e4f2e8;
+}
+
+.management-shell .btn-success:hover,
+.management-shell .btn-success:focus {
+    background: #4c7159;
+    border-color: #4c7159;
+    color: #fff;
+}
+
+.management-shell .btn-danger {
+    background: #8a4038;
+    border-color: #8a4038;
+    color: #fbe9e6;
+}
+
+.management-shell .btn-danger:hover,
+.management-shell .btn-danger:focus {
+    background: #9c4c42;
+    border-color: #9c4c42;
+    color: #fff;
+}
+
+.management-shell .btn-outline-primary {
+    color: var(--gold-bright);
+    border-color: var(--gold-primary);
+    background: transparent;
+}
+
+.management-shell .btn-outline-primary:hover,
+.management-shell .btn-outline-primary:focus {
+    background: var(--gold-primary);
+    border-color: var(--gold-primary);
+    color: var(--wood-deepest);
+}
+
+.management-shell .btn-outline-secondary {
+    color: var(--cream-soft);
+    border-color: var(--border-wood);
+    background: transparent;
+}
+
+.management-shell .btn-outline-secondary:hover,
+.management-shell .btn-outline-secondary:focus {
+    background: var(--wood-medium);
+    border-color: var(--gold-primary);
+    color: var(--cream-warm);
+}
+
+.management-shell .btn-outline-danger {
+    color: #e08e79;
+    border-color: #a94f45;
+    background: transparent;
+}
+
+.management-shell .btn-outline-danger:hover,
+.management-shell .btn-outline-danger:focus {
+    background: #a94f45;
+    border-color: #a94f45;
+    color: #fff;
+}
+
+.management-shell .btn[disabled],
+.management-shell .btn.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.management-shell .btn .fa,
+.management-shell .btn .fa-solid,
+.management-shell .btn .fas {
+    margin-right: 4px;
+}
+
+/* --- Forms --- */
+.management-shell label {
+    color: var(--cream-soft);
+    font-weight: 500;
+}
+.management-shell .input-group-addon,
+.management-shell .input-group-text {
+    background: var(--wood-medium);
+    border-color: var(--border-wood);
+    color: var(--cream-soft);
+}
+
+.management-shell .help-block {
+    color: var(--cream-dim);
+}
+
+.management-shell:not(.staff-shell) .management-main .form-inline .form-control {
+    display: inline-block;
+    width: auto;
+    vertical-align: middle;
+}
+
+.management-shell .form-inline .form-group {
+    display: inline-block;
+    margin-bottom: 0;
+    vertical-align: middle;
+}
+
+.management-shell .checkbox label,
+.management-shell .radio label {
+    color: var(--cream-soft);
+}
+
+/* --- Text utilities --- */
+.management-shell .text-muted { color: var(--cream-dim); }
+.management-shell .text-danger { color: #e08e79; }
+.management-shell .text-success { color: #9ed0a8; }
+.management-shell .text-warning { color: var(--gold-bright); }
+.management-shell .text-info { color: #9db8cc; }
+.management-shell .text-primary { color: var(--gold-bright); }
+.management-shell .small { font-size: 85%; }
+
+/* --- Alerts (áp dụng cả ngoài shell: TempData alerts ở _Layout) --- */
+/* .admin-flash là nền tối bao ngoài alert TempData: alert nằm ngoài
+   .management-shell nên nếu không có lớp này, nền alert trong suốt
+   đè lên nền kem của body → chữ sáng gần như vô hình. */
+.admin-flash {
+    background: var(--wood-darker);
+    padding: 14px 32px 0;
+}
+
+    .admin-flash .alert {
+        margin-bottom: 14px;
+    }
+
+.alert {
+    border-radius: 8px;
+    border: 1px solid var(--border-wood);
+}
+
+.alert-success {
+    background: var(--color-success-bg);
+    border-color: var(--color-success-border);
+    color: #a9d3b0;
+}
+
+.alert-danger {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
+    color: #e8a99f;
+}
+
+.alert-warning {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+    color: var(--gold-bright);
+}
+
+.alert-info {
+    background: var(--color-info-bg);
+    border-color: var(--color-info-border);
+    color: #b8cddd;
+}
+
+.btn-close {
+    background: transparent;
+    border: 0;
+    font-size: 1.15rem;
+    line-height: 1;
+    color: inherit;
+    opacity: 0.7;
+    padding: 0.1rem 0.4rem;
+    cursor: pointer;
+}
+
+.btn-close::before {
+    content: "×";
+}
+
+.btn-close:hover {
+    opacity: 1;
+}
+
+/* --- Bootstrap 3 missing utilities trong admin --- */
+.management-shell .card-header {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--border-wood);
+    background: rgba(201, 169, 97, 0.06);
+    border-radius: 12px 12px 0 0;
+    color: var(--cream-warm);
+    font-weight: 600;
+}
+
+.management-shell .card > .table,
+.management-shell .card > .table-responsive > .table {
+    margin-bottom: 0;
+}
+
+.management-shell .d-inline { display: inline-block; }
+.management-shell .text-nowrap { white-space: nowrap; }
+.management-shell .py-4 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+.management-shell .p-0 { padding: 0; }
+.management-shell .mt-4 { margin-top: 1.5rem; }
+.management-shell .mt-3 { margin-top: 1rem; }
+.management-shell .mt-2 { margin-top: 0.5rem; }
+.management-shell .mb-4 { margin-bottom: 1.5rem; }
+.management-shell .mb-3 { margin-bottom: 1rem; }
+.management-shell .mb-0 { margin-bottom: 0; }
+.management-shell .mr-2 { margin-right: 0.5rem; }
+.management-shell .ml-2 { margin-left: 0.5rem; }
+.management-shell .table-sm > thead > tr > th,
+.management-shell .table-sm > tbody > tr > td {
+    padding: 4px 8px;
+}
+
+/* --- Bootstrap 4 flex/utility compat --- */
+.management-shell .d-flex { display: flex; }
+.management-shell .d-none { display: none; }
+.management-shell .flex-wrap { flex-wrap: wrap; }
+.management-shell .flex-column { flex-direction: column; }
+.management-shell .justify-content-between { justify-content: space-between; }
+.management-shell .justify-content-center { justify-content: center; }
+.management-shell .justify-content-end { justify-content: flex-end; }
+.management-shell .align-items-center { align-items: center; }
+.management-shell .align-items-start { align-items: flex-start; }
+.management-shell .align-items-end { align-items: flex-end; }
+.management-shell .align-self-center { align-self: center; }
+.management-shell .gap-2 { gap: 0.5rem; }
+.management-shell .gap-3 { gap: 1rem; }
+.management-shell .w-100 { width: 100%; }
+.management-shell .h-100 { height: 100%; }
+.management-shell .form-text {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--cream-dim);
+    font-size: 80%;
+}
+.management-shell .border-warning { border-color: #b98a2f; }
+.management-shell .border-danger { border-color: #a94f45; }
+.management-shell .border-success { border-color: #52745b; }
+.management-shell .rounded { border-radius: 6px; }
+.management-shell .shadow-sm { box-shadow: var(--shadow-wood); }
+
+/* --- misc compat --- */
+.management-shell .mr-1 { margin-right: 0.25rem; }
+.management-shell .card-text { color: var(--cream-soft); }
+
+/* --- Sidebar/main shrink & mobile nav fixes --- */
+.management-sidebar { min-width: 0; }
+.management-profile { min-width: 0; }
+.profile-info { min-width: 0; }
+.profile-name,
+.profile-role { overflow-wrap: anywhere; }
+.management-nav { min-width: 0; }
+.management-nav a { min-width: 0; overflow-wrap: anywhere; }
+.management-main { min-width: 0; }
+
+@media (max-width: 560px) {
+    .management-nav {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+}
+
+@media (max-width: 1180px) {
+    /* Sidebar → compact top bar, không đẩy content xuống dưới */
+    .management-sidebar {
+        position: static;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 14px;
+    }
+
+    .management-profile {
+        border-bottom: 0;
+        margin-bottom: 0;
+        padding: 4px 8px;
+        flex: 0 0 auto;
+    }
+
+    .profile-info {
+        display: none;
+    }
+
+    .profile-avatar {
+        width: 34px;
+        height: 34px;
+        font-size: 15px;
+    }
+
+    .management-nav {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .management-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .management-nav a {
+        white-space: nowrap;
+        min-height: 36px;
+        padding: 6px 10px;
+        flex: 0 0 auto;
+    }
+}
+
+/* ── Product modal (Quản lý sản phẩm): nhóm fieldset, nhãn bắt buộc, focus vàng ── */
+#productModal .pdg-groups {
+    display: grid;
+    gap: 16px;
+}
+
+#productModal fieldset.pdg-group {
+    border: 1px solid var(--control-border);
+    border-radius: 10px;
+    margin: 0;
+    padding: 14px 16px 16px;
+    min-width: 0;
+}
+
+#productModal .pdg-group legend {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f5e6c8;
+    padding: 0 6px;
+}
+
+#productModal .pdg-group .form-grid {
+    margin-top: 10px;
+}
+
+#productModal .pdg-required {
+    color: #e5484d;
+}
+
+#productModal .pdg-unit {
+    font-size: 12px;
+    font-weight: 400;
+    color: #a89878;
+    margin-left: 4px;
+}
+
+#productModal .pdg-hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: #a89878;
+}
+
+#productModal .pdg-textarea-field {
+    margin-top: 12px;
+}
+
+#productModal .pdg-edit-only[hidden] {
+    display: none;
+}
+
+#productModal .pdg-edit-grid {
+    margin-top: 12px;
+}
+
+#productModal .admin-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):focus,
+#productModal .admin-select:focus,
+#productModal .admin-textarea:focus {
+    border-color: var(--gold-primary);
+    box-shadow: 0 0 0 3px rgba(201, 169, 97, 0.25);
+    outline: none;
+}
+
+/* ── WAREHOUSE STOCK TRANSACTIONS (wht-) ── */
+.wht-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--control-border, rgba(107, 79, 46, 0.3));
+}
+
+.wht-tab {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted, #b8a98f);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 16px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wht-tab:hover {
+    color: var(--cream-soft, #f5e6c8);
+}
+
+.wht-tab.active {
+    color: var(--gold-primary, #c9a961);
+    border-bottom-color: var(--gold-primary, #c9a961);
+}
+
+.wht-tab-panel {
+    display: none;
+}
+
+.wht-tab-panel.active {
+    display: block;
+}
+
+.wht-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.wht-qty-pos {
+    color: var(--color-success, #7fb069);
+    font-weight: 700;
+}
+
+.wht-qty-neg {
+    color: var(--color-danger, #d97b6c);
+    font-weight: 700;
+}
+
+.wht-badge-import { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
+.wht-badge-export { background: var(--color-warning-bg); color: var(--color-warning); border-color: var(--color-warning-border); }
+.wht-badge-restock { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
+.wht-badge-reimport { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-border); }
+.wht-badge-return { background: var(--color-danger-bg); color: var(--color-danger); border-color: var(--color-danger-border); }
+.wht-badge-adjustment { background: rgba(201, 169, 97, 0.15); color: var(--gold-primary, #c9a961); border: 1px solid rgba(201, 169, 97, 0.4); }
+.wht-badge-other { background: rgba(255, 255, 255, 0.08); color: inherit; }
+
+.wht-quick-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 12px;
+    font-size: 13px;
+    color: var(--text-muted, #b8a98f);
+}
+
+.wht-quick {
+    min-height: 30px;
+    padding: 4px 12px;
+    font-size: 12px;
+}
+
+.wht-pagination {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-top: 14px;
+    flex-wrap: wrap;
+}
+
+.wht-empty {
+    padding: 32px 16px;
+    text-align: center;
+    color: var(--text-muted, #b8a98f);
+}
+
+.wht-empty i {
+    font-size: 28px;
+    margin-bottom: 8px;
+    display: block;
+}
+
+.wht-empty p {
+    margin: 0 0 12px;
+}
+
+.wht-muted {
+    color: var(--text-muted, #b8a98f);
+    font-size: 12px;
+}
+
+.wht-required {
+    color: var(--color-danger, #d97b6c);
+}
+
+.wht-total {
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+    color: var(--cream-soft, #f5e6c8);
+}
+
+.wht-price-warning {
+    color: var(--color-warning, #d9a441);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.wht-reimport-search {
+    position: relative;
+    max-width: 560px;
+}
+
+.wht-reimport-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    background: rgba(45, 31, 20, 0.98);
+    border: 1px solid var(--control-border, rgba(107, 79, 46, 0.5));
+    border-radius: var(--radius-md, 8px);
+    max-height: 320px;
+    overflow-y: auto;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.wht-reimport-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(107, 79, 46, 0.2);
+    color: var(--cream-soft, #f5e6c8);
+    padding: 10px 14px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wht-reimport-item:hover {
+    background: rgba(201, 169, 97, 0.12);
+}
+
+.wht-reimport-empty {
+    padding: 14px;
+    font-size: 13px;
+    color: var(--text-muted, #b8a98f);
+}
+
+/* ═══ Admin UI fixes: cột số căn phải & khối thông số nhanh ═══ */
+
+/* adm-num: căn phải cột số lượng/tiền/tồn kho/% trong bảng admin */
+.adm-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* adm-specs: label cố định chiều rộng, value co giãn — label dài không vỡ layout */
+.adm-specs .spec-row {
+    align-items: baseline;
+}
+
+.adm-specs .spec-label {
+    flex: 0 0 9.5rem;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.adm-specs .spec-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+/* Form tái nhập: căn trên để các ô có/không có dòng gợi ý vẫn thẳng hàng */
+#reimport-form {
+    align-items: start;
 }

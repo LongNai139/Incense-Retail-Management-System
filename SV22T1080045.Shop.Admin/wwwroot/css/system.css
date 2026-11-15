@@ -40,6 +40,7 @@
 }
 
 .system-panel {
+    min-width: 0;
     border: 1px solid #6b4f2e;
     border-radius: 8px;
     padding: 18px;
@@ -61,6 +62,7 @@
 .system-form,
 .system-reset-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
 }
 
@@ -225,11 +227,39 @@
     .system-grid,
     .system-role-grid,
     .system-permission-groups {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .system-role-edit-form,
     .system-permission-edit-form {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border-wood);
+    background: rgba(201, 169, 97, 0.12);
+    color: var(--cream-soft);
+}
+
+.role-badge.role-admin {
+    background: rgba(201, 169, 97, 0.2);
+    color: var(--gold-bright);
+    border-color: var(--border-gold);
+}
+
+.role-badge.role-user {
+    background: rgba(80, 108, 131, 0.2);
+    color: #9db8cc;
+    border-color: rgba(80, 108, 131, 0.3);
 }

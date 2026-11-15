@@ -1,0 +1,389 @@
+/* ============================================================
+   ADMIN REDESIGN v2 — handoff mockups (DebtReport, CODReceipt,
+   DebtException, Catalog). Scoped under .admin-v2 to avoid
+   clashing with existing management/Bootstrap styles.
+   Palette matches site.css handoff tokens.
+============================================================ */
+
+.admin-v2 {
+    color: #f1e4cd;
+    font-size: 14px;
+    min-width: 0;
+}
+
+/* ---------- Hero ---------- */
+.admin-v2 .hero {
+    background: #2a1b0e;
+    border: 1px solid #3d2a16;
+    border-top: 3px solid #c9a45c;
+    border-radius: 12px;
+    padding: 22px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+    min-height: 0;
+    overflow: visible;
+}
+
+.admin-v2 .ey {
+    color: #c9a45c;
+    letter-spacing: .1em;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.admin-v2 .hero h1 {
+    font-family: var(--serif, 'Cormorant Garamond', serif);
+    font-size: 42px;
+    font-weight: 500;
+    margin: 4px 0 6px;
+    color: #f6ead4;
+    line-height: 1.1;
+}
+
+.admin-v2 .sub {
+    color: #cdb99a;
+    margin: 0;
+    font-size: 14px;
+}
+
+/* ---------- Card ---------- */
+.admin-v2 .card {
+    background: #2a1b0e;
+    border: 1px solid #3d2a16;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 16px;
+    min-width: 0;
+}
+
+.admin-v2 .card > h2:first-child,
+.admin-v2 .card h2.card-title {
+    font-family: var(--serif, 'Cormorant Garamond', serif);
+    font-size: 24px;
+    font-weight: 500;
+    margin: 0 0 14px;
+    color: #f6ead4;
+}
+
+/* ---------- Filter row ---------- */
+.admin-v2 .f {
+    display: flex;
+    gap: 14px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.admin-v2 .lb {
+    display: block;
+    font-size: 12px;
+    color: #cdb99a;
+    margin-bottom: 6px;
+}
+
+.admin-v2 .in,
+.admin-v2 input.in,
+.admin-v2 select.in,
+.admin-v2 textarea.in {
+    background: #1a1008;
+    border: 1px solid #4a3620;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #f1e4cd;
+    font-family: inherit;
+    font-size: 14px;
+    min-width: 170px;
+    width: 100%;
+}
+
+.admin-v2 input.in:focus,
+.admin-v2 select.in:focus,
+.admin-v2 textarea.in:focus {
+    outline: none;
+    border-color: #c9a45c;
+}
+
+.admin-v2 select.in {
+    appearance: auto;
+}
+
+/* ---------- Buttons ---------- */
+.admin-v2 .btn {
+    background: #c9a45c;
+    color: #2a1a0c;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-family: var(--sans, 'Be Vietnam Pro', sans-serif);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.admin-v2 .btn:hover {
+    background: #d8b877;
+    color: #2a1a0c;
+}
+
+.admin-v2 .btn.gh {
+    background: transparent;
+    color: #e8d8bd;
+    border: 1px solid #4a3620;
+}
+
+.admin-v2 .btn.gh:hover {
+    background: rgba(201, 164, 92, 0.12);
+    border-color: #c9a45c;
+    color: #f1e4cd;
+}
+
+.admin-v2 .btn.sm {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.admin-v2 .btn:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+/* ---------- Table ---------- */
+.admin-v2 .tbl-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-top: 4px;
+    min-width: 0;
+}
+
+.admin-v2 table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 640px;
+}
+
+.admin-v2 th {
+    font-size: 12px;
+    color: #c9a45c;
+    text-align: left;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-bottom: 1px solid #5a4226;
+    white-space: nowrap;
+}
+
+.admin-v2 td {
+    padding: 13px 12px;
+    border-bottom: 1px solid #3a2815;
+    vertical-align: top;
+    color: #f1e4cd;
+    font-size: 14px;
+}
+
+.admin-v2 tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.admin-v2 tbody tr:hover td {
+    background: rgba(201, 164, 92, 0.05);
+}
+
+.admin-v2 .r {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ---------- Badges & amounts ---------- */
+.admin-v2 .bd {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.admin-v2 .bd.ok { background: #27391f; color: #a6d894; }
+.admin-v2 .bd.wn { background: #4a3414; color: #efbd55; }
+.admin-v2 .bd.er { background: #4a1f1a; color: #f59a8d; }
+.admin-v2 .bd.mu { background: #3a2815; color: #cdb99a; }
+
+.admin-v2 .neg { color: #f59a8d; }
+.admin-v2 .pos { color: #a6d894; }
+.admin-v2 .wn  { color: #efbd55; }
+.admin-v2 .mu  { color: #cdb99a; }
+.admin-v2 .cd  { font-family: monospace; color: #e8c98a; font-size: 12px; }
+
+/* ---------- KPI grid ---------- */
+.admin-v2 .g3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.admin-v2 .k {
+    background: #2a1b0e;
+    border: 1px solid #3d2a16;
+    border-top: 3px solid #c9a45c;
+    border-radius: 12px;
+    padding: 18px 20px;
+}
+
+.admin-v2 .k > span {
+    color: #cdb99a;
+    font-size: 12px;
+    letter-spacing: .06em;
+}
+
+.admin-v2 .k b {
+    display: block;
+    font-size: 30px;
+    font-weight: 600;
+    margin: 8px 0 4px;
+    color: #f6ead4;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.admin-v2 .k small {
+    display: block;
+    min-height: 1em;
+}
+
+/* ---------- Alert banner ---------- */
+.admin-v2 .al {
+    margin-top: 16px;
+    border: 1px solid #6b2f25;
+    background: #2e1612;
+    border-radius: 12px;
+    padding: 14px 20px;
+    color: #f1d3cc;
+    font-size: 14px;
+}
+
+.admin-v2 .al b {
+    display: block;
+    color: #f59a8d;
+    margin-bottom: 2px;
+}
+
+/* ---------- Empty state ---------- */
+.admin-v2 .em {
+    text-align: center;
+    padding: 40px 0 24px;
+    color: #cdb99a;
+}
+
+.admin-v2 .em b {
+    display: block;
+    font-family: var(--serif, 'Cormorant Garamond', serif);
+    font-size: 22px;
+    font-weight: 500;
+    color: #f6ead4;
+    margin-bottom: 6px;
+}
+
+/* ---------- Two-column layout (form + list) ---------- */
+.admin-v2 .two {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    margin-top: 16px;
+}
+
+.admin-v2 .two .card {
+    margin-top: 0;
+}
+
+.admin-v2 .cnt {
+    background: #4a3620;
+    border-radius: 10px;
+    padding: 1px 9px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-left: 6px;
+    color: #e8d8bd;
+}
+
+/* ---------- Row actions ---------- */
+.admin-v2 .ac {
+    display: flex;
+    gap: 14px;
+    justify-content: flex-end;
+    white-space: nowrap;
+}
+
+.admin-v2 .ac a,
+.admin-v2 .ac button.act {
+    color: #e8c98a;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.admin-v2 .ac a:hover,
+.admin-v2 .ac button.act:hover {
+    text-decoration: underline;
+}
+
+.admin-v2 .ac .neg,
+.admin-v2 .ac button.act.neg {
+    color: #f59a8d;
+}
+
+.admin-v2 .ac form {
+    display: inline;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+    .admin-v2 .g3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .admin-v2 .two {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-v2 .hero h1 {
+        font-size: 32px;
+    }
+}
+
+@media (max-width: 560px) {
+    .admin-v2 .g3 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-v2 .hero {
+        padding: 18px 20px;
+    }
+
+    .admin-v2 .hero h1 {
+        font-size: 28px;
+    }
+
+    .admin-v2 .card {
+        padding: 16px;
+    }
+
+    .admin-v2 .in {
+        min-width: 0;
+    }
+}

@@ -8,8 +8,9 @@
 
 /* ── SHELL ── */
 .staff-shell {
-    display: grid;
-    grid-template-columns: 268px minmax(0, 1fr);
+    /* Layout 2 cột (sidebar + main) do .management-wrap bên trong đảm nhận;
+       staff-shell chỉ làm nền. Trước đây grid 268px/1fr ở đây ép
+       .management-wrap vào cột 268px khiến toàn bộ trang Staff bị bóp. */
     min-height: calc(100vh - 68px);
     background: linear-gradient(135deg, var(--wood-deepest) 0%, var(--wood-darker) 50%, var(--wood-darker) 100%);
     color: var(--cream-warm);
@@ -1022,4 +1023,88 @@
     border: 1px dashed var(--border-wood);
     border-radius: 12px;
     background: rgba(45, 31, 20, 0.4);
+}
+
+/* ── PAYMENT FORMS & HISTORY (order detail) ── */
+.staff-payment-form {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--border-wood);
+    border-radius: 10px;
+    background: rgba(26, 18, 9, 0.4);
+}
+
+.staff-payment-form label {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cream-soft);
+}
+
+.staff-payment-form input {
+    min-height: 40px;
+    border: 1px solid var(--border-wood);
+    border-radius: 10px;
+    padding: 9px 12px;
+    background: rgba(26, 18, 9, 0.5);
+    color: var(--cream-warm);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.staff-payment-form input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(201, 169, 97, 0.15);
+}
+
+.staff-payment-history {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--border-wood);
+    border-radius: 10px;
+    background: rgba(26, 18, 9, 0.4);
+    font-size: 13px;
+    color: var(--cream-soft);
+}
+
+.staff-payment-history strong {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--cream-warm);
+}
+
+.staff-payment-history ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+
+.staff-payment-history li {
+    color: var(--cream-dim);
+}
+
+/* ── CUSTOMER RECENT PRODUCTS ── */
+.staff-customer-products {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--cream-dim);
+}
+
+.staff-customer-products span {
+    background: rgba(201, 169, 97, 0.12);
+    border: 1px solid var(--border-wood);
+    border-radius: 999px;
+    padding: 2px 10px;
+    color: var(--cream-soft);
 }

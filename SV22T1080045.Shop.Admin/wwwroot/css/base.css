@@ -25,6 +25,7 @@
     /* Dark Theme Colors (Admin/Staff/Warehouse) */
     --wood-deepest: #1a1209;
     --wood-darker: #2d1f14;
+    --wood-panel: #241a10;
     --wood-dark: #3d2b1c;
     --wood-medium: #5c4028;
     --wood-light: #7a5a38;
@@ -38,6 +39,16 @@
     --cream-dim: #c9b896;
     --border-wood: #6b4f2e;
     --border-gold: rgba(201, 169, 97, 0.35);
+
+    /* Form control tokens (admin dark theme) */
+    --control-bg: #1a1008;
+    --control-bg-disabled: #231810;
+    --control-border: #4a3620;
+    --control-border-hover: #6b4f2e;
+    --control-border-focus: #c9a45c;
+    --control-text: #f1e4cd;
+    --control-placeholder: #a89878;
+    --control-focus-ring: rgba(201, 164, 92, 0.25);
     --shadow-wood: 0 8px 32px rgba(0, 0, 0, 0.4);
     --shadow-gold: 0 4px 20px rgba(201, 169, 97, 0.15);
     --glow-gold: 0 0 20px rgba(201, 169, 97, 0.25);

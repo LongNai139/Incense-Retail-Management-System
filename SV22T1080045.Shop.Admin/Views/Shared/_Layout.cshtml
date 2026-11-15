@@ -9,6 +9,7 @@
     var searchValue = ViewBag.SearchValue as string ?? string.Empty;
     var storefrontUrl = (Configuration["AppHosts:StorefrontUrl"] ?? "https://localhost:7126").TrimEnd('/');
     var isAdmin = User.IsInRole(SV22T1080045.Shop.DomainModels.CustomerRoles.Admin);
+    var isStaffUser = User.IsInRole(SV22T1080045.Shop.DomainModels.CustomerRoles.Staff);
     var hasManagementHome = User.HasAnyPermission(PermissionConstants.ViewReport, PermissionConstants.ViewRevenue, PermissionConstants.ManageSystem);
     var hasStaffHome = User.HasAnyPermission(PermissionConstants.ViewOrder, PermissionConstants.ViewProduct, PermissionConstants.ViewCustomer);
     var workspaceHome = isAdmin || hasManagementHome
@@ -34,8 +35,8 @@
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/profile.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/product-details.css" asp-append-version="true" />
     <link rel="stylesheet" href="/css/management.css" />
+    <link rel="stylesheet" href="/css/redesign.css" />
     <link rel="stylesheet" href="/css/operational-alerts.css" />
     <link rel="stylesheet" href="~/lib/font-awesome/all.min.css" />
 
@@ -52,24 +53,46 @@
                 </div>
             </a>
 
-            <form class="nav-search" method="get" action="@($"{storefrontUrl}/")" target="_blank" rel="noopener">
-                <i class="fa fa-search nav-search-icon"></i>
-                <input type="text" name="searchValue" value="@searchValue" placeholder="Tìm sản phẩm (cửa hàng)..." />
-            </form>
+            @if (!isStaffUser)
+            {
+                <form class="nav-search" method="get" action="@($"{storefrontUrl}/")" target="_blank" rel="noopener">
+                    <i class="fa fa-search nav-search-icon"></i>
+                    <input type="text" name="searchValue" value="@searchValue" placeholder="Tìm sản phẩm (cửa hàng)..." />
+                </form>
+            }
 
-            <nav class="nav-links" aria-label="Điều hướng chính">
-                <a href="@storefrontUrl" target="_blank" rel="noopener">Trang chủ</a>
-                <a href="@($"{storefrontUrl}/Product")" target="_blank" rel="noopener">Sản phẩm</a>
-                <a href="@($"{storefrontUrl}/Cart")" target="_blank" rel="noopener">Giỏ hàng</a>
-            </nav>
+            @if (!isStaffUser)
+            {
+                <nav class="nav-links" aria-label="Điều hướng chính">
+                    <a href="@storefrontUrl" target="_blank" rel="noopener">Trang chủ</a>
+                    <a href="@($"{storefrontUrl}/Product")" target="_blank" rel="noopener">Sản phẩm</a>
+                    <a href="@($"{storefrontUrl}/Cart")" target="_blank" rel="noopener">Giỏ hàng</a>
+                </nav>
+            }
 
             <div class="nav-actions">
-                <a class="nav-btn nav-btn-ghost nav-btn-compact" href="@($"{storefrontUrl}/tra-cuu-don-hang")" target="_blank" rel="noopener" title="Tra cứu đơn hàng">
-                    <i class="fa-solid fa-receipt"></i>
-                    <span class="nav-btn-label">Tra cứu</span>
-                </a>
+                @if (isStaffUser)
+                {
+                    if (User.HasAnyPermission(PermissionConstants.ViewOrder))
+                    {
+                        <a class="nav-btn nav-btn-ghost nav-btn-compact" href="@Url.Action("Orders", "Staff")" title="Tra cứu đơn hàng">
+                            <i class="fa-solid fa-receipt"></i>
+                            <span class="nav-btn-label">Tra cứu</span>
+                        </a>
+                    }
+                }
+                else
+                {
+                    <a class="nav-btn nav-btn-ghost nav-btn-compact" href="@($"{storefrontUrl}/tra-cuu-don-hang")" target="_blank" rel="noopener" title="Tra cứu đơn hàng">
+                        <i class="fa-solid fa-receipt"></i>
+                        <span class="nav-btn-label">Tra cứu</span>
+                    </a>
+                }
 
-                @await Component.InvokeAsync("CartBadge")
+                @if (!isStaffUser)
+                {
+                    @await Component.InvokeAsync("CartBadge")
+                }
 
                 <div class="nav-account">
                     @if (User.Identity?.IsAuthenticated == true)
@@ -119,6 +142,27 @@
     </header>
 
     <main>
+        @* Alert TempData nằm ngoài .management-shell (nền tối) nên cần nền tối
+           riêng — nếu không, nền alert trong suốt đè lên nền kem của body
+           khiến chữ sáng gần như vô hình (bug D12). *@
+        @if (TempData["SuccessMessage"] is string successMessage && !string.IsNullOrWhiteSpace(successMessage))
+        {
+            <div class="admin-flash">
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @successMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMessage && !string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="admin-flash">
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @errorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
         @RenderBody()
     </main>
 
@@ -137,9 +181,12 @@
                 <div>
                     <div class="footer-col-title">Điều hướng</div>
                     <ul class="footer-links">
-                        <li><a href="@storefrontUrl" target="_blank" rel="noopener">Trang chủ</a></li>
-                        <li><a href="@($"{storefrontUrl}/Product")" target="_blank" rel="noopener">Sản phẩm</a></li>
-                        <li><a href="@($"{storefrontUrl}/Cart")" target="_blank" rel="noopener">Giỏ hàng</a></li>
+                        @if (!isStaffUser)
+                        {
+                            <li><a href="@storefrontUrl" target="_blank" rel="noopener">Trang chủ</a></li>
+                            <li><a href="@($"{storefrontUrl}/Product")" target="_blank" rel="noopener">Sản phẩm</a></li>
+                            <li><a href="@($"{storefrontUrl}/Cart")" target="_blank" rel="noopener">Giỏ hàng</a></li>
+                        }
                     </ul>
                 </div>
             </div>
@@ -148,6 +195,26 @@
             </div>
         </div>
     </footer>
+
+    @* Modal xác nhận dùng chung: gọi window.adminConfirm(message) trong site.js.
+       Trả về Promise<boolean>; dùng cho hành động phá hủy thay confirm() trình duyệt. *@
+    <div class="modal-overlay" id="adminConfirmModal" role="dialog" aria-modal="true" aria-labelledby="adminConfirmTitle">
+        <div class="modal-content" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 id="adminConfirmTitle">Xác nhận</h3>
+                <button class="modal-close" type="button" id="adminConfirmClose" aria-label="Đóng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p id="adminConfirmMessage" style="margin: 0;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="admin-btn" type="button" id="adminConfirmCancel">Hủy</button>
+                <button class="admin-btn danger" type="button" id="adminConfirmOk">Xác nhận</button>
+            </div>
+        </div>
+    </div>
 
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

@@ -1,58 +1,84 @@
-using Microsoft.Extensions.Logging;
-using System.IO;
-using System;
+﻿using Microsoft.Extensions.Logging;
+using System.Text;
 
 namespace SV22T1080045.Shop.Admin.Extensions.FileLogger
 {
     public class FileLogger : ILogger
     {
-        private string filePath;
-        private static object _lock = new object();
+        // Giữ nguyên hành vi cũ: gốc ghi log là thư mục làm việc hiện tại
+        // (tham số filePath của constructor trước đây cũng không được dùng).
+        private readonly string _rootPath = Directory.GetCurrentDirectory();
+
+        // Lock chỉ chặn tranh chấp TRONG cùng một process.
+        private static readonly object _lock = new();
+
         public FileLogger(string filePath)
         {
-            this.filePath = filePath;
-        }
-        public IDisposable BeginScope<TState>(TState state)
-        {
-            return null;
         }
 
-        public bool IsEnabled(LogLevel logLevel)
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            return true;
-        }
-        string GetPathLog(string path, string logLevel)
-        {
-            var folderPath = Path.Combine(path, "wwwroot", "Logs", logLevel, DateTime.Now.ToString("yyyy"), DateTime.Now.ToString("MM"));
-            var folder = new DirectoryInfo(folderPath);
-            if (!folder.Exists)
+            if (!IsEnabled(logLevel) || formatter == null)
+                return;
+
+            try
             {
-                Directory.CreateDirectory(folderPath);
-            }
-            string filePath = Path.Combine(folderPath, DateTime.Now.ToString("dd") + ".txt");
-            if (!File.Exists(filePath))
-            {
-                using (var FS = File.Create(filePath))
+                var now = DateTime.Now;
+                var n = Environment.NewLine;
+
+                var text = new StringBuilder();
+                text.Append(logLevel).Append(": ").Append(now).Append(' ')
+                    .Append(formatter(state, exception)).Append(n);
+
+                if (exception != null)
                 {
-                    FS.Close();
+                    text.Append(n).Append(exception.GetType()).Append(": ").Append(exception.Message)
+                        .Append(n).Append(exception.StackTrace).Append(n);
                 }
+
+                // Đặt log ngoài wwwroot để không bị phục vụ như file tĩnh qua URL.
+                var folder = Path.Combine(_rootPath, "App_Data", "Logs",
+                    logLevel.ToString(), now.ToString("yyyy"), now.ToString("MM"));
+                var file = Path.Combine(folder, now.ToString("dd") + ".txt");
+
+                WriteWithRetry(folder, file, text.ToString());
             }
-            return filePath;
-        }
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-        {
-            if (formatter != null)
+            catch
             {
-                lock (_lock)
+                // Ghi log hỏng không bao giờ được làm hỏng request đang chạy.
+            }
+        }
+
+        private static void WriteWithRetry(string folder, string file, string text)
+        {
+            const int maxAttempts = 5;
+
+            for (var attempt = 1; ; attempt++)
+            {
+                try
                 {
-                    string fullFilePath = GetPathLog(Directory.GetCurrentDirectory(), logLevel.ToString());
-                    var n = Environment.NewLine;
-                    string exc = "";
-                    if (exception != null)
+                    lock (_lock)
                     {
-                        exc = n + exception.GetType() + ": " + exception.Message + n + exception.StackTrace + n;
+                        Directory.CreateDirectory(folder);
+
+                        // FileMode.Append tự tạo file nếu chưa có (bỏ File.Create cũ, vì File.Create
+                        // giữ file ở chế độ độc quyền một lúc). FileShare.ReadWrite cho phép
+                        // process khác cùng mở file.
+                        using var fs = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                        using var sw = new StreamWriter(fs, new UTF8Encoding(false));
+                        sw.Write(text);
                     }
-                    File.AppendAllText(fullFilePath, logLevel.ToString() + ": " + DateTime.Now.ToString() + " " + formatter(state, exception) + n + exc);
+                    return;
+                }
+                catch (IOException) when (attempt < maxAttempts)
+                {
+                    // File đang bị process khác giữ: chờ rồi thử lại (ngủ bên ngoài lock).
+                    Thread.Sleep(25 * attempt);
                 }
             }
         }

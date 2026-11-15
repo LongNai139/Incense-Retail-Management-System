@@ -19,7 +19,6 @@
 }
 
 <link rel="stylesheet" href="/css/management.css" />
-<link rel="stylesheet" href="/css/operational-alerts.css" />
 @await RenderSectionAsync("Styles", required: false)
 
 <div class="management-shell">
@@ -37,37 +36,49 @@
             <nav class="management-nav" aria-label="Điều hướng quản lý">
                 @if (HasPermission(PermissionConstants.ViewReport) || HasPermission(PermissionConstants.ViewRevenue))
                 {
-                    <a class="@(currentPage == "Index" ? "active" : "")" asp-controller="Management" asp-action="Index">
+                    <a class="@(currentController == "Management" && currentPage == "Index" ? "active" : "")" asp-controller="Management" asp-action="Index">
                         <i class="fa-solid fa-gauge-high"></i> Dashboard
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ViewOrder))
                 {
-                    <a class="@(currentPage == "Orders" ? "active" : "")" asp-controller="Management" asp-action="Orders">
+                    <a class="@(currentController == "Management" && currentPage == "Orders" ? "active" : "")" asp-controller="Management" asp-action="Orders">
                         <i class="fa-solid fa-receipt"></i> Đơn hàng
+                    </a>
+                    <a class="@(currentController == "LegacyOrders" ? "active" : "")" asp-controller="LegacyOrders" asp-action="Index">
+                        <i class="fa-solid fa-clock-rotate-left"></i> Đơn legacy
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ViewCustomer))
                 {
-                    <a class="@(currentPage == "Customers" ? "active" : "")" asp-controller="Management" asp-action="Customers">
+                    <a class="@(currentController == "Management" && currentPage == "Customers" ? "active" : "")" asp-controller="Management" asp-action="Customers">
                         <i class="fa-solid fa-users"></i> Khách hàng
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ViewProduct))
                 {
-                    <a class="@(currentPage == "Products" ? "active" : "")" asp-controller="Management" asp-action="Products">
+                    <a class="@(currentController == "Management" && currentPage == "Products" ? "active" : "")" asp-controller="Management" asp-action="Products">
                         <i class="fa-solid fa-boxes-stacked"></i> Sản phẩm
+                    </a>
+                }
+                @if (HasPermission(PermissionConstants.ManageCategory) || HasPermission(PermissionConstants.ManageUnit) || HasPermission(PermissionConstants.ManageSystem))
+                {
+                    <a class="@(currentController == "Catalog" && currentPage == "Categories" ? "active" : "")" asp-controller="Catalog" asp-action="Categories">
+                        <i class="fa-solid fa-tags"></i> Danh mục
+                    </a>
+                    <a class="@(currentController == "Catalog" && currentPage == "Units" ? "active" : "")" asp-controller="Catalog" asp-action="Units">
+                        <i class="fa-solid fa-ruler"></i> Đơn vị tính
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ManageVoucher))
                 {
-                    <a class="@(currentPage == "Discounts" ? "active" : "")" asp-controller="Management" asp-action="Discounts">
+                    <a class="@(currentController == "Management" && currentPage == "Discounts" ? "active" : "")" asp-controller="Management" asp-action="Discounts">
                         <i class="fa-solid fa-ticket"></i> Mã giảm giá
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ViewInventory))
                 {
-                    <a class="@(currentPage == "StockTransactions" ? "active" : "")" asp-controller="Warehouse" asp-action="StockTransactions">
+                    <a class="@(currentController == "Warehouse" && currentPage == "StockTransactions" ? "active" : "")" asp-controller="Warehouse" asp-action="StockTransactions">
                         <i class="fa-solid fa-warehouse"></i> Giao dịch kho
                     </a>
                 }
@@ -79,19 +90,34 @@
                 }
                 @if (HasPermission(PermissionConstants.ViewDebt))
                 {
-                    <a class="@(currentPage == "CustomerDebts" ? "active" : "")" asp-controller="Warehouse" asp-action="CustomerDebts">
+                    <a class="@(currentController == "Warehouse" && currentPage == "CustomerDebts" ? "active" : "")" asp-controller="Warehouse" asp-action="CustomerDebts">
                         <i class="fa-solid fa-money-bill-transfer"></i> Công nợ
+                    </a>
+                    <a class="@(currentController == "DebtReport" ? "active" : "")" asp-controller="DebtReport" asp-action="Index">
+                        <i class="fa-solid fa-chart-line"></i> Báo cáo công nợ
+                    </a>
+                }
+                @if (HasPermission(PermissionConstants.ViewCODReceipt) || HasPermission(PermissionConstants.ViewDebt))
+                {
+                    <a class="@(currentController == "CODReceipt" ? "active" : "")" asp-controller="CODReceipt" asp-action="Index">
+                        <i class="fa-solid fa-money-check-dollar"></i> Phiếu thu COD
+                    </a>
+                }
+                @if (HasPermission(PermissionConstants.ViewDebtException) || HasPermission(PermissionConstants.ViewDebt))
+                {
+                    <a class="@(currentController == "DebtException" ? "active" : "")" asp-controller="DebtException" asp-action="Index">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Ngoại lệ công nợ
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ViewReport))
                 {
-                    <a class="@(currentPage == "Reports" ? "active" : "")" asp-controller="Management" asp-action="Reports">
+                    <a class="@(currentController == "Management" && currentPage == "Reports" ? "active" : "")" asp-controller="Management" asp-action="Reports">
                         <i class="fa-solid fa-chart-column"></i> Báo cáo
                     </a>
                 }
                 @if (HasPermission(PermissionConstants.ManagePermission) || HasPermission(PermissionConstants.ManageSystem))
                 {
-                    <a asp-controller="System" asp-action="Index">
+                    <a class="@(currentController == "System" ? "active" : "")" asp-controller="System" asp-action="Index">
                         <i class="fa-solid fa-gear"></i> Hệ thống
                     </a>
                 }
