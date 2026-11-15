@@ -13,13 +13,11 @@ namespace SV22T1080045.Shop.DataLayers
         {
             services.AddDbContext<ShopDbContext>(options =>
             {
-                options.UseSqlServer(connectionString, sqlOptions =>
-                {
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                });
+                options.UseSqlServer(connectionString);
+                // Không bật EnableRetryOnFailure: execution strategy retry không hỗ trợ
+                // user-initiated transaction (BeginTransaction) — các service tài chính
+                // (Order/CustomerDebt/CODReceipt/Staff/Inventory) bắt buộc transaction
+                // nguyên tử. Bật retry sẽ làm mọi luồng này throw ngay khi chạy.
                 options.EnableDetailedErrors();
             });
 
@@ -32,12 +30,16 @@ namespace SV22T1080045.Shop.DataLayers
             services.AddScoped<IRevenueReportDAL, RevenueReportDAL>();
             services.AddScoped<IManagementDAL, ManagementDAL>();
             services.AddScoped<IStaffDAL, StaffDAL>();
+            services.AddScoped<ILegacyOrderDAL, LegacyOrderDAL>();
             services.AddScoped<IVoucherDAL, VoucherDAL>();
             services.AddScoped<IGuestOrderDAL, GuestOrderDAL>();
             services.AddScoped<IPhoneOtpDAL, PhoneOtpDAL>();
             services.AddScoped<IFileStorageService, LocalFileStorageService>();
             services.AddScoped<IWarehouseDAL, WarehouseDAL>();
-
+            services.AddScoped<ICustomerDebtReportDAL, CustomerDebtReportDAL>();
+            services.AddScoped<ICODReceiptDAL, CODReceiptDAL>();
+            services.AddScoped<IDebtExceptionDAL, DebtExceptionDAL>();
+            services.AddScoped<IProductReviewDAL, ProductReviewDAL>();
 
             services.AddScoped<IRoleDAL, RoleDAL>();
             services.AddScoped<IPermissionDAL, PermissionDAL>();
