@@ -16,6 +16,11 @@
 *.log
 *.tmp
 *.zip
+codex_*.log
+tools/
+
+# Runtime app logs (local only)
+**/wwwroot/Logs/
 
 # Local configuration (keep appsettings.json template in repo)
 appsettings.Development.json
