@@ -57,10 +57,17 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             if (existing == null)
                 return false;
 
+            var oldName = existing.Name;
             existing.Name = role.Name;
             existing.DisplayName = role.DisplayName;
             existing.Description = role.Description;
             existing.UpdatedAt = DateTime.Now;
+
+            if (!string.Equals(oldName, existing.Name, StringComparison.Ordinal))
+            {
+                foreach (var customer in _context.Customers.Where(c => c.RoleId == existing.Id))
+                    customer.Role = existing.Name;
+            }
 
             _context.SaveChanges();
             return true;

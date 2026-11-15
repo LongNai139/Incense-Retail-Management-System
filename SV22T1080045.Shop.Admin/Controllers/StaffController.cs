@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SV22T1080045.Shop.Admin.Extensions;
 using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.Abstractions.Models.Staff;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
@@ -7,19 +8,17 @@ using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models.ViewModels.Staff;
 using System.Security.Claims;
 
-namespace SV22T1080045.Shop.Controllers
+namespace SV22T1080045.Shop.Admin.Controllers
 {
     [Authorize]
     public class StaffController : Controller
     {
         private const int ProductPageSize = 12;
         private readonly IStaffService _staffService;
-        private readonly IOrderService _orderService;
 
-        public StaffController(IStaffService staffService, IOrderService orderService)
+        public StaffController(IStaffService staffService)
         {
             _staffService = staffService;
-            _orderService = orderService;
         }
 
         [Permission(PermissionConstants.ViewOrder, PermissionConstants.ViewProduct, PermissionConstants.ViewCustomer)]
@@ -55,9 +54,21 @@ namespace SV22T1080045.Shop.Controllers
         [Permission(PermissionConstants.UpdateOrderStatus)]
         public IActionResult UpdateOrderStatus(int orderId, int status)
         {
-            var result = _staffService.UpdateOrderStatusWithInventoryCheck(orderId, status);
-            TempData["StaffMessage"] = result.Message;
+            int? staffId = User.GetUserId();
+            var result = _staffService.UpdateOrderStatusWithInventoryCheck(orderId, status, staffId);
+            TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
             return RedirectToAction(nameof(Index), null, null, "orders");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permission(PermissionConstants.UpdateOrderStatus)]
+        public IActionResult CancelOrder(int orderId)
+        {
+            int? staffId = User.GetUserId();
+            var result = _staffService.CancelOrder(orderId, staffId);
+            TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(Orders), new { orderSearchValue = $"TH{orderId:D6}" });
         }
 
         [HttpPost]
@@ -65,24 +76,21 @@ namespace SV22T1080045.Shop.Controllers
         [Permission(PermissionConstants.CollectPayment, PermissionConstants.ManageSystem)]
         public IActionResult RecordOrderPayment(int orderId, decimal paymentAmount, string paymentReference)
         {
-            int? staffId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+            int? staffId = User.GetUserId();
             var result = _staffService.ProcessOrderPayment(orderId, paymentAmount, staffId, paymentReference);
-            TempData["StaffMessage"] = result.Message;
+            TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
             return RedirectToAction(nameof(Orders), new { orderSearchValue = $"TH{orderId:D6}" });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(PermissionConstants.ProcessPayment, PermissionConstants.ManageSystem)]
-        public IActionResult VerifyQrPayment(int orderId, string paymentReference)
+        public IActionResult VerifyQrPayment(int orderId, decimal receivedAmount, string paymentReference)
         {
-            var order = _orderService.GetOrder(orderId);
-            var validReference = !string.IsNullOrWhiteSpace(paymentReference) && paymentReference.Trim().Length <= 100;
-            var result = order != null && order.PaymentMethod == 4 && order.PaymentStatus == 4 && validReference &&
-                _orderService.MarkPaymentResult(orderId, 1, paymentReference.Trim(), "STAFF-VERIFIED", "0", DateTime.Now);
-            TempData["StaffMessage"] = result
-                ? $"Đã xác nhận khoản chuyển khoản cho đơn #TH{orderId:D6}."
-                : "Chỉ xác nhận QR khi đã đối chiếu tiền thực nhận và đơn còn chờ xác minh.";
+            var result = _staffService.VerifyQrPayment(orderId, receivedAmount, paymentReference);
+            TempData[result ? "SuccessMessage" : "ErrorMessage"] = result
+                ? $"Đã xác nhận khoản chuyển khoản {receivedAmount:N0}đ cho đơn #TH{orderId:D6}."
+                : "Chỉ xác nhận QR khi đã đối chiếu tiền thực nhận, số tiền khớp số phải thu và đơn còn chờ xác minh.";
             return RedirectToAction(nameof(Orders), new { orderSearchValue = $"TH{orderId:D6}" });
         }
 
@@ -244,8 +252,8 @@ namespace SV22T1080045.Shop.Controllers
             {
                 Id = row.Id,
                 CustomerName = row.CustomerName,
-                MaskedPhone = MaskPhone(row.Phone),
-                MaskedEmail = MaskEmail(row.Email),
+                MaskedPhone = PiiMask.Phone(row.Phone),
+                MaskedEmail = PiiMask.Email(row.Email),
                 OrderCount = row.OrderCount,
                 LastOrderDate = row.LastOrderDate,
                 RecentProducts = row.RecentProducts
@@ -318,7 +326,7 @@ namespace SV22T1080045.Shop.Controllers
             var notifications = new List<StaffNotificationViewModel>();
 
             notifications.AddRange(orders
-                .Where(o => o.Status == 1)
+                .Where(o => o.Status == OrderStatuses.Pending)
                 .OrderByDescending(o => o.OrderDate)
                 .Take(4)
                 .Select(o => new StaffNotificationViewModel
@@ -354,44 +362,23 @@ namespace SV22T1080045.Shop.Controllers
 
         public static string StatusText(int status) => status switch
         {
-            1 => "Chờ xử lý",
-            2 => "Đang chuẩn bị",
-            3 => "Đang giao",
-            4 => "Hoàn thành",
-            -1 => "Hủy đơn",
+            OrderStatuses.Pending => "Chờ xử lý",
+            OrderStatuses.Preparing => "Đang chuẩn bị",
+            OrderStatuses.Delivering => "Đang giao",
+            OrderStatuses.Completed => "Hoàn thành",
+            OrderStatuses.Cancelled => "Hủy đơn",
             _ => "Khac"
         };
 
         public static string StatusClass(int status) => status switch
         {
-            1 => "staff-status-pending",
-            2 => "staff-status-preparing",
-            3 => "staff-status-delivering",
-            4 => "staff-status-done",
-            -1 => "staff-status-failed",
+            OrderStatuses.Pending => "staff-status-pending",
+            OrderStatuses.Preparing => "staff-status-preparing",
+            OrderStatuses.Delivering => "staff-status-delivering",
+            OrderStatuses.Completed => "staff-status-done",
+            OrderStatuses.Cancelled => "staff-status-failed",
             _ => "staff-status-neutral"
         };
-
-        private static string MaskPhone(string? phone)
-        {
-            if (string.IsNullOrWhiteSpace(phone))
-                return "***";
-
-            return phone.Length <= 4 ? $"***{phone}" : $"***{phone[^4..]}";
-        }
-
-        private static string MaskEmail(string? email)
-        {
-            if (string.IsNullOrWhiteSpace(email))
-                return "Chưa có";
-
-            var parts = email.Split('@');
-            if (parts.Length != 2)
-                return "***";
-
-            var name = parts[0].Length <= 2 ? parts[0][0] + "***" : parts[0][..2] + "***";
-            return $"{name}@{parts[1]}";
-        }
 
         private static string BuildInitials(string name)
         {

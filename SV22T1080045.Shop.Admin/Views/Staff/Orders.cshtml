@@ -1,6 +1,6 @@
 @model SV22T1080045.Shop.Models.ViewModels.Staff.StaffOrderViewModel
 @using System.Globalization
-@using SV22T1080045.Shop.Controllers
+@using SV22T1080045.Shop.Admin.Controllers
 @using SV22T1080045.Shop.Models
 @{
     ViewData["Title"] = "Đơn hàng";
@@ -10,10 +10,6 @@
     string DateTimeText(DateTime value) => value.ToString("dd/MM HH:mm", vi);
 }
 
-@if (TempData["StaffMessage"] is string message)
-{
-    <div class="staff-toast">@message</div>
-}
 
 <section class="staff-section">
     <div class="staff-section-head">
@@ -28,11 +24,11 @@
         <input type="search" name="orderSearchValue" value="@Model.OrderSearchValue" placeholder="Tìm mã đơn, khách, số điện thoại" />
         <select name="orderStatus">
             <option value="">Tất cả trạng thái</option>
-            <option value="1" selected="@(Model.OrderStatus == 1 ? "selected" : null)">Chờ xử lý</option>
-            <option value="2" selected="@(Model.OrderStatus == 2 ? "selected" : null)">Đang chuẩn bị</option>
-            <option value="3" selected="@(Model.OrderStatus == 3 ? "selected" : null)">Đang giao</option>
-            <option value="4" selected="@(Model.OrderStatus == 4 ? "selected" : null)">Hoàn thành</option>
-            <option value="-1" selected="@(Model.OrderStatus == -1 ? "selected" : null)">Giao thất bại</option>
+            <option value="1" selected="@(Model.OrderStatus == OrderStatuses.Pending ? "selected" : null)">Chờ xử lý</option>
+            <option value="2" selected="@(Model.OrderStatus == OrderStatuses.Preparing ? "selected" : null)">Đang chuẩn bị</option>
+            <option value="3" selected="@(Model.OrderStatus == OrderStatuses.Delivering ? "selected" : null)">Đang giao</option>
+            <option value="4" selected="@(Model.OrderStatus == OrderStatuses.Completed ? "selected" : null)">Hoàn thành</option>
+            <option value="-1" selected="@(Model.OrderStatus == OrderStatuses.Cancelled ? "selected" : null)">Giao thất bại</option>
         </select>
         <button class="staff-btn primary" type="submit"><i class="fa-solid fa-filter"></i> Lọc</button>
         <a class="staff-btn" asp-controller="Staff" asp-action="Orders"><i class="fa-solid fa-xmark"></i> Xóa lọc</a>
@@ -44,7 +40,7 @@
             foreach (var order in Model.Orders)
             {
                 var paymentReference = $"STAFF-{Guid.NewGuid():N}";
-                <article class="staff-order-card @(order.Status == 1 && order.OrderDate <= DateTime.Now.AddHours(-2) ? "urgent" : null)" id="order-@order.Id" data-order-code="@order.OrderCode">
+                <article class="staff-order-card @(order.Status == OrderStatuses.Pending && order.OrderDate <= DateTime.Now.AddHours(-2) ? "urgent" : null)" id="order-@order.Id" data-order-code="@order.OrderCode">
                     <div class="staff-order-main">
                         <div>
                             <div class="staff-order-code">@order.OrderCode</div>
@@ -60,13 +56,21 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="orderId" value="@order.Id" />
                             <select name="status">
-                                <option value="1" selected="@(order.Status == 1 ? "selected" : null)">Chờ xử lý</option>
-                                <option value="2" selected="@(order.Status == 2 ? "selected" : null)">Đang chuẩn bị</option>
-                                <option value="3" selected="@(order.Status == 3 ? "selected" : null)">Đang giao</option>
-                                <option value="4" selected="@(order.Status == 4 ? "selected" : null)">Hoàn thành</option>
+                                <option value="1" selected="@(order.Status == OrderStatuses.Pending ? "selected" : null)">Chờ xử lý</option>
+                                <option value="2" selected="@(order.Status == OrderStatuses.Preparing ? "selected" : null)">Đang chuẩn bị</option>
+                                <option value="3" selected="@(order.Status == OrderStatuses.Delivering ? "selected" : null)">Đang giao</option>
+                                <option value="4" selected="@(order.Status == OrderStatuses.Completed ? "selected" : null)">Hoàn thành</option>
                             </select>
                             <button class="staff-btn primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Cập nhật</button>
                         </form>
+                        @if (order.Status >= OrderStatuses.Pending && order.Status <= OrderStatuses.Delivering)
+                        {
+                            <form asp-controller="Staff" asp-action="CancelOrder" method="post" onsubmit="return confirm('Hủy đơn @order.OrderCode? Hàng đã trừ sẽ được hoàn kho.');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="orderId" value="@order.Id" />
+                                <button class="staff-btn" type="submit"><i class="fa-solid fa-ban"></i> Hủy đơn</button>
+                            </form>
+                        }
                         <button class="staff-btn" type="button" data-print-target="invoice-@order.Id"><i class="fa-solid fa-print"></i> In hóa đơn</button>
                         <button class="staff-btn" type="button" data-print-target="delivery-@order.Id"><i class="fa-solid fa-file-export"></i> Phiếu giao</button>
                     </div>
@@ -96,7 +100,7 @@
                                 {
                                     <span>Ghi nhận lúc: @order.PaidAt.Value.ToString("dd/MM/yyyy HH:mm", vi)</span>
                                 }
-                                @if (order.PaymentMethod == 1 && order.Status == 4 && !order.CustomerDebtId.HasValue)
+                                @if (order.PaymentMethod == OrderPaymentMethods.Cod && order.Status == OrderStatuses.Completed && !order.CustomerDebtId.HasValue)
                                 {
                                     <span>Chưa có khoản phải thu gắn với đơn này.</span>
                                 }
@@ -114,11 +118,14 @@
                                 <button class="staff-btn primary" type="submit"><i class="fa-solid fa-money-bill-transfer"></i> Ghi nhận khoản thu</button>
                             </form>
                         }
-                        @if (Model.CanVerifyQrPayment && order.PaymentMethod == 4 && order.PaymentStatus == 4)
+                        @if (Model.CanVerifyQrPayment && order.PaymentMethod == OrderPaymentMethods.QrTransfer && order.PaymentStatus == OrderPaymentStatuses.PendingVerification)
                         {
                             <form asp-controller="Staff" asp-action="VerifyQrPayment" method="post" class="staff-payment-form">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="orderId" value="@order.Id" />
+                                <label>Số tiền thực nhận (phải khớp @Money(order.FinalAmount))
+                                    <input name="receivedAmount" type="number" min="0.01" step="0.01" value="@order.FinalAmount" required />
+                                </label>
                                 <label>Mã tham chiếu giao dịch đã đối chiếu
                                     <input name="paymentReference" maxlength="100" required />
                                 </label>
@@ -134,7 +141,7 @@
                                     {
                                         <li>
                                             @entry.TransactionDate.ToString("dd/MM/yyyy HH:mm", vi) ·
-                                            @(entry.TransactionType == "DEBIT" ? "Phát sinh nợ" : "Đã thu")
+                                            @(entry.TransactionType == CustomerDebtTransactionTypes.Debit ? "Phát sinh nợ" : "Đã thu")
                                             @Money(entry.Amount) · còn @Money(entry.BalanceAfter)
                                             @if (!string.IsNullOrWhiteSpace(entry.Reference))
                                             {

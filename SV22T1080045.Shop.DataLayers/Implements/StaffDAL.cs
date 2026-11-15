@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Data.SqlClient;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models.Staff;
 using SV22T1080045.Shop.DomainModels;
@@ -25,9 +24,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .Where(order => !order.IsDeleted && order.OrderDate >= today && order.OrderDate < tomorrow);
             return new StaffOrderDashboardData
             {
-                NewOrdersToday = orders.Count(order => order.Status == 1),
-                ProcessingOrders = orders.Count(order => order.Status == 1 || order.Status == 2),
-                OrdersToDeliver = orders.Count(order => order.Status == 3),
+                NewOrdersToday = orders.Count(order => order.Status == OrderStatuses.Pending),
+                ProcessingOrders = orders.Count(order => order.Status == OrderStatuses.Pending || order.Status == OrderStatuses.Preparing),
+                OrdersToDeliver = orders.Count(order => order.Status == OrderStatuses.Delivering),
                 RecentOrders = GetTodayOrders(8),
                 PendingTooLongOrders = GetTodayOrders(5, status: 1, orderBefore: now.AddHours(-2)),
                 FailedDeliveryOrders = GetTodayOrders(5, status: -1)
@@ -37,19 +36,22 @@ namespace SV22T1080045.Shop.DataLayers.Implements
         public List<StaffProductData> GetLowStockProducts(int take, out int totalCount)
         {
             var query = _context.Products.AsNoTracking().Where(p => !p.IsDeleted &&
-                (p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0)) > 0 &&
-                (p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0)) <=
+                (p.Inventory != null ? p.Inventory.Quantity : 0) > 0 &&
+                (p.Inventory != null ? p.Inventory.Quantity : 0) <=
                     (p.Inventory != null ? p.Inventory.LowStockThreshold : 5));
             totalCount = query.Count();
-            return query.OrderBy(p => p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0))
+            return query.OrderBy(p => p.Inventory != null ? p.Inventory.Quantity : 0)
                 .ThenBy(p => p.ProductName).Take(Math.Clamp(take, 0, 100))
                 .Select(p => new StaffProductData
                 {
-                    Id = p.Id, ProductName = p.ProductName,
+                    Id = p.Id,
+                    ProductName = p.ProductName,
                     CategoryName = p.Category != null ? p.Category.CategoryName : "Chua phan loai",
                     UnitName = p.Unit != null ? p.Unit.UnitName : "",
-                    Quantity = p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0),
-                    SoldCount = p.SoldCount ?? 0, PriceAfterDiscount = p.PriceAfterDiscount, Origin = p.Origin
+                    Quantity = p.Inventory != null ? p.Inventory.Quantity : 0,
+                    SoldCount = p.SoldCount ?? 0,
+                    PriceAfterDiscount = p.PriceAfterDiscount,
+                    Origin = p.Origin
                 }).ToList();
         }
 
@@ -59,13 +61,13 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             var today = DateTime.Today;
             var tomorrow = today.AddDays(1);
             var query = from o in _context.Orders
-                          join c in _context.Customers on o.CustomerId equals c.Id into customerGroup
-                          from c in customerGroup.DefaultIfEmpty()
-                          where !o.IsDeleted &&
-                              ((o.OrderDate >= today && o.OrderDate < tomorrow) ||
-                               _context.CustomerDebts.Any(d => d.OrderId == o.Id && !d.IsDeleted && d.PaidAmount < d.DebtAmount) ||
-                               (o.PaymentMethod == 4 && o.PaymentStatus == 4))
-                          select new { Order = o, Customer = c };
+                        join c in _context.Customers on o.CustomerId equals c.Id into customerGroup
+                        from c in customerGroup.DefaultIfEmpty()
+                        where !o.IsDeleted &&
+                            ((o.OrderDate >= today && o.OrderDate < tomorrow) ||
+                             _context.CustomerDebts.Any(d => d.OrderId == o.Id && !d.IsDeleted && d.PaidAmount < d.DebtAmount) ||
+                             (o.PaymentMethod == OrderPaymentMethods.QrTransfer && o.PaymentStatus == OrderPaymentStatuses.PendingVerification))
+                        select new { Order = o, Customer = c };
             if (status.HasValue)
                 query = query.Where(item => item.Order.Status == status.Value);
             if (orderBefore.HasValue)
@@ -98,10 +100,10 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                               PaymentStatus = item.Order.PaymentStatus,
                               PaymentTransactionNo = item.Order.PaymentTransactionNo,
                               PaidAt = item.Order.PaidAt,
-                              PaidAmount = item.Order.PaymentStatus == 1
+                              PaidAmount = item.Order.PaymentStatus == OrderPaymentStatuses.Paid
                                   ? (item.Order.FinalAmount > 0 ? item.Order.FinalAmount : Math.Max(0, item.Order.TotalAmount - item.Order.DiscountAmount))
                                   : 0,
-                              RemainingAmount = item.Order.PaymentStatus == 1
+                              RemainingAmount = item.Order.PaymentStatus == OrderPaymentStatuses.Paid
                                   ? 0
                                   : (item.Order.FinalAmount > 0 ? item.Order.FinalAmount : Math.Max(0, item.Order.TotalAmount - item.Order.DiscountAmount)),
                               CustomerName = item.Customer != null && !string.IsNullOrWhiteSpace(item.Customer.CustomerName)
@@ -222,7 +224,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     ProductName = p.ProductName,
                     CategoryName = p.Category != null ? p.Category.CategoryName : "Chua phan loai",
                     UnitName = p.Unit != null ? p.Unit.UnitName : "",
-                    Quantity = p.Inventory != null ? p.Inventory.Quantity : (p.Quantity ?? 0),
+                    Quantity = p.Inventory != null ? p.Inventory.Quantity : 0,
                     SoldCount = p.SoldCount ?? 0,
                     PriceAfterDiscount = p.PriceAfterDiscount,
                     Origin = p.Origin
@@ -243,7 +245,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             var customers = (from c in _context.Customers
                              join o in _context.Orders on c.Id equals o.CustomerId into orderGroup
                              from o in orderGroup.DefaultIfEmpty()
-                             where !c.IsDeleted && c.Role != "Admin" && c.Role != "Staff"
+                             where !c.IsDeleted &&
+                                 ((c.RoleEntity != null && c.RoleEntity.Name == CustomerRoles.Customer) ||
+                                  (c.RoleEntity == null && c.Role == CustomerRoles.Customer))
                              group o by new { c.Id, c.CustomerName, c.Phone, c.Email } into g
                              select new StaffCustomerData
                              {
@@ -287,136 +291,24 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return customers;
         }
 
-        public bool UpdateOrderStatus(int orderId, int status)
+        public bool UpdateOrderStatus(int orderId, int status, bool ignoreOrderDate = false)
         {
-            var order = _context.Orders
-                .FirstOrDefault(o => o.Id == orderId
+            // Atomic forward-only transition: chỉ cho phép chuyển sang trạng thái lớn hơn.
+            // Ngăn lùi trạng thái (trừ kho 2 lần) và race giữa 2 request đồng thời.
+            // ignoreOrderDate = true chỉ dùng cho workflow đơn legacy (PR-4);
+            // luồng Staff thường vẫn giới hạn đơn trong ngày.
+            var query = _context.Orders
+                .Where(o => o.Id == orderId
                     && !o.IsDeleted
-                    && o.OrderDate >= DateTime.Today
-                    && o.OrderDate < DateTime.Today.AddDays(1));
-
-            if (order == null)
-                return false;
-
-            order.Status = status;
-            return _context.SaveChanges() > 0;
+                    && o.Status < status);
+            if (!ignoreOrderDate)
+            {
+                var today = DateTime.Today;
+                var tomorrow = today.AddDays(1);
+                query = query.Where(o => o.OrderDate >= today && o.OrderDate < tomorrow);
+            }
+            return query.ExecuteUpdate(s => s.SetProperty(o => o.Status, status)) > 0;
         }
 
-        public (bool Success, List<InventoryCheckResult> InventoryChecks) UpdateOrderStatusWithInventoryCheck(int orderId, int status)
-        {
-            var order = _context.Orders
-                .Include(o => o.OrderDetails)
-                .FirstOrDefault(o => o.Id == orderId
-                    && !o.IsDeleted
-                    && o.OrderDate >= DateTime.Today
-                    && o.OrderDate < DateTime.Today.AddDays(1));
-
-            if (order == null)
-                return (false, new List<InventoryCheckResult>());
-
-            // Chỉ cho chuyển tiếp. Nếu cho đi lùi (2 -> 1) rồi tiến lại (1 -> 2) thì kho bị trừ lần nữa.
-            if (status <= order.Status)
-                return (false, new List<InventoryCheckResult>());
-
-            // Check inventory only when moving from "Chờ xử lý" (1) to any status > 1 (2, 3, 4)
-            if (order.Status == 1 && status > 1)
-            {
-                var inventoryChecks = new List<InventoryCheckResult>();
-                var productIds = order.OrderDetails.Select(d => d.ProductId).Distinct().ToList();
-                var products = _context.Products
-                    .Include(p => p.Inventory)
-                    .Where(p => productIds.Contains(p.Id))
-                    .ToDictionary(p => p.Id);
-
-                foreach (var detail in order.OrderDetails)
-                {
-                    var product = products.GetValueOrDefault(detail.ProductId);
-                    var availableQuantity = product?.Inventory?.Quantity ?? product?.Quantity ?? 0;
-
-                    inventoryChecks.Add(new InventoryCheckResult
-                    {
-                        ProductId = detail.ProductId,
-                        ProductName = product?.ProductName ?? "Unknown",
-                        RequestedQuantity = detail.Quantity,
-                        AvailableQuantity = availableQuantity,
-                        IsSufficient = availableQuantity >= detail.Quantity
-                    });
-                }
-
-                // If any product has insufficient inventory, don't update status
-                if (inventoryChecks.Any(c => !c.IsSufficient))
-                {
-                    return (false, inventoryChecks);
-                }
-
-                // All checks passed - deduct inventory
-                foreach (var detail in order.OrderDetails)
-                {
-                    var product = products.GetValueOrDefault(detail.ProductId);
-                    if (product?.Inventory != null)
-                    {
-                        product.Inventory.Quantity = Math.Max(0, product.Inventory.Quantity - detail.Quantity);
-                        product.Inventory.UpdatedTime = DateTime.Now;
-                    }
-                    else if (product != null)
-                    {
-                        product.Quantity = Math.Max(0, (product.Quantity ?? 0) - detail.Quantity);
-                    }
-                }
-            }
-
-            // COD becomes a receivable only after successful delivery. The unique
-            // (CustomerId, OrderId) index protects against duplicate completion.
-            if (status == 4 && order.PaymentMethod == 1 && order.CustomerId > 0 &&
-                !_context.CustomerDebts.Any(d => d.OrderId == order.Id && !d.IsDeleted))
-            {
-                var debt = new SV22T1080045.Shop.DomainModels.Warehouse.CustomerDebt
-                {
-                    CustomerId = order.CustomerId,
-                    OrderId = order.Id,
-                    OrderCode = $"TH{order.Id:D6}",
-                    OrderAmount = order.FinalAmount > 0 ? order.FinalAmount : Math.Max(0, order.TotalAmount - order.DiscountAmount),
-                    DebtAmount = order.FinalAmount > 0 ? order.FinalAmount : Math.Max(0, order.TotalAmount - order.DiscountAmount),
-                    PaidAmount = 0,
-                    DueDate = DateTime.Today.AddDays(30),
-                    Status = "Pending",
-                    Notes = "Phát sinh khi giao thành công đơn COD",
-                    CreatedTime = DateTime.Now,
-                    IsDeleted = false
-                };
-                debt.Transactions.Add(new SV22T1080045.Shop.DomainModels.Warehouse.CustomerDebtTransaction
-                {
-                    OrderId = order.Id,
-                    TransactionType = "DEBIT",
-                    Amount = order.FinalAmount > 0 ? order.FinalAmount : Math.Max(0, order.TotalAmount - order.DiscountAmount),
-                    BalanceAfter = order.FinalAmount > 0 ? order.FinalAmount : Math.Max(0, order.TotalAmount - order.DiscountAmount),
-                    Reference = $"ORDER-{order.Id}",
-                    Description = "Phát sinh từ đơn hàng COD đã giao thành công",
-                    TransactionDate = DateTime.Now,
-                    CreatedTime = DateTime.Now,
-                    IsDeleted = false
-                });
-                _context.CustomerDebts.Add(debt);
-            }
-
-            order.Status = status;
-            try
-            {
-                var saved = _context.SaveChanges() > 0;
-                return (saved, new List<InventoryCheckResult>());
-            }
-            catch (DbUpdateException exception) when (IsDebtUniqueConstraintViolation(exception))
-            {
-                // A concurrent completion may have created the debt first. EF's
-                // SaveChanges transaction rolls back the order and inventory updates.
-                return (false, new List<InventoryCheckResult>());
-            }
-        }
-
-        private static bool IsDebtUniqueConstraintViolation(DbUpdateException exception)
-        {
-            return exception.GetBaseException() is SqlException sqlException &&
-                   sqlException.Number is 2601 or 2627;
-        }
     }
 }

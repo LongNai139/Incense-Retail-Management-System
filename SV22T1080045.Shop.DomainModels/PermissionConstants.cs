@@ -68,6 +68,17 @@ namespace SV22T1080045.Shop.DomainModels
         public const string CollectPayment = "collect_payment";      // Thu tiền công nợ
         public const string ManageDebt = "manage_debt";              // Quản lý công nợ
 
+        // === THU COD (COD RECEIPTS) ===
+        public const string CollectCODReceipt = "collect_cod_receipt";      // Thu tiền COD
+        public const string VerifyCODReceipt = "verify_cod_receipt";        // Xác minh phiếu thu COD
+        public const string RejectCODReceipt = "reject_cod_receipt";        // Từ chối phiếu thu COD
+        public const string VoidCODReceipt = "void_cod_receipt";            // Vô hiệu hóa phiếu thu COD
+        public const string ViewCODReceipt = "view_cod_receipt";            // Xem phiếu thu COD
+
+        // === NGOẠI LỆ CÔNG NỢ (DEBT EXCEPTIONS) ===
+        public const string ViewDebtException = "view_debt_exception";      // Xem ngoại lệ công nợ
+        public const string ResolveDebtException = "resolve_debt_exception"; // Xử lý ngoại lệ công nợ
+
         // === QUẢN LÝ GIẢM GIÁ (DISCOUNTS) ===
         public const string ManageVoucher = "manage_voucher";        // Quản lý mã giảm giá
         public const string CreateVoucher = "create_voucher";        // Tạo mã giảm giá

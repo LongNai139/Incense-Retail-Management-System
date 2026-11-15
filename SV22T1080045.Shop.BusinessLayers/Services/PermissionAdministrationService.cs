@@ -93,7 +93,7 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
             return Fail("Không tìm thấy Role.", out message);
         if (role.IsSystem)
             return Fail("Không thể xóa Role hệ thống.", out message);
-        if (_customerDAL.ListForPermissionAssignment().Any(user => user.RoleId == roleId || user.Role == role.Name))
+        if (_customerDAL.ListForPermissionAssignment().Any(user => user.RoleId == roleId))
             return Fail("Role đang được gán cho tài khoản; hãy chuyển các tài khoản trước khi xóa.", out message);
         if (!_roleDAL.Delete(roleId))
             return Fail("Không thể xóa Role.", out message);
@@ -170,7 +170,7 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
             return Fail("Không thể lưu quyền cho Role.", out message);
 
         _permissionService.InvalidateAll();
-        message = "Đã cập nhật quyền cho Role. Người dùng cần đăng nhập lại để nhận quyền mới.";
+        message = "Đã cập nhật quyền cho Role. Quyền mới sẽ áp dụng ở lần yêu cầu tiếp theo.";
         return true;
     }
 
@@ -179,7 +179,8 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
         var user = _customerDAL.GetById(userId);
         if (user == null)
             return Fail("Tài khoản hoặc quyền không hợp lệ.", out message);
-        if (string.Equals(user.Role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
+        var userRole = user.RoleEntity?.Name ?? user.Role;
+        if (string.Equals(userRole, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
             return Fail("Admin luôn có toàn quyền; không thể ghi đè quyền riêng cho tài khoản này.", out message);
         var permissionIds = overrides.Select(item => item.PermissionId).ToArray();
         var allowedPermissionIds = _permissionDAL.List().Select(item => item.Id).ToHashSet();
@@ -192,7 +193,7 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
             return Fail("Không thể lưu quyền riêng cho tài khoản.", out message);
 
         _permissionService.InvalidateUser(userId);
-        message = "Đã cập nhật quyền riêng. Người dùng cần đăng nhập lại để nhận thay đổi.";
+        message = "Đã cập nhật quyền riêng. Quyền mới sẽ áp dụng ở lần yêu cầu tiếp theo.";
         return true;
     }
 
