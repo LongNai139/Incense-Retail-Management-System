@@ -9,35 +9,42 @@
 <div class="login-page">
     <div class="page">
         <div class="left-panel">
-            <div class="left-bg-num">🌿</div>
+            <div class="left-bg-num" aria-hidden="true"></div>
+
             <div class="left-content">
-                <div class="left-icon">🪔</div>
+                <div class="left-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" width="52" height="52" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M24 6c4 6 9 9 9 15a9 9 0 1 1-18 0c0-6 5-9 9-15Z"/>
+                        <path d="M24 26c1.5 2 3 3 3 4.8a3 3 0 1 1-6 0C21 29 22.5 28 24 26Z" fill="currentColor" stroke="none"/>
+                        <path d="M18 38h12M20 42h8"/>
+                    </svg>
+                </div>
                 <h2 class="left-title">Chào mừng đến với<br><em>Trầm Hương Shop</em></h2>
                 <p class="left-sub">Đăng nhập hoặc tạo tài khoản để trải nghiệm mua sắm tốt hơn</p>
                 <div class="benefit-list">
                     <div class="benefit-item">
-                        <span class="benefit-icon">📦</span>
+                        <span class="benefit-icon" aria-hidden="true">✦</span>
                         <div class="benefit-text">
                             <strong>Theo dõi đơn hàng dễ dàng</strong>
                             Xem lịch sử, trạng thái đơn bất cứ lúc nào
                         </div>
                     </div>
                     <div class="benefit-item">
-                        <span class="benefit-icon">📍</span>
+                        <span class="benefit-icon" aria-hidden="true">✦</span>
                         <div class="benefit-text">
                             <strong>Lưu địa chỉ giao hàng</strong>
                             Thanh toán nhanh hơn ở lần mua sau
                         </div>
                     </div>
                     <div class="benefit-item">
-                        <span class="benefit-icon">❤️</span>
+                        <span class="benefit-icon" aria-hidden="true">✦</span>
                         <div class="benefit-text">
-                            <strong>Danh sách yêu thích</strong>
-                            Lưu sản phẩm, theo dõi khi có Flash Sale
+                            <strong>Nhận đánh giá sản phẩm</strong>
+                            Chia sẻ trải nghiệm cùng cộng đồng
                         </div>
                     </div>
                     <div class="benefit-item">
-                        <span class="benefit-icon">🎁</span>
+                        <span class="benefit-icon" aria-hidden="true">✦</span>
                         <div class="benefit-text">
                             <strong>Ưu đãi thành viên</strong>
                             Nhận thông báo khuyến mãi độc quyền
@@ -62,10 +69,10 @@
                         <form id="formLogin" method="post" asp-controller="Account" asp-action="Login">
                             @Html.AntiForgeryToken()
                             <div class="field">
-                                <label class="field-label">Số điện thoại <span>*</span></label>
+                                <label class="field-label" for="login-phone">Số điện thoại <span>*</span></label>
                                 <div class="field-input-wrap">
-                                    <span class="field-prefix">🇻🇳</span>
-                                    <input type="tel" name="Phone" class="field-input has-prefix" id="login-phone" placeholder="Nhập số điện thoại" maxlength="10" required>
+                                    <span class="field-prefix" aria-hidden="true">+84</span>
+                                    <input type="tel" name="Phone" class="field-input has-prefix" id="login-phone" placeholder="Nhập số điện thoại" maxlength="10" required autocomplete="off">
                                 </div>
                                 @if (!isRegisterMode && !string.IsNullOrWhiteSpace(errorMessage))
                                 {
@@ -74,24 +81,18 @@
                             </div>
 
                             <div class="field">
-                                <label class="field-label">Mật khẩu <span>*</span></label>
-                                <input class="field-input" type="password" name="Password" id="login-password" placeholder="Nhập mật khẩu..." required>
+                                <label class="field-label" for="login-password">Mật khẩu <span>*</span></label>
+                                <div class="pw-wrap">
+                                    <input class="field-input" type="password" name="Password" id="login-password" placeholder="Nhập mật khẩu..." required autocomplete="off">
+                                    <button type="button" class="pw-toggle" data-target="login-password" aria-label="Hiện mật khẩu" tabindex="-1">👁</button>
+                                </div>
                             </div>
 
-                            <button type="submit" class="btn-primary" style="margin-bottom:12px;">
+                            <button type="submit" class="btn-primary">
                                 Đăng nhập
                             </button>
                         </form>
 
-                        <div style="text-align:right;margin-top:-4px;">
-                            <a href="#" style="font-size:13px;color:var(--ink-3);">Quên mật khẩu?</a>
-                        </div>
-
-                        <div class="divider">hoặc</div>
-                        <div class="social-btns">
-                            <button type="button" class="social-btn">📘 Facebook</button>
-                            <button type="button" class="social-btn">🔴 Google</button>
-                        </div>
                         <div class="helper-row">Chưa có tài khoản? <a asp-controller="Account" asp-action="Register">Đăng ký ngay</a></div>
                     </div>
                 </div>
@@ -124,15 +125,15 @@
                         }
 
                         <div class="field">
-                            <label class="field-label">Họ và tên <span>*</span></label>
-                            <input class="field-input" type="text" id="reg-name" placeholder="Nguyễn Văn A" value="@registerName">
+                            <label class="field-label" for="reg-name">Họ và tên <span>*</span></label>
+                            <input class="field-input" type="text" id="reg-name" placeholder="Nguyễn Văn A" value="@registerName" autocomplete="name">
                             <div class="field-error" id="reg-name-err">Vui lòng nhập họ tên</div>
                         </div>
                         <div class="field">
-                            <label class="field-label">Số điện thoại <span>*</span></label>
+                            <label class="field-label" for="reg-phone">Số điện thoại <span>*</span></label>
                             <div class="field-input-wrap">
-                                <span class="field-prefix">🇻🇳</span>
-                                <input class="field-input has-prefix" type="tel" id="reg-phone" placeholder="0901 234 567" maxlength="11" value="@registerPhone" oninput="formatPhone(this)">
+                                <span class="field-prefix" aria-hidden="true">+84</span>
+                                <input class="field-input has-prefix" type="tel" id="reg-phone" placeholder="0901 234 567" maxlength="11" value="@registerPhone" oninput="formatPhone(this)" autocomplete="tel">
                             </div>
                             <div class="field-hint">Sẽ dùng để nhận OTP và đăng nhập sau này</div>
                             <div class="field-error" id="reg-phone-err">Vui lòng nhập số điện thoại hợp lệ</div>
@@ -170,8 +171,11 @@
                         <p class="form-sub">Tạo mật khẩu để đăng nhập lần sau. Tối thiểu 8 ký tự.</p>
 
                         <div class="field">
-                            <label class="field-label">Mật khẩu <span>*</span></label>
-                            <input class="field-input" type="password" id="reg-pw" placeholder="Tối thiểu 8 ký tự" oninput="checkPwStrength(this.value)">
+                            <label class="field-label" for="reg-pw">Mật khẩu <span>*</span></label>
+                            <div class="pw-wrap">
+                                <input class="field-input" type="password" id="reg-pw" placeholder="Tối thiểu 8 ký tự" oninput="checkPwStrength(this.value)" autocomplete="new-password">
+                                <button type="button" class="pw-toggle" data-target="reg-pw" aria-label="Hiện mật khẩu" tabindex="-1">👁</button>
+                            </div>
                             <div class="pw-strength" id="pw-strength-wrap">
                                 <div class="pw-bars">
                                     <div class="pw-bar" id="pw-bar-1"></div>
@@ -183,8 +187,11 @@
                             </div>
                         </div>
                         <div class="field">
-                            <label class="field-label">Xác nhận mật khẩu <span>*</span></label>
-                            <input class="field-input" type="password" id="reg-pw2" placeholder="Nhập lại mật khẩu">
+                            <label class="field-label" for="reg-pw2">Xác nhận mật khẩu <span>*</span></label>
+                            <div class="pw-wrap">
+                                <input class="field-input" type="password" id="reg-pw2" placeholder="Nhập lại mật khẩu" autocomplete="new-password">
+                                <button type="button" class="pw-toggle" data-target="reg-pw2" aria-label="Hiện mật khẩu" tabindex="-1">👁</button>
+                            </div>
                             <div class="field-error" id="pw-match-err">Mật khẩu không khớp</div>
                         </div>
 
@@ -207,6 +214,16 @@
 </div>
 
 <script>
+    document.querySelectorAll('.pw-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const input = document.getElementById(btn.dataset.target);
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.textContent = show ? '🙈' : '👁';
+            btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        });
+    });
+
     function showToast(msg, duration = 2800) {
         const t = document.getElementById('toast');
         t.textContent = msg;

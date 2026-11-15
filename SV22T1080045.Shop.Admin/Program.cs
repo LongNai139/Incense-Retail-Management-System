@@ -1,10 +1,14 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using SV22T1080045.Shop.BusinessLayers;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DataLayers;
 using SV22T1080045.Shop.DomainModels;
+using SV22T1080045.Shop.Admin.Extensions;
 using SV22T1080045.Shop.Admin.Extensions.FileLogger;
 using SV22T1080045.Shop.Admin.Extensions.Authorizations;
+using SV22T1080045.Shop.Abstractions;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,9 +28,24 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 
 
-builder.Services.AddScoped<CustomClaimsPrincipal>();
+var connectionString = builder.Configuration.GetConnectionString("ShopConnectionString");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:ShopConnectionString chưa được cấu hình.");
 
-var connectionString = builder.Configuration.GetConnectionString("ShopConnectionString")!;
+var cookieSecurePolicy = builder.Environment.IsProduction()
+    ? CookieSecurePolicy.Always
+    : CookieSecurePolicy.SameAsRequest;
+
+// Cookie antiforgery và DataProtection phải tách riêng theo ứng dụng:
+// hai app chạy chung host localhost (7126/7127) nhưng cookie không phân biệt theo cổng.
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "SV22T1080045_Shop_Admin_Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = cookieSecurePolicy;
+});
+builder.Services.AddDataProtection().SetApplicationName("TramHuongShop.Backoffice");
 
 builder.Services.AddSession(options =>
 {
@@ -35,6 +54,7 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = cookieSecurePolicy;
 });
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -47,11 +67,17 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = true;
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SecurePolicy = cookieSecurePolicy;
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = ValidateBackofficePrincipalAsync
+        };
     });
 
 builder.Services.AddDataLayers(connectionString);
-builder.Services.AddBusinessLayers();
+builder.Services.AddBusinessLayers(builder.Configuration, builder.Environment);
+builder.Services.AddHealthChecks()
+    .AddCheck<SV22T1080045.Shop.DataLayers.ShopDbHealthCheck>("database", tags: new[] { "ready" });
 
 var app = builder.Build();
 
@@ -59,8 +85,21 @@ SeedStaffAccounts(app);
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/Account/Error");
     app.UseHsts();
+}
+
+// Chỉ bật khi deploy sau reverse proxy và đã cấu hình KnownProxies/KnownNetworks.
+if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+{
+    var forwarded = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
+                           Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+    };
+    foreach (var proxy in app.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+        forwarded.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    app.UseForwardedHeaders(forwarded);
 }
 
 app.UseHttpsRedirection();
@@ -72,12 +111,17 @@ app.UseAuthorization();
 
 var storefrontUrl = app.Configuration["AppHosts:StorefrontUrl"] ?? "https://localhost:7126";
 
+app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
+
 app.MapGet("/", (HttpContext context) =>
 {
     var user = context.User;
-    if (user.IsInRole(CustomerRoles.Admin) ||
-        user.HasAnyPermission(PermissionConstants.ViewReport, PermissionConstants.ViewRevenue, PermissionConstants.ManageSystem))
-        return Results.Redirect("/Management");
+    if (user.HasAnyPermission(PermissionConstants.ViewReport, PermissionConstants.ViewRevenue, PermissionConstants.ManageSystem))
+        return Results.Redirect("/Management/Index");
 
     if (user.HasAnyPermission(PermissionConstants.ViewOrder))
         return Results.Redirect("/Staff/Orders");
@@ -103,12 +147,61 @@ app.MapControllerRoute(
 
 app.Run();
 
+static Task ValidateBackofficePrincipalAsync(CookieValidatePrincipalContext context)
+{
+    var user = context.Principal;
+    if (user?.Identity?.IsAuthenticated != true)
+        return Task.CompletedTask;
+
+    var services = context.HttpContext.RequestServices;
+    var accountService = services.GetRequiredService<IAccountService>();
+    var permissionService = services.GetRequiredService<IPermissionService>();
+
+    var customerId = user.GetUserId() ?? 0;
+    if (customerId <= 0)
+    {
+        context.RejectPrincipal();
+        return Task.CompletedTask;
+    }
+
+    var customer = accountService.GetCustomerById(customerId);
+    var roleName = accountService.GetEffectiveRoleName(customer);
+    if (customer == null || !accountService.IsBackofficeRole(roleName))
+    {
+        context.RejectPrincipal();
+        return Task.CompletedTask;
+    }
+
+    var passwordStamp = AuthStamp.Create(customer.Password);
+    var existingStamp = user.FindFirst(AuthStamp.ClaimType)?.Value;
+    if (existingStamp != null && !string.Equals(existingStamp, passwordStamp, StringComparison.Ordinal))
+    {
+        context.RejectPrincipal();
+        return Task.CompletedTask;
+    }
+
+    var permissionCodes = permissionService.GetUserPermissionCodes(customer.Id);
+    var expectedFingerprint = AuthorizationExtensions.ComputeAuthFingerprint(customer, roleName, permissionCodes);
+    var actualFingerprint = user.FindFirst(AuthorizationExtensions.AuthFingerprintClaimType)?.Value;
+    if (string.Equals(actualFingerprint, expectedFingerprint, StringComparison.Ordinal) &&
+        string.Equals(existingStamp, passwordStamp, StringComparison.Ordinal))
+        return Task.CompletedTask;
+
+    var claims = AuthorizationExtensions.BuildBackofficeClaims(customer, roleName, permissionCodes);
+    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+    context.ReplacePrincipal(new ClaimsPrincipal(identity));
+    context.ShouldRenew = true;
+    return Task.CompletedTask;
+}
+
 static void SeedStaffAccounts(WebApplication app)
 {
     using var scope = app.Services.CreateScope();
     try
     {
-        scope.ServiceProvider.GetRequiredService<IStartupSeedService>().SeedStaffAccounts();
+        var seed = scope.ServiceProvider.GetRequiredService<IStartupSeedService>();
+        seed.SeedStaffAccounts();
+        seed.UpgradeLegacyPlaintextPasswords();
     }
     catch
     {

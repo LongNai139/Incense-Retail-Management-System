@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
+using SV22T1080045.Shop.Admin.Extensions;
 using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.BusinessLayers;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
@@ -10,14 +12,16 @@ using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models;
 using System.Security.Claims;
 
-namespace SV22T1080045.Shop.Controllers
+namespace SV22T1080045.Shop.Admin.Controllers
 {
     public class AccountController : Controller
     {
         private readonly IAccountService _accountService;
         private readonly IPermissionService _permissionService;
+        private readonly IAuthTicketService _authTicketService;
         private readonly IConfiguration _configuration;
         private readonly ILogger<AccountController> _logger;
+        private readonly IMemoryCache _memoryCache;
         private const int MaxLoginFailCount = 5;
         private const int LockMinutes = 5;
         private const string LoginLockKeyPrefix = "login_lock_";
@@ -29,13 +33,17 @@ namespace SV22T1080045.Shop.Controllers
         public AccountController(
             IAccountService accountService,
             IPermissionService permissionService,
+            IAuthTicketService authTicketService,
             IConfiguration configuration,
-            ILogger<AccountController> logger)
+            ILogger<AccountController> logger,
+            IMemoryCache memoryCache)
         {
             _accountService = accountService;
             _permissionService = permissionService;
+            _authTicketService = authTicketService;
             _configuration = configuration;
             _logger = logger;
+            _memoryCache = memoryCache;
         }
 
         [HttpGet]
@@ -67,6 +75,7 @@ namespace SV22T1080045.Shop.Controllers
         public IActionResult AccessDenied()
         {
             ViewBag.StorefrontUrl = GetStorefrontUrl();
+            ViewBag.ShowStorefrontLink = !User.IsInRole(CustomerRoles.Staff);
 
             if (User.IsInRole(CustomerRoles.Staff))
             {
@@ -98,21 +107,41 @@ namespace SV22T1080045.Shop.Controllers
             return Redirect($"{GetStorefrontUrl()}/Account/Register");
         }
 
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult Error()
+        {
+            return View("~/Views/Shared/Error.cshtml");
+        }
+
         /// <summary>
-        /// Nhận đăng nhập từ cửa hàng (7126) sau khi xác thực — tạo cookie quản trị trên 7127.
+        /// Nhận vé đăng nhập một lần từ cửa hàng (7126) sau khi storefront đã
+        /// xác thực — tạo cookie quản trị trên 7127. Không truyền mật khẩu.
+        /// Endpoint này không có antiforgery token (cross-app POST) nên bắt buộc:
+        /// 1) Origin/Referer phải là storefront đã cấu hình (chống login CSRF)
+        /// 2) Vé phải còn hạn, đúng purpose và chưa từng được tiêu thụ
+        ///    (consume là conditional UPDATE nguyên tử — không replay được)
         /// </summary>
         [HttpPost]
         [AllowAnonymous]
         [IgnoreAntiforgeryToken]
-        public async Task<IActionResult> BridgeLogin(UserSignInRequest model, string? returnUrl = null)
+        public async Task<IActionResult> BridgeLogin(string? ticket, string? returnUrl = null)
         {
-            var customer = _accountService.Login(model.Phone, model.Password);
-            if (customer == null || !_accountService.IsBackofficeRole(customer.Role))
+            if (!IsRequestFromStorefront() || string.IsNullOrWhiteSpace(ticket))
+                return RedirectToAction(nameof(Login), new { returnUrl });
+
+            var customerId = _authTicketService.ConsumeBackofficeTicket(ticket);
+            if (customerId == null)
+                return RedirectToAction(nameof(Login), new { returnUrl });
+
+            var customer = _accountService.GetCustomerById(customerId.Value);
+            var roleName = _accountService.GetEffectiveRoleName(customer);
+            if (customer == null || !_accountService.IsBackofficeRole(roleName))
                 return RedirectToAction(nameof(Login), new { returnUrl });
 
             await SignInCustomerAsync(customer);
 
-            if (string.Equals(customer.Role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(roleName, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
                 return RedirectToLocal(returnUrl, () => RedirectToAction("Index", "Management"));
 
             return RedirectToLocal(returnUrl, () => Redirect("/"));
@@ -123,7 +152,7 @@ namespace SV22T1080045.Shop.Controllers
         public async Task<IActionResult> Login(UserSignInRequest model, string? returnUrl = null)
         {
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-            _logger.LogInformation("Login attempt. Phone: {Phone}, Password length: {PasswordLength}", model.Phone, model.Password?.Length);
+            _logger.LogInformation("Login attempt. Phone: {Phone}", PiiMask.Phone(model.Phone));
 
             ViewBag.AuthMode = "Login";
             ViewBag.ReturnUrl = returnUrl;
@@ -134,62 +163,50 @@ namespace SV22T1080045.Shop.Controllers
                 var errors = string.Join(", ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 _logger.LogWarning("ModelState invalid: {Errors}", errors);
                 ModelState.AddModelError("", errors);
-                return View(new LoginViewModel { Phone = model.Phone, Password = model.Password });
+                return View(new LoginViewModel { Phone = model.Phone });
             }
 
             var lockKey = $"{LoginLockKeyPrefix}{model.Phone}";
-            var lockUntil = HttpContext.Session.GetString(lockKey);
-            if (!string.IsNullOrWhiteSpace(lockUntil) &&
-                DateTime.TryParse(lockUntil, out var lockTime) &&
-                lockTime > DateTime.Now)
+            if (IsLoginLocked(lockKey))
             {
-                _logger.LogWarning("Account locked until: {LockUntil}", lockUntil);
+                _logger.LogWarning("Account locked until cache expiry. Phone: {Phone}", PiiMask.Phone(model.Phone));
                 ModelState.AddModelError("", $"Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {LockMinutes} phút.");
-                return View(new LoginViewModel { Phone = model.Phone, Password = model.Password });
+                return View(new LoginViewModel { Phone = model.Phone });
             }
 
             var loginStart = System.Diagnostics.Stopwatch.StartNew();
-            var customer = _accountService.Login(model.Phone, model.Password);
+            var customer = _accountService.Login(model.Phone, model.Password ?? string.Empty);
             loginStart.Stop();
             _logger.LogInformation("Login result: {Result}, DB time: {DbTime}ms", customer != null ? "Success" : "Failed", loginStart.ElapsedMilliseconds);
 
             if (customer != null)
             {
-                _logger.LogInformation("Customer found. ID: {CustomerId}, Role: {Role}", customer.Id, customer.Role);
+                var roleName = _accountService.GetEffectiveRoleName(customer);
+                _logger.LogInformation("Customer found. ID: {CustomerId}, Role: {Role}", customer.Id, roleName);
 
-                if (!_accountService.IsBackofficeRole(customer.Role))
+                if (!_accountService.IsBackofficeRole(roleName))
                 {
-                    _logger.LogWarning("Role check failed. Role: {Role}", customer.Role);
-                    ModelState.AddModelError("", $"Tài khoản khách hàng chỉ đăng nhập tại cửa hàng ({GetStorefrontUrl()}).");
+                    _logger.LogWarning("Role check failed. Role: {Role}", roleName);
+                    ModelState.AddModelError("", "Số điện thoại hoặc mật khẩu không đúng!");
                     ViewBag.StorefrontUrl = GetStorefrontUrl();
-                    return View(new LoginViewModel { Phone = model.Phone, Password = model.Password });
+                    return View(new LoginViewModel { Phone = model.Phone });
                 }
 
                 await SignInCustomerAsync(customer);
 
-                HttpContext.Session.Remove($"{LoginFailKeyPrefix}{model.Phone}");
-                HttpContext.Session.Remove(lockKey);
+                ClearLoginFailures(model.Phone);
 
-                _logger.LogInformation("Login successful. Customer ID: {CustomerId}, Role: {Role}, Total time: {TotalTime}ms", customer.Id, customer.Role, stopwatch.ElapsedMilliseconds);
-                _logger.LogInformation("Redirecting to Admin: {IsAdmin}", string.Equals(customer.Role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase));
+                _logger.LogInformation("Login successful. Customer ID: {CustomerId}, Role: {Role}, Total time: {TotalTime}ms", customer.Id, roleName, stopwatch.ElapsedMilliseconds);
+                _logger.LogInformation("Redirecting to Admin: {IsAdmin}", string.Equals(roleName, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase));
 
-                if (string.Equals(customer.Role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(roleName, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
                     return RedirectToLocal(returnUrl, () => RedirectToAction("Index", "Management"));
 
                 return RedirectToLocal(returnUrl, () => Redirect("/"));
             }
 
-            var failKey = $"{LoginFailKeyPrefix}{model.Phone}";
-            var failCount = int.TryParse(HttpContext.Session.GetString(failKey), out var c) ? c + 1 : 1;
-            HttpContext.Session.SetString(failKey, failCount.ToString());
-
-            _logger.LogWarning("Login failed. Fail count: {FailCount}, Total time: {TotalTime}ms", failCount, stopwatch.ElapsedMilliseconds);
-
-            if (failCount >= MaxLoginFailCount)
+            if (!RegisterLoginFailure(model.Phone))
             {
-                _logger.LogWarning("Account locked. Phone: {Phone}", model.Phone);
-                HttpContext.Session.SetString(lockKey, DateTime.Now.AddMinutes(LockMinutes).ToString("o"));
-                HttpContext.Session.Remove(failKey);
                 ModelState.AddModelError("", $"Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {LockMinutes} phút.");
             }
             else
@@ -197,7 +214,7 @@ namespace SV22T1080045.Shop.Controllers
                 ModelState.AddModelError("", "Số điện thoại hoặc mật khẩu không đúng!");
             }
 
-            return View(new LoginViewModel { Phone = model.Phone, Password = model.Password });
+            return View(new LoginViewModel { Phone = model.Phone });
         }
 
         [Authorize]
@@ -234,7 +251,7 @@ namespace SV22T1080045.Shop.Controllers
             if (customer != null)
                 await SignInCustomerAsync(customer);
 
-            TempData["ProfileSuccess"] = "Đã lưu thông tin cá nhân.";
+            TempData["SuccessMessage"] = "Đã lưu thông tin cá nhân.";
             return RedirectToAction(nameof(Profile));
         }
 
@@ -258,27 +275,20 @@ namespace SV22T1080045.Shop.Controllers
 
         private async Task SignInCustomerAsync(Customer customer)
         {
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, customer.Id.ToString()),
-                new Claim(ClaimTypes.Name, customer.CustomerName),
-                new Claim(ClaimTypes.MobilePhone, customer.Phone),
-                new Claim("CustomerId", customer.Id.ToString()),
-                new Claim(ClaimTypes.Role, customer.Role)
-            };
+            // Đăng nhập là phiên mới: hủy phiên cũ trước để không lẫn danh tính
+            // khi hai ứng dụng dùng chung host (cookie không phân biệt theo cổng).
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
-            // Lưu permissions (từ Role + quyền riêng của user) vào claims
+            var roleName = _accountService.GetEffectiveRoleName(customer);
             var permissionCodes = _permissionService.GetUserPermissionCodes(customer.Id);
-            if (permissionCodes.Count > 0)
+            var claims = AuthorizationExtensions.BuildBackofficeClaims(customer, roleName, permissionCodes);
+
+            var permissionClaim = claims.FirstOrDefault(c => c.Type == AuthorizationExtensions.PermissionClaimType);
+            if (permissionClaim != null && permissionClaim.Value.Length > PermissionClaimWarnLength)
             {
-                var permissionClaim = AuthorizationExtensions.CreatePermissionClaim(permissionCodes);
-                if (permissionClaim.Value.Length > PermissionClaimWarnLength)
-                {
-                    _logger.LogWarning(
-                        "Permission claim is large ({Length} chars, {Count} permissions) for customer {CustomerId}",
-                        permissionClaim.Value.Length, permissionCodes.Count, customer.Id);
-                }
-                claims.Add(permissionClaim);
+                _logger.LogWarning(
+                    "Permission claim is large ({Length} chars, {Count} permissions) for customer {CustomerId}",
+                    permissionClaim.Value.Length, permissionCodes.Count, customer.Id);
             }
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -292,12 +302,53 @@ namespace SV22T1080045.Shop.Controllers
             return customerId <= 0 ? null : _accountService.GetCustomerById(customerId);
         }
 
-        private int GetCurrentCustomerId()
+        private int GetCurrentCustomerId() => User.GetUserId() ?? 0;
+
+        private bool IsLoginLocked(string lockKey)
         {
-            var customerIdClaim = User.FindFirst("CustomerId") ?? User.FindFirst(ClaimTypes.NameIdentifier);
-            return customerIdClaim != null && int.TryParse(customerIdClaim.Value, out var customerId)
-                ? customerId
-                : 0;
+            return _memoryCache.TryGetValue(lockKey, out DateTime lockTime) && lockTime > DateTime.Now;
+        }
+
+        // Trả về true nếu chưa bị khóa (đếm fail bình thường), false nếu vừa chạm ngưỡng khóa
+        private bool RegisterLoginFailure(string phone)
+        {
+            var failKey = $"{LoginFailKeyPrefix}{phone}";
+            var failCount = _memoryCache.TryGetValue(failKey, out int c) ? c + 1 : 1;
+
+            _logger.LogWarning("Login failed. Phone: {Phone}, Fail count: {FailCount}", PiiMask.Phone(phone), failCount);
+
+            if (failCount >= MaxLoginFailCount)
+            {
+                _logger.LogWarning("Account locked. Phone: {Phone}", PiiMask.Phone(phone));
+                _memoryCache.Set($"{LoginLockKeyPrefix}{phone}",
+                    DateTime.Now.AddMinutes(LockMinutes),
+                    TimeSpan.FromMinutes(LockMinutes + 1));
+                _memoryCache.Remove(failKey);
+                return false;
+            }
+
+            _memoryCache.Set(failKey, failCount, TimeSpan.FromMinutes(LockMinutes));
+            return true;
+        }
+
+        private void ClearLoginFailures(string phone)
+        {
+            _memoryCache.Remove($"{LoginFailKeyPrefix}{phone}");
+            _memoryCache.Remove($"{LoginLockKeyPrefix}{phone}");
+        }
+
+        private bool IsRequestFromStorefront()
+        {
+            if (!Uri.TryCreate(GetStorefrontUrl(), UriKind.Absolute, out var expected))
+                return false;
+
+            var origin = Request.Headers["Origin"].FirstOrDefault()
+                ?? Request.Headers["Referer"].FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(origin) || !Uri.TryCreate(origin, UriKind.Absolute, out var actual))
+                return false;
+
+            return string.Equals(actual.Host, expected.Host, StringComparison.OrdinalIgnoreCase)
+                && actual.Port == expected.Port;
         }
 
         private string GetStorefrontUrl()

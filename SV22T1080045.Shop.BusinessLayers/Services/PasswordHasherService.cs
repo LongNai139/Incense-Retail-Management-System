@@ -28,7 +28,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 return false;
 
             if (!storedHash.Contains('.'))
-                return storedHash == plainTextPassword;
+                return false;
 
             var parts = storedHash.Split('.');
             if (parts.Length != 3 || !int.TryParse(parts[0], out var iterations))

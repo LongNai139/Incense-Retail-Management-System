@@ -1,4 +1,5 @@
-﻿using SV22T1080045.Shop.Abstractions.Interfaces;
+﻿using SV22T1080045.Shop.Abstractions;
+using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 
@@ -34,6 +35,24 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             return _passwordHasherService.Verify(password, customer.Password) ? customer : null;
         }
 
+        public string? GetEffectiveRoleName(Customer? customer)
+        {
+            if (customer == null)
+                return null;
+
+            if (!string.IsNullOrWhiteSpace(customer.RoleEntity?.Name))
+                return customer.RoleEntity.Name;
+
+            if (customer.RoleId.HasValue)
+            {
+                var role = _roleDAL.GetById(customer.RoleId.Value);
+                if (!string.IsNullOrWhiteSpace(role?.Name))
+                    return role.Name;
+            }
+
+            return customer.Role;
+        }
+
         public bool IsBackofficeRole(string? role)
         {
             var roleName = role?.Trim();
@@ -47,11 +66,11 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
         public bool Register(Customer data)
         {
-            var phone = data.Phone?.Trim() ?? "";
+            var phone = PhoneNumberHelper.NormalizeVietnameseMobile(data.Phone);
             if (_customerDAL.GetByPhone(phone) != null)
                 return false;
 
-            data.Role = string.IsNullOrWhiteSpace(data.Role) ? "Customer" : data.Role.Trim();
+            data.Role = CustomerRoles.Customer;
             data.CustomerName = data.CustomerName?.Trim() ?? "";
             data.Phone = phone;
             data.Password = data.Password?.Trim() ?? "";
@@ -92,7 +111,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
         public string GenerateOTP()
         {
-            return Random.Shared.Next(100000, 999999).ToString();
+            return System.Security.Cryptography.RandomNumberGenerator
+                .GetInt32(0, 1_000_000).ToString("D6");
         }
     }
 }

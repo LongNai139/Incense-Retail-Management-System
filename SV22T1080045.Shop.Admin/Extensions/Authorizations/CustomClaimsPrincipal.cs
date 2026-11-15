@@ -10,12 +10,9 @@ namespace SV22T1080045.Shop.Admin.Extensions.Authorizations
     /// </summary>
     public class CustomClaimsPrincipal : ClaimsPrincipal
     {
-        private readonly IHttpContextAccessor _httpContextAccessor;
-
-        public CustomClaimsPrincipal(IHttpContextAccessor httpContextAccessor)
-            : base(httpContextAccessor?.HttpContext?.User)
+        public CustomClaimsPrincipal(IHttpContextAccessor? httpContextAccessor)
+            : base(httpContextAccessor?.HttpContext?.User ?? new ClaimsPrincipal())
         {
-            _httpContextAccessor = httpContextAccessor;
         }
 
         /// <summary>

@@ -10,13 +10,13 @@
     <title>Đang chuyển sang quản trị...</title>
     <style>
         body {
-            font-family: system-ui, sans-serif;
+            font-family: 'Lexend', system-ui, sans-serif;
             display: grid;
             place-items: center;
             min-height: 100vh;
             margin: 0;
-            background: #faf6ef;
-            color: #3d3222;
+            background: #fffdf9;
+            color: #2a1a0c;
         }
         .box {
             text-align: center;
@@ -29,14 +29,20 @@
         <p>Đang thiết lập phiên quản trị (cổng 7127)...</p>
         <p style="font-size:13px;opacity:.8;">Vui lòng đợi vài giây. Nếu không chuyển trang, bấm nút bên dưới.</p>
         <form id="bridgeForm" method="post" action="@Model.BackofficeLoginUrl">
-            <input type="hidden" name="Phone" value="@Model.Phone" />
-            <input type="hidden" name="Password" value="@Model.Password" />
+            <input type="hidden" name="Ticket" value="@Model.Ticket" />
             <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
             <button type="submit">Tiếp tục vào quản trị</button>
         </form>
     </div>
     <script>
-        document.getElementById('bridgeForm').submit();
+        (function () {
+            var form = document.getElementById('bridgeForm');
+            var btn = form.querySelector('button[type="submit"]');
+            // Chống submit kép: vé một lần, request thứ hai sẽ bị từ chối
+            // và có thể hiển thị nhầm trang đăng nhập dù phiên đã được tạo.
+            form.addEventListener('submit', function () { btn.disabled = true; });
+            form.submit();
+        })();
     </script>
 </body>
 </html>

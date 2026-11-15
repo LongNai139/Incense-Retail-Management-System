@@ -4,8 +4,8 @@ namespace SV22T1080045.Shop.Common.Result
     {
         public bool IsSuccessed { get; set; }
         public bool IsLockout { get; set; }
-        public string Message { get; set; }
-        public T ResultObj { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public T ResultObj { get; set; } = default!;
     }
     public class ApiLoginResult<T> : LoginResult<T>
     {

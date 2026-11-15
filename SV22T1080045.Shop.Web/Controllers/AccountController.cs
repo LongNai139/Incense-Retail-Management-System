@@ -2,12 +2,15 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
+using SV22T1080045.Shop.Abstractions;
 using SV22T1080045.Shop.Abstractions.Models;
 using SV22T1080045.Shop.BusinessLayers;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.Models.ViewModels.Account;
+using SV22T1080045.Shop.Services;
 using System.Security.Claims;
 
 namespace SV22T1080045.Shop.Controllers
@@ -16,17 +19,25 @@ namespace SV22T1080045.Shop.Controllers
     {
         private readonly IAccountService _accountService;
         private readonly IOtpService _otpService;
+        private readonly IAuthTicketService _authTicketService;
         private readonly IConfiguration _configuration;
+        private readonly IMemoryCache _memoryCache;
         private const int MaxLoginFailCount = 5;
         private const int MaxRegisterOtpVerifyFailCount = 5;
         private const int RegisterOtpVerifiedMinutes = 5;
         private const int LockMinutes = 5;
 
-        public AccountController(IAccountService accountService, IOtpService otpService, IConfiguration configuration)
+        // Rate-limit gửi OTP đăng ký theo IP (bổ sung cooldown 60s theo SĐT/session).
+        private const int OtpSendLimitPerWindow = 10;
+        private static readonly TimeSpan OtpSendWindow = TimeSpan.FromMinutes(10);
+
+        public AccountController(IAccountService accountService, IOtpService otpService, IAuthTicketService authTicketService, IConfiguration configuration, IMemoryCache memoryCache)
         {
             _accountService = accountService;
             _otpService = otpService;
+            _authTicketService = authTicketService;
             _configuration = configuration;
+            _memoryCache = memoryCache;
         }
 
         [HttpGet]
@@ -48,10 +59,8 @@ namespace SV22T1080045.Shop.Controllers
                 return View();
             }
 
-            var lockUntil = HttpContext.Session.GetString($"login_lock_{model.Phone}");
-            if (!string.IsNullOrWhiteSpace(lockUntil) &&
-                DateTime.TryParse(lockUntil, out var lockTime) &&
-                lockTime > DateTime.Now)
+            var lockKey = $"login_lock_{model.Phone}";
+            if (_memoryCache.TryGetValue(lockKey, out DateTime lockTime) && lockTime > DateTime.Now)
             {
                 ViewBag.ErrorMessage = $"Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {LockMinutes} phút.";
                 return View();
@@ -61,23 +70,27 @@ namespace SV22T1080045.Shop.Controllers
 
             if (customer != null)
             {
-                HttpContext.Session.Remove($"login_fail_{model.Phone}");
-                HttpContext.Session.Remove($"login_lock_{model.Phone}");
+                ClearLoginFailures(model.Phone);
 
                 var backofficeUrl = (_configuration["AppHosts:BackofficeUrl"] ?? "https://localhost:7127").TrimEnd('/');
+                var roleName = _accountService.GetEffectiveRoleName(customer);
 
-                if (IsBackofficeRole(customer.Role))
+                if (_accountService.IsBackofficeRole(roleName))
                 {
                     await SignInCustomerAsync(customer);
+
+                    var returnUrl = string.Equals(roleName, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase)
+                        ? "/Management/Index"
+                        : "/Staff/Index";
+
+                    // Vé một lần: mật khẩu không rời khỏi storefront, không lộ trong DOM/URL/log.
+                    var ticket = _authTicketService.IssueBackofficeTicket(customer.Id, returnUrl);
 
                     return View("BackofficeLoginBridge", new BackofficeLoginBridgeViewModel
                     {
                         BackofficeLoginUrl = $"{backofficeUrl}/Account/BridgeLogin",
-                        Phone = model.Phone,
-                        Password = model.Password,
-                        ReturnUrl = string.Equals(customer.Role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase)
-                            ? "/Management"
-                            : "/Staff"
+                        Ticket = ticket,
+                        ReturnUrl = returnUrl
                     });
                 }
 
@@ -86,13 +99,16 @@ namespace SV22T1080045.Shop.Controllers
             }
 
             var failKey = $"login_fail_{model.Phone}";
-            var failCount = int.TryParse(HttpContext.Session.GetString(failKey), out var c) ? c + 1 : 1;
-            HttpContext.Session.SetString(failKey, failCount.ToString());
+            var failCount = _memoryCache.TryGetValue(failKey, out int c) ? c + 1 : 1;
 
             if (failCount >= MaxLoginFailCount)
             {
-                HttpContext.Session.SetString($"login_lock_{model.Phone}", DateTime.Now.AddMinutes(LockMinutes).ToString("o"));
-                HttpContext.Session.Remove(failKey);
+                _memoryCache.Set(lockKey, DateTime.Now.AddMinutes(LockMinutes), TimeSpan.FromMinutes(LockMinutes + 1));
+                _memoryCache.Remove(failKey);
+            }
+            else
+            {
+                _memoryCache.Set(failKey, failCount, TimeSpan.FromMinutes(LockMinutes));
             }
 
             ViewBag.ErrorMessage = "Số điện thoại hoặc mật khẩu không đúng!";
@@ -137,10 +153,14 @@ namespace SV22T1080045.Shop.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult SendRegisterOtp([FromBody] SendOtpViewModel model)
+        public async Task<IActionResult> SendRegisterOtp([FromBody] SendOtpViewModel model)
         {
             if (!ModelState.IsValid)
                 return Json(new { success = false, message = "Số điện thoại không hợp lệ." });
+
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            if (!IpRateLimiter.TryAcquire($"otp_send_register_{ip}", OtpSendLimitPerWindow, OtpSendWindow))
+                return Json(new { success = false, message = "Quá nhiều yêu cầu. Vui lòng thử lại sau." });
 
             var sessionKey = $"otp_sent_register_{model.Phone}";
             var lastSent = HttpContext.Session.GetString(sessionKey);
@@ -151,7 +171,7 @@ namespace SV22T1080045.Shop.Controllers
                 return Json(new { success = false, message = "Vui lòng chờ 60 giây trước khi gửi lại OTP." });
             }
 
-            bool ok = _otpService.Send(model.Phone, OtpPurpose.Register);
+            bool ok = await _otpService.Send(model.Phone, OtpPurpose.Register);
             if (ok)
             {
                 HttpContext.Session.SetString(sessionKey, DateTime.Now.ToString("o"));
@@ -288,21 +308,28 @@ namespace SV22T1080045.Shop.Controllers
             return $"otp_verified_register_{phone}";
         }
 
-        private static bool IsBackofficeRole(string? role)
+        private void ClearLoginFailures(string phone)
         {
-            return string.Equals(role, CustomerRoles.Staff, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(role, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase);
+            _memoryCache.Remove($"login_fail_{phone}");
+            _memoryCache.Remove($"login_lock_{phone}");
         }
 
         private async Task SignInCustomerAsync(Customer customer)
         {
+            // Đăng nhập là phiên mới: hủy phiên cũ trước để không lẫn danh tính
+            // khi hai ứng dụng dùng chung host (cookie không phân biệt theo cổng).
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            var roleName = _accountService.GetEffectiveRoleName(customer) ?? customer.Role;
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, customer.Id.ToString()),
                 new Claim(ClaimTypes.Name, customer.CustomerName),
                 new Claim(ClaimTypes.MobilePhone, customer.Phone),
                 new Claim("CustomerId", customer.Id.ToString()),
-                new Claim(ClaimTypes.Role, customer.Role)
+                new Claim(ClaimTypes.Role, roleName),
+                new Claim("RoleId", customer.RoleId?.ToString() ?? string.Empty),
+                new Claim(AuthStamp.ClaimType, AuthStamp.Create(customer.Password))
             };
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);

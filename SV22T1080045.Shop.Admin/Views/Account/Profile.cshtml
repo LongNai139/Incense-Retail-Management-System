@@ -1,6 +1,14 @@
 @model SV22T1080045.Shop.Models.ProfileViewModel
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
 @{
     ViewData["Title"] = "Hồ sơ cá nhân";
+    var storefrontUrl = (Configuration["AppHosts:StorefrontUrl"] ?? "https://localhost:7126").TrimEnd('/');
+    var isStaff = User.IsInRole(CustomerRoles.Staff);
+    var canViewStaffOrders = User.HasAnyPermission(PermissionConstants.ViewOrder);
+    var staffOrdersUrl = Url.Action("Orders", "Staff");
+    var staffHomeUrl = Url.Action("Index", "Staff");
 }
 
 
@@ -39,18 +47,31 @@
                         <i class="fa-regular fa-user"></i>
                         <span>Thông tin tài khoản</span>
                     </a>
-                    <a asp-controller="MyOrders" asp-action="Index" class="menu-link-item">
-                        <i class="fa-solid fa-box-archive"></i>
-                        <span>Lịch sử đơn hàng</span>
-                    </a>
-                    <a asp-controller="OrderLookup" asp-action="Index" class="menu-link-item">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                        <span>Tra cứu đơn hàng</span>
-                    </a>
-                    <a asp-controller="Account" asp-action="ChangePassword" class="menu-link-item">
-                        <i class="fa-solid fa-key"></i>
-                        <span>Đổi mật khẩu</span>
-                    </a>
+                    @if (isStaff)
+                    {
+                        @if (canViewStaffOrders)
+                        {
+                            <a href="@staffOrdersUrl" class="menu-link-item">
+                                <i class="fa-solid fa-box-archive"></i>
+                                <span>Lịch sử đơn hàng</span>
+                            </a>
+                            <a href="@staffOrdersUrl" class="menu-link-item">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <span>Tra cứu đơn hàng</span>
+                            </a>
+                        }
+                    }
+                    else
+                    {
+                        <a href="@($"{storefrontUrl}/MyOrders")" target="_blank" rel="noopener" class="menu-link-item">
+                            <i class="fa-solid fa-box-archive"></i>
+                            <span>Lịch sử đơn hàng</span>
+                        </a>
+                        <a href="@($"{storefrontUrl}/tra-cuu-don-hang")" target="_blank" rel="noopener" class="menu-link-item">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <span>Tra cứu đơn hàng</span>
+                        </a>
+                    }
                     <div class="menu-divider-line"></div>
                     <a asp-controller="Account" asp-action="Logout" class="menu-link-item logout-link">
                         <i class="fa-solid fa-arrow-right-from-bracket"></i>
@@ -67,14 +88,6 @@
                     <h1 class="title-txt">Thông tin cá nhân</h1>
                     <p class="subtitle-txt">Quản lý thông tin tài khoản và địa chỉ giao hàng mặc định.</p>
                 </div>
-
-                @if (TempData["ProfileSuccess"] != null)
-                {
-                    <div class="alert-success-msg">
-                        <i class="fa-solid fa-circle-check"></i>
-                        <span>@TempData["ProfileSuccess"]</span>
-                    </div>
-                }
 
                 <form asp-controller="Account" asp-action="Profile" method="post" class="profile-form-body">
                     @Html.AntiForgeryToken()
@@ -107,7 +120,14 @@
                     </div>
 
                     <div class="form-actions-footer">
-                        <a asp-controller="Home" asp-action="Index" class="btn-back-link">Trở về trang chủ</a>
+                        @if (isStaff)
+                        {
+                            <a href="@staffHomeUrl" class="btn-back-link">Về khu làm việc</a>
+                        }
+                        else
+                        {
+                            <a href="@storefrontUrl" target="_blank" rel="noopener" class="btn-back-link">Về cửa hàng</a>
+                        }
                         <button type="submit" class="btn-submit-main">Lưu thay đổi</button>
                     </div>
                 </form>

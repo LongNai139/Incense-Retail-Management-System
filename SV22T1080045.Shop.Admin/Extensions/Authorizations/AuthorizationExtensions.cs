@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using SV22T1080045.Shop.Abstractions;
 using SV22T1080045.Shop.DomainModels;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace SV22T1080045.Shop.Admin.Extensions.Authorizations
 {
@@ -91,12 +94,68 @@ namespace SV22T1080045.Shop.Admin.Extensions.Authorizations
             return new Claim(PermissionClaimType, value);
         }
 
+        public const string RoleIdClaimType = "RoleId";
+        public const string AuthFingerprintClaimType = "auth_fp";
+
+        public static string ComputeAuthFingerprint(Customer customer, string? roleName, IEnumerable<string> permissionCodes)
+        {
+            var codes = permissionCodes
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim().ToLowerInvariant())
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(c => c, StringComparer.Ordinal);
+
+            var payload = string.Join("|", new[]
+            {
+                customer.Id.ToString(),
+                customer.RoleId?.ToString() ?? "",
+                (roleName ?? customer.Role ?? string.Empty).Trim().ToLowerInvariant(),
+                (customer.CustomerName ?? string.Empty).Trim().ToLowerInvariant(),
+                (customer.Phone ?? string.Empty).Trim(),
+                customer.IsDeleted.ToString()
+            }.Concat(codes));
+
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
+            return Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+
+        public static List<Claim> BuildBackofficeClaims(Customer customer, string? roleName, IEnumerable<string> permissionCodes)
+        {
+            var effectiveRole = string.IsNullOrWhiteSpace(roleName) ? customer.Role : roleName;
+            var codes = permissionCodes
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, customer.Id.ToString()),
+                new Claim(ClaimTypes.Name, customer.CustomerName),
+                new Claim(ClaimTypes.MobilePhone, customer.Phone),
+                new Claim("CustomerId", customer.Id.ToString()),
+                new Claim(ClaimTypes.Role, effectiveRole),
+                new Claim(RoleIdClaimType, customer.RoleId?.ToString() ?? string.Empty),
+                new Claim(AuthStamp.ClaimType, AuthStamp.Create(customer.Password)),
+                new Claim(AuthFingerprintClaimType, ComputeAuthFingerprint(customer, effectiveRole, codes))
+            };
+
+            if (codes.Count > 0)
+                claims.Add(CreatePermissionClaim(codes));
+
+            return claims;
+        }
+
         private static bool IsAuthenticated(ClaimsPrincipal? user)
             => user?.Identity?.IsAuthenticated == true;
 
         // Không dùng user.IsInRole để tránh đệ quy khi user là CustomClaimsPrincipal
         private static bool IsAdmin(ClaimsPrincipal user)
-            => user.FindAll(ClaimTypes.Role)
-                .Any(c => string.Equals(c.Value, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase));
+        {
+            var roleId = user.FindFirst(RoleIdClaimType)?.Value;
+            return !string.IsNullOrWhiteSpace(roleId) &&
+                user.FindAll(ClaimTypes.Role)
+                    .Any(c => string.Equals(c.Value, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase));
+        }
     }
 }
