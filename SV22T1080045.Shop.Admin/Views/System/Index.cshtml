@@ -1,15 +1,19 @@
 @model SV22T1080045.Shop.Models.ViewModels.System.SystemDashboardViewModel
 @using System.Globalization
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Hệ thống";
+}
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
-    ViewData["Title"] = "Hệ thống";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string FormatDate(DateTime value) => value.ToString("dd/MM/yyyy HH:mm", vi);
-    string RoleClass(string role) => role switch
+    string RoleBadgeClass(string role) => role switch
     {
-        "Admin" => "role-admin",
-        "Staff" => "role-staff",
-        _ => "role-user"
+        "Admin" => "adm-badge-accent",
+        "Staff" => "adm-badge-info",
+        _ => "adm-badge-neutral"
     };
     string RoleLabel(string role) => role switch
     {
@@ -18,486 +22,735 @@
         "Customer" => "Khách hàng",
         _ => Model.RoleOptions.FirstOrDefault(option => option.Name == role)?.DisplayName ?? role
     };
-    var isEditing = Model.AccountForm.Id > 0;
+    var isEditingAccount = Model.AccountForm.Id > 0;
+    var isEditingRole = Model.RoleForm.Id > 0;
+    var isEditingPermission = Model.PermissionForm.Id > 0;
+    var selectedRole = Model.PermissionRoles.FirstOrDefault(role => role.Id == Model.SelectedPermissionRoleId);
+    var selectedUser = Model.PermissionUsers.FirstOrDefault(user => user.Id == Model.SelectedPermissionUserId);
+    var selectedUserIsAdmin = selectedUser?.Role == Model.AdminRole;
+    var permissionModules = Model.PermissionRows
+        .GroupBy(permission => string.IsNullOrWhiteSpace(permission.Module) ? "Khác" : permission.Module)
+        .OrderBy(group => group.Key)
+        .Select(group => new
+        {
+            Name = group.Key,
+            Total = group.Count(),
+            Selected = group.Count(permission => permission.IsSelected),
+            Items = group.ToList()
+        })
+        .ToList();
+    var userExceptions = Model.PermissionRows.Where(permission => permission.UserMode != "Inherit").ToList();
+    var catalogModules = Model.PermissionRows
+        .Select(permission => string.IsNullOrWhiteSpace(permission.Module) ? "Khác" : permission.Module)
+        .Distinct()
+        .OrderBy(name => name)
+        .ToList();
+    var pickerJson = Json.Serialize(Model.PermissionRows.Select(permission => new
+    {
+        id = permission.Id,
+        code = permission.Code,
+        name = permission.DisplayName,
+        module = string.IsNullOrWhiteSpace(permission.Module) ? "Khác" : permission.Module,
+        hasOverride = permission.UserMode != "Inherit"
+    }));
+
+
+    var overridesJson = Json.Serialize(Model.PermissionRows.Where(permission => permission.UserMode != "Inherit").Select(permission => new { id = permission.Id, mode = permission.UserMode == "Grant" ? "Grant" : "Deny", exp = permission.ExpiresAt?.ToString("yyyy-MM-ddTHH:mm") }));    Func<dynamic, object> headerActions = @<div class="adm-row">
+        @if (Model.CanViewManagement)
+        {
+            <a class="adm-btn" asp-controller="Management" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Quản lý cửa hàng</a>
+        }
+    </div>;
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/management.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/system.css" asp-append-version="true" />
-}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Hệ thống",
+    Title = "Quản lý tài khoản & phân quyền",
+    Description = "Quản lý tài khoản, vai trò và quyền nghiệp vụ. Các thay đổi quyền có hiệu lực ở lần yêu cầu tiếp theo.",
+    Actions = headerActions
+})
 
-<div class="management-shell system-shell">
-    <div class="management-wrap">
-        <aside class="management-sidebar">
-            <div class="management-brand">
-                <div class="management-kicker">Module hệ thống</div>
-                <div class="management-title">Quản trị tài khoản</div>
-            </div>
+<div class="adm-system">
+    <div class="adm-tabs" role="tablist">
+        <button type="button" class="adm-tab-btn is-active" data-tab="accounts" role="tab">Tài khoản</button>
+        @if (Model.CanManagePermissions)
+        {
+            <button type="button" class="adm-tab-btn" data-tab="roles" role="tab">Vai trò &amp; quyền</button>
+            <button type="button" class="adm-tab-btn" data-tab="overrides" role="tab">Quyền riêng</button>
+            <button type="button" class="adm-tab-btn" data-tab="catalog" role="tab">Danh mục quyền</button>
+        }
+    </div>
 
-            <nav class="management-nav" aria-label="Điều hướng hệ thống">
-                <a href="#accounts" class="active"><i class="fa-solid fa-users"></i> Tài khoản</a>
-                @if (Model.CanManagePermissions)
-                {
-                    <a href="#permissions"><i class="fa-solid fa-shield-halved"></i> Phân quyền</a>
-                }
-                @if (Model.CanViewManagement)
-                {
-                    <a asp-controller="Management" asp-action="Index"><i class="fa-solid fa-chart-line"></i> Quản lý cửa hàng</a>
-                }
-            </nav>
-        </aside>
-
-        <main class="management-main">
-            <section class="management-hero">
-                <div>
-                    <div class="management-kicker">Hệ thống</div>
-                    <h1>Quản lý tài khoản &amp; phân quyền</h1>
-                    <p>Quản lý tài khoản, vai trò và quyền nghiệp vụ. Các thay đổi quyền có hiệu lực ở lần yêu cầu tiếp theo.</p>
+    @* ===================== TAB: TÀI KHOẢN ===================== *@
+    <section class="adm-tab-panel is-active" id="accounts">
+        <div class="adm-bar">
+            <form class="adm-filter-bar adm-bar-grow" method="get" asp-action="Index">
+                <div class="adm-field adm-bar-grow">
+                    <input class="adm-input" type="search" name="accountSearchValue" value="@Model.AccountSearchValue" placeholder="Tìm theo tên, SĐT, email…" aria-label="Tìm tài khoản" />
                 </div>
-                <div class="management-actions">
-                    @if (Model.CanViewManagement)
-                    {
-                        <a class="admin-btn" asp-controller="Management" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Về quản lý</a>
-                    }
-                    @if (Model.CanCreateUsers)
-                    {
-                        <a class="admin-btn primary" asp-action="Index" asp-fragment="accounts"><i class="fa-solid fa-user-plus"></i> Tài khoản mới</a>
-                    }
-                </div>
-            </section>
-
-            <section class="admin-section" id="accounts">
-                <div class="admin-section-head">
-                    <div class="admin-section-heading-block">
-                        <h2>Tài khoản quản trị</h2>
-                        <p class="admin-section-desc">Danh sách tài khoản có vai trò quản trị, cùng thông tin đăng nhập khu vực quản trị (7127).</p>
-                    </div>
-                </div>
-
-                <form class="system-filter-row" method="get" asp-action="Index">
-                    <input type="hidden" name="roleSearchValue" value="@Model.RoleSearchValue" />
-                    <input type="hidden" name="roleFilter" value="@Model.RoleFilter" />
-                    <input class="admin-input" type="search" name="accountSearchValue" value="@Model.AccountSearchValue" placeholder="Tìm theo tên, SĐT, email..." />
-                    <select class="admin-select" name="accountRoleFilter">
+                <div class="adm-field">
+                    <select class="adm-select" name="accountRoleFilter" aria-label="Lọc vai trò">
                         <option value="" selected="@Model.IsAccountFilterAll">Tất cả vai trò</option>
                         @foreach (var role in Model.RoleOptions)
                         {
                             <option value="@role.Name" selected="@(Model.AccountRoleFilter == role.Name)">@role.DisplayName</option>
                         }
                     </select>
-                    <button class="admin-btn primary" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
-                    <a class="admin-btn" asp-action="Index" asp-fragment="accounts">Xóa lọc</a>
-                </form>
-
-                <div class="system-grid">
-                    @if ((isEditing && Model.CanEditUsers) || (!isEditing && Model.CanCreateUsers))
-                    {
-                    <div class="system-panel">
-                        <div class="system-panel-head">
-                            <strong>@(isEditing ? "Chỉnh sửa tài khoản" : "Thêm tài khoản mới")</strong>
-                            @if (isEditing && Model.CanCreateUsers)
-                            {
-                                <a class="admin-btn" asp-action="Index" asp-fragment="accounts">Tạo mới</a>
-                            }
-                        </div>
-
-                        <form method="post" asp-action="SaveAccount" class="system-form">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" asp-for="AccountForm.Id" />
-
-                            @if (!ViewData.ModelState.IsValid)
-                            {
-                                <div class="system-toast error">
-                                    @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-                                    {
-                                        <div>@error.ErrorMessage</div>
-                                    }
-                                </div>
-                            }
-
-                            <label class="system-field">
-                                <span>Họ tên</span>
-                                <input class="admin-input" asp-for="AccountForm.CustomerName" required maxlength="120" />
-                            </label>
-
-                            <label class="system-field">
-                                <span>Số điện thoại (đăng nhập)</span>
-                                <input class="admin-input" asp-for="AccountForm.Phone" required maxlength="20" />
-                            </label>
-
-                            <label class="system-field">
-                                <span>Email</span>
-                                <input class="admin-input" asp-for="AccountForm.Email" type="email" maxlength="120" />
-                            </label>
-
-                            <label class="system-field">
-                                <span>Địa chỉ</span>
-                                <input class="admin-input" asp-for="AccountForm.Address" maxlength="200" />
-                            </label>
-
-                            <label class="system-field">
-                                <span>Vai trò</span>
-                                <select class="admin-select" asp-for="AccountForm.Role">
-                                    @foreach (var role in Model.RoleOptions)
-                                    {
-                                        <option value="@role.Name">@role.DisplayName</option>
-                                    }
-                                </select>
-                            </label>
-
-                            @if (!isEditing)
-                            {
-                                <label class="system-field">
-                                    <span>Mật khẩu</span>
-                                    <input class="admin-input" asp-for="AccountForm.Password" type="password" required minlength="3" />
-                                </label>
-                            }
-
-                            <button class="admin-btn success" type="submit">
-                                <i class="fa-solid fa-floppy-disk"></i>
-                                @(isEditing ? "Lưu thay đổi" : "Tạo tài khoản")
-                            </button>
-                        </form>
-
-                        @if (isEditing && Model.CanResetPasswords)
-                        {
-                            <form method="post" asp-action="ResetPassword" class="system-reset-form">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="accountId" value="@Model.AccountForm.Id" />
-                                <label class="system-field">
-                                    <span>Đặt lại mật khẩu</span>
-                                    <input class="admin-input" type="password" name="newPassword" required minlength="3" placeholder="Mật khẩu mới" />
-                                </label>
-                                <button class="admin-btn" type="submit"><i class="fa-solid fa-key"></i> Đặt lại</button>
-                            </form>
-                        }
-                    </div>
-                    }
-
-                    <div class="system-panel system-panel-wide">
-                        <div class="table-wrap">
-                            <table class="admin-table">
-                                <thead>
-                                    <tr>
-                                        <th>Họ tên</th>
-                                        <th>SĐT</th>
-                                        <th>Vai trò</th>
-                                        <th>Ngày tạo</th>
-                                        <th></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @if (Model.BackofficeAccounts.Any())
-                                    {
-                                        foreach (var account in Model.BackofficeAccounts)
-                                        {
-                                            <tr class="@(Model.EditAccountId == account.Id ? "product-row-highlight" : null)">
-                                                <td>
-                                                    <strong>@account.CustomerName</strong>
-                                                    @if (account.IsCurrentUser)
-                                                    {
-                                                        <span class="status-badge status-ready">Bạn</span>
-                                                    }
-                                                    @if (!string.IsNullOrWhiteSpace(account.Email))
-                                                    {
-                                                        <div class="item-meta">@account.Email</div>
-                                                    }
-                                                </td>
-                                                <td>@account.Phone</td>
-                                                <td><span class="role-badge @RoleClass(account.Role)">@RoleLabel(account.Role)</span></td>
-                                                <td>@FormatDate(account.CreatedTime)</td>
-                                                <td>
-                                                    @if (Model.CanEditUsers)
-                                                    {
-                                                        <a class="admin-btn" asp-action="Index" asp-route-editAccountId="@account.Id" asp-fragment="accounts">Sửa</a>
-                                                    }
-                                                </td>
-                                            </tr>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <tr>
-                                            <td colspan="5">Chưa có tài khoản quản trị nào phù hợp bộ lọc.</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
                 </div>
-            </section>
-
-            <section class="admin-section" id="permissions">
-                <div class="admin-section-head">
-                    <div class="admin-section-heading-block">
-                        <h2>Phân quyền</h2>
-                        <p class="admin-section-desc">Ma trận quyền theo vai trò và gán vai trò cho từng tài khoản trong hệ thống.</p>
-                    </div>
+                <div class="adm-filter-actions">
+                    <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a class="adm-btn adm-btn-ghost" asp-action="Index" asp-fragment="accounts">Xóa lọc</a>
                 </div>
-
-                @if (Model.CanManagePermissions)
-                {
-                    <div class="system-grid system-admin-grid">
-                        <div class="system-panel">
-                            <div class="system-panel-head"><strong>Tạo vai trò</strong></div>
-                            <form method="post" asp-action="SaveRole" class="system-form">
-                                @Html.AntiForgeryToken()
-                                <label class="system-field"><span>Mã vai trò</span><input class="admin-input" name="Name" required maxlength="50" placeholder="Ví dụ: WarehouseStaff" /></label>
-                                <label class="system-field"><span>Tên hiển thị</span><input class="admin-input" name="DisplayName" required maxlength="100" /></label>
-                                <label class="system-field"><span>Mô tả</span><textarea class="admin-input" name="Description" maxlength="500" rows="2"></textarea></label>
-                                <button class="admin-btn success" type="submit">Tạo vai trò</button>
-                            </form>
-                        </div>
-                        <div class="system-panel system-panel-wide">
-                            <div class="system-panel-head"><strong>Vai trò hiện có</strong></div>
-                            <div class="system-role-admin-list">
-                                @foreach (var role in Model.PermissionRoles)
+            </form>
+            @if (Model.CanCreateUsers || (isEditingAccount && Model.CanEditUsers))
+            {
+                if (isEditingAccount)
                                 {
-                                    <div class="system-role-admin-row">
-                                        <form method="post" asp-action="SaveRole" class="system-role-edit-form">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="Id" value="@role.Id" />
-                                            <label class="system-field"><span>Mã</span><input class="admin-input" name="Name" value="@role.Name" readonly required maxlength="50" /></label>
-                                            <label class="system-field"><span>Tên hiển thị</span><input class="admin-input" name="DisplayName" value="@role.DisplayName" required maxlength="100" /></label>
-                                            <label class="system-field"><span>Mô tả</span><input class="admin-input" name="Description" value="@role.Description" maxlength="500" /></label>
-                                            <span class="item-meta">@role.UserCount tài khoản @(role.IsSystem ? "· hệ thống" : "")</span>
-                                            <button class="admin-btn" type="submit">Lưu</button>
-                                        </form>
-                                        @if (!role.IsSystem)
-                                        {
-                                            <form method="post" asp-action="DeleteRole" onsubmit="return confirm('Xóa vai trò này?')">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="roleId" value="@role.Id" />
-                                                <button class="admin-btn" type="submit">Xóa</button>
-                                            </form>
-                                        }
-                                    </div>
+                                    <a class="adm-btn adm-btn-primary" asp-action="Index" asp-fragment="accounts">+ Tài khoản mới</a>
                                 }
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="system-panel system-permission-panel">
-                        <div class="system-panel-head"><strong>Gán quyền cho vai trò</strong></div>
-                        <form class="system-filter-row" method="get" asp-action="Index">
-                            <input type="hidden" name="accountSearchValue" value="@Model.AccountSearchValue" />
-                            <input type="hidden" name="accountRoleFilter" value="@Model.AccountRoleFilter" />
-                            <select class="admin-select" name="permissionRoleId" onchange="this.form.submit()">
-                                @foreach (var role in Model.PermissionRoles)
+                                else
                                 {
-                                    <option value="@role.Id" selected="@(Model.SelectedPermissionRoleId == role.Id)">@role.DisplayName (@role.Name)</option>
+                                    <button type="button" class="adm-btn adm-btn-primary" data-open="dlg-account">+ Tài khoản mới</button>
                                 }
-                            </select>
-                            <noscript><button class="admin-btn" type="submit">Chọn</button></noscript>
-                        </form>
-                        @if (Model.PermissionRoles.FirstOrDefault(role => role.Id == Model.SelectedPermissionRoleId)?.Name == Model.AdminRole)
-                        {
-                            <p class="admin-section-desc">Admin luôn có toàn quyền theo cấu hình hệ thống. Không thể thu hẹp quyền Admin ở đây.</p>
-                        }
-                        else if (Model.SelectedPermissionRoleId.HasValue)
-                        {
-                            <form method="post" asp-action="SaveRolePermissions">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="roleId" value="@Model.SelectedPermissionRoleId" />
-                                <div class="system-permission-groups">
-                                    @foreach (var module in Model.PermissionRows.GroupBy(permission => permission.Module ?? "Khác"))
-                                    {
-                                        <fieldset class="system-permission-module">
-                                            <legend>@module.Key</legend>
-                                            @foreach (var permission in module)
-                                            {
-                                                <label class="system-permission-option">
-                                                    <input type="checkbox" name="permissionIds" value="@permission.Id" checked="@permission.IsSelected" />
-                                                    <span><strong>@permission.DisplayName</strong><code>@permission.Code</code><small>@permission.Description</small></span>
-                                                </label>
-                                            }
-                                        </fieldset>
-                                    }
-                                </div>
-                                <button class="admin-btn primary" type="submit">Lưu quyền vai trò</button>
-                            </form>
-                        }
-                    </div>
+            }
+        </div>
 
-                    <div class="system-panel system-user-permission-panel">
-                        <div class="system-panel-head"><strong>Quyền riêng cho tài khoản</strong></div>
-                        <form class="system-filter-row" method="get" asp-action="Index">
-                            <select class="admin-select" name="permissionUserId" onchange="this.form.submit()">
-                                @foreach (var user in Model.PermissionUsers)
-                                {
-                                    <option value="@user.Id" selected="@(Model.SelectedPermissionUserId == user.Id)">@user.Label (@RoleLabel(user.Role))</option>
-                                }
-                            </select>
-                            <noscript><button class="admin-btn" type="submit">Chọn</button></noscript>
-                        </form>
-                        @if (Model.PermissionUsers.FirstOrDefault(user => user.Id == Model.SelectedPermissionUserId)?.Role == Model.AdminRole)
+        <div class="adm-card">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Họ tên</th>
+                            <th>SĐT</th>
+                            <th>Vai trò</th>
+                            <th>Ngày tạo</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.BackofficeAccounts.Any())
                         {
-                            <p class="admin-section-desc">Admin luôn có toàn quyền theo cấu hình hệ thống, nên không có quyền riêng để ghi đè.</p>
-                        }
-                        else if (Model.SelectedPermissionUserId.HasValue)
-                        {
-                            <form method="post" asp-action="SaveUserPermissions">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="userId" value="@Model.SelectedPermissionUserId" />
-                                <div class="table-wrap">
-                                    <table class="admin-table">
-                                        <thead><tr><th>Quyền</th><th>Quyền riêng</th><th>Hết hạn</th></tr></thead>
-                                        <tbody>
-                                            @for (var index = 0; index < Model.PermissionRows.Count; index++)
-                                            {
-                                                var permission = Model.PermissionRows[index];
-                                                <tr>
-                                                    <td><strong>@permission.DisplayName</strong><div class="item-meta"><code>@permission.Code</code> · @permission.Module</div></td>
-                                                    <td>
-                                                        <input type="hidden" name="permissions[@index].PermissionId" value="@permission.Id" />
-                                                        <select class="admin-select" name="permissions[@index].Mode">
-                                                            <option value="Inherit" selected="@(permission.UserMode == "Inherit")">Theo vai trò</option>
-                                                            <option value="Grant" selected="@(permission.UserMode == "Grant")">Cấp riêng</option>
-                                                            <option value="Deny" selected="@(permission.UserMode == "Deny")">Thu hồi riêng</option>
-                                                        </select>
-                                                    </td>
-                                                    <td><input class="admin-input" type="datetime-local" name="permissions[@index].ExpiresAt" value="@(permission.ExpiresAt?.ToString("yyyy-MM-ddTHH:mm"))" /></td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <button class="admin-btn primary" type="submit">Lưu quyền tài khoản</button>
-                            </form>
-                        }
-                    </div>
-
-                    <div class="system-grid system-admin-grid" id="permission-catalog">
-                        <div class="system-panel">
-                            <div class="system-panel-head"><strong>Thêm quyền mới</strong></div>
-                            <form method="post" asp-action="SavePermission" class="system-form">
-                                @Html.AntiForgeryToken()
-                                <label class="system-field"><span>Mã quyền</span><input class="admin-input" name="Code" required maxlength="100" placeholder="view_example" /></label>
-                                <label class="system-field"><span>Tên hiển thị</span><input class="admin-input" name="DisplayName" required maxlength="100" /></label>
-                                <label class="system-field"><span>Module</span><input class="admin-input" name="Module" maxlength="50" /></label>
-                                <label class="system-field"><span>Mô tả</span><textarea class="admin-input" name="Description" maxlength="500" rows="2"></textarea></label>
-                                <button class="admin-btn success" type="submit">Thêm quyền</button>
-                            </form>
-                        </div>
-                        <div class="system-panel system-panel-wide">
-                            <div class="system-panel-head"><strong>Danh mục quyền nghiệp vụ</strong></div>
-                            <p class="admin-section-desc">Quyền mới chỉ có tác dụng khi được gắn với một trang hoặc thao tác trong ứng dụng.</p>
-                            <div class="system-permission-catalog">
-                                @foreach (var permission in Model.PermissionRows)
-                                {
-                                    <div class="system-permission-catalog-row">
-                                        <form method="post" asp-action="SavePermission" class="system-permission-edit-form">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="Id" value="@permission.Id" />
-                                            <label class="system-field"><span>Mã</span><input class="admin-input" name="Code" value="@permission.Code" readonly required maxlength="100" /></label>
-                                            <label class="system-field"><span>Tên hiển thị</span><input class="admin-input" name="DisplayName" value="@permission.DisplayName" required maxlength="100" /></label>
-                                            <label class="system-field"><span>Module</span><input class="admin-input" name="Module" value="@permission.Module" maxlength="50" /></label>
-                                            <label class="system-field"><span>Mô tả</span><input class="admin-input" name="Description" value="@permission.Description" maxlength="500" /></label>
-                                            <button class="admin-btn" type="submit">Lưu</button>
-                                        </form>
-                                        @if (!permission.IsApplicationPermission)
-                                        {
-                                            <form method="post" asp-action="DeletePermission" onsubmit="return confirm('Xóa quyền này?')">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="permissionId" value="@permission.Id" />
-                                                <button class="admin-btn" type="submit">Xóa</button>
-                                            </form>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                }
-
-                @if (Model.CanManagePermissions)
-                {
-                <form class="system-filter-row" method="get" asp-action="Index">
-                    <input type="hidden" name="accountSearchValue" value="@Model.AccountSearchValue" />
-                    <input type="hidden" name="accountRoleFilter" value="@Model.AccountRoleFilter" />
-                    <input type="hidden" name="editAccountId" value="@Model.EditAccountId" />
-                    <input class="admin-input" type="search" name="roleSearchValue" value="@Model.RoleSearchValue" placeholder="Tìm tài khoản để gán quyền..." />
-                    <select class="admin-select" name="roleFilter">
-                        <option value="" selected="@Model.IsFilterAll">Tất cả vai trò</option>
-                        @foreach (var role in Model.RoleOptions)
-                        {
-                            <option value="@role.Name" selected="@(Model.RoleFilter == role.Name)">@role.DisplayName</option>
-                        }
-                    </select>
-                    <button class="admin-btn primary" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
-                </form>
-
-                <div class="table-wrap">
-                    <table class="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Họ tên</th>
-                                <th>SĐT</th>
-                                <th>Vai trò hiện tại</th>
-                                <th>Gán vai trò</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (Model.RoleAccounts.Any())
+                            foreach (var account in Model.BackofficeAccounts)
                             {
-                                foreach (var account in Model.RoleAccounts)
-                                {
-                                    <tr>
-                                        <td>
-                                            <strong>@account.CustomerName</strong>
-                                            @if (account.IsCurrentUser)
-                                            {
-                                                <span class="status-badge status-ready">Bạn</span>
-                                            }
-                                        </td>
-                                        <td>@account.Phone</td>
-                                        <td><span class="role-badge @RoleClass(account.Role)">@RoleLabel(account.Role)</span></td>
-                                        <td>
-                                            <form method="post" asp-action="UpdateRole" class="system-role-form">
+                                <tr>
+                                    <td>
+                                        <strong>@account.CustomerName</strong>
+                                        @if (account.IsCurrentUser)
+                                        {
+                                            <span class="adm-badge adm-badge-success">Bạn</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(account.Email))
+                                        {
+                                            <div class="adm-text-muted adm-text-xs">@account.Email</div>
+                                        }
+                                    </td>
+                                    <td>@account.Phone</td>
+                                    <td>
+                                        @if (Model.CanManagePermissions)
+                                        {
+                                            <form method="post" asp-action="UpdateRole" class="adm-inline-form">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="accountId" value="@account.Id" />
-                                                <select class="admin-select" name="role">
+                                                <select class="adm-select" name="role" aria-label="Vai trò của @account.CustomerName" onchange="this.form.submit()">
                                                     @foreach (var role in Model.RoleOptions)
                                                     {
                                                         <option value="@role.Name" selected="@(account.Role == role.Name)">@role.DisplayName</option>
                                                     }
                                                 </select>
-                                                <button class="admin-btn success" type="submit">Cập nhật</button>
+                                                <noscript><button class="adm-btn adm-btn-sm" type="submit">Cập nhật</button></noscript>
                                             </form>
-                                        </td>
-                                    </tr>
-                                }
+                                        }
+                                        else
+                                        {
+                                            <span class="adm-badge @RoleBadgeClass(account.Role)">@RoleLabel(account.Role)</span>
+                                        }
+                                    </td>
+                                    <td class="adm-text-muted adm-text-xs">@FormatDate(account.CreatedTime)</td>
+                                    <td>
+                                        @if (Model.CanEditUsers)
+                                        {
+                                            <a class="adm-btn adm-btn-sm" asp-action="Index" asp-route-editAccountId="@account.Id" asp-fragment="accounts">Sửa</a>
+                                        }
+                                    </td>
+                                </tr>
                             }
-                            else
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (!Model.BackofficeAccounts.Any())
+            {
+                <div class="adm-empty">Không có tài khoản khớp bộ lọc.</div>
+            }
+        </div>
+    </section>
+
+    @if (Model.CanManagePermissions)
+    {
+        @* ===================== TAB: VAI TRÒ & QUYỀN ===================== *@
+        <section class="adm-tab-panel" id="roles">
+            <div class="adm-split">
+                <div class="adm-card adm-rolepick">
+                    <div class="adm-rolepick-list">
+                        @foreach (var role in Model.PermissionRoles)
+                        {
+                            var isSelectedRole = role.Id == Model.SelectedPermissionRoleId;
+                            <div class="adm-rolepick-item @(isSelectedRole ? "is-active" : null)">
+                                <a class="adm-rolepick-link" asp-action="Index" asp-route-permissionRoleId="@role.Id" asp-fragment="roles">
+                                    <strong>@role.DisplayName</strong>
+                                    <span class="adm-text-muted">@role.Name · @role.UserCount tài khoản</span>
+                                </a>
+                                <div class="adm-rolepick-actions">
+                                    <a href="?editRoleId=@role.Id#roles" data-open="dlg-role">Sửa</a>
+                                    @if (!role.IsSystem)
+                                    {
+                                        <form method="post" asp-action="DeleteRole" data-confirm="Xóa vai trò @role.DisplayName?">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="roleId" value="@role.Id" />
+                                            <button class="adm-link-danger" type="submit">Xóa</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="adm-rolepick-foot">
+                        Tạo vai trò mới:
+@if (isEditingRole)
+                {
+                    <a class="adm-btn adm-btn-sm" asp-action="Index" asp-route-permissionRoleId="@Model.SelectedPermissionRoleId" asp-fragment="roles">+ Vai trò</a>
+                }
+                else
+                {
+                    <button type="button" class="adm-btn adm-btn-sm" data-open="dlg-role">+ Vai trò</button>
+                }
+                    </div>
+                </div>
+
+                <div class="adm-card">
+                    @if (selectedRole?.Name == Model.AdminRole)
+                    {
+                        <div class="adm-card-body">
+                            <p class="adm-text-muted adm-text-xs">Admin luôn có toàn quyền theo cấu hình hệ thống. Không thể thu hẹp quyền Admin ở đây.</p>
+                        </div>
+                    }
+                    else if (Model.SelectedPermissionRoleId.HasValue)
+                    {
+                        <form method="post" asp-action="SaveRolePermissions">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="roleId" value="@Model.SelectedPermissionRoleId" />
+                            <div class="adm-perm-search">
+                                <input class="adm-input" type="search" id="permSearch" placeholder="Tìm quyền theo tên hoặc mã…" aria-label="Tìm quyền" />
+                                <button type="button" class="adm-btn adm-btn-sm" id="permExpand">Mở hết</button>
+                                <button type="button" class="adm-btn adm-btn-sm" id="permCollapse">Thu hết</button>
+                            </div>
+                            <div class="adm-perm-modules" id="permModules">
+                                @foreach (var module in permissionModules)
+                                {
+                                    <details class="adm-mod" open="@(module.Selected > 0 && module.Selected < module.Total)">
+                                        <summary>
+                                            <b>@module.Name</b>
+                                            <span class="adm-mod-count @(module.Selected == module.Total ? "is-full" : null)">@module.Selected/@module.Total</span>
+                                            <label class="adm-mod-all" onclick="event.stopPropagation()">
+                                                <input type="checkbox" data-mod-all="@module.Name" checked="@(module.Selected == module.Total && module.Total > 0)" /> Tất cả
+                                            </label>
+                                        </summary>
+                                        <div class="adm-perm-grid">
+                                            @foreach (var permission in module.Items)
+                                            {
+                                                <label class="adm-perm-option" data-search="@((permission.Code + " " + permission.DisplayName).ToLowerInvariant())">
+                                                    <input type="checkbox" name="permissionIds" value="@permission.Id" checked="@permission.IsSelected" />
+                                                    <span><strong>@permission.DisplayName</strong><code>@permission.Code</code></span>
+                                                </label>
+                                            }
+                                        </div>
+                                    </details>
+                                }
+                            </div>
+                            <div class="adm-card-foot adm-perm-foot">
+                                <span class="adm-text-muted adm-text-xs">Đã chọn <b id="permChecked">0</b>/<span id="permTotal">0</span> quyền cho “@selectedRole?.DisplayName”</span>
+                                <button class="adm-btn adm-btn-primary" type="submit">Lưu quyền vai trò</button>
+                            </div>
+                        </form>
+                    }
+                </div>
+            </div>
+        </section>
+
+        @* ===================== TAB: QUYỀN RIÊNG ===================== *@
+        <section class="adm-tab-panel" id="overrides">
+            <div class="adm-bar">
+                <form class="adm-filter-bar adm-bar-grow" method="get" asp-action="Index">
+                    <div class="adm-field">
+                        <label class="adm-label">Tài khoản</label>
+                        <select class="adm-select" name="permissionUserId" onchange="this.form.submit()">
+                            @foreach (var user in Model.PermissionUsers)
                             {
-                                <tr>
-                                    <td colspan="4">Không tìm thấy tài khoản phù hợp.</td>
+                                <option value="@user.Id" selected="@(Model.SelectedPermissionUserId == user.Id)">@user.Label (@RoleLabel(user.Role))</option>
+                            }
+                        </select>
+                    </div>
+                    <noscript><button class="adm-btn" type="submit">Chọn</button></noscript>
+                </form>
+                @if (!selectedUserIsAdmin)
+                {
+                    <button type="button" class="adm-btn adm-btn-primary" data-open="dlg-override">+ Thêm ngoại lệ</button>
+                }
+            </div>
+
+            <div class="adm-note">Chỉ hiển thị các quyền được <b>cấp riêng</b> hoặc <b>thu hồi riêng</b>. Mọi quyền còn lại theo vai trò.</div>
+
+            @if (selectedUserIsAdmin)
+            {
+                <p class="adm-text-muted adm-text-xs">Admin luôn có toàn quyền theo cấu hình hệ thống, nên không có quyền riêng để ghi đè.</p>
+            }
+            else if (Model.SelectedPermissionUserId.HasValue)
+            {
+                <div class="adm-card">
+                    @if (userExceptions.Any())
+                    {
+                        <div class="adm-table-wrap">
+                            <table class="adm-table">
+                                <thead>
+                                    <tr>
+                                        <th>Quyền</th>
+                                        <th>Chế độ</th>
+                                        <th>Hết hạn</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var permission in userExceptions)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@permission.DisplayName</strong>
+                                                <div class="adm-text-muted adm-text-xs"><code>@permission.Code</code> · @permission.Module</div>
+                                            </td>
+                                            <td>
+                                                @if (permission.UserMode == "Grant")
+                                                {
+                                                    <span class="adm-badge adm-badge-success">Cấp riêng</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="adm-badge adm-badge-danger">Thu hồi riêng</span>
+                                                }
+                                            </td>
+                                            <td class="adm-text-muted adm-text-xs">@(permission.ExpiresAt?.ToString("dd/MM/yyyy HH:mm", vi) ?? "Không hết hạn")</td>
+                                            <td>
+                                                <form method="post" asp-action="RemoveUserPermission" data-confirm="Gỡ ngoại lệ quyền này?">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="userId" value="@Model.SelectedPermissionUserId" />
+                                                    <input type="hidden" name="permissionId" value="@permission.Id" />
+                                                    <button class="adm-btn adm-btn-sm adm-btn-danger" type="submit">Gỡ</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="adm-empty">Tài khoản này chưa có ngoại lệ nào, mọi quyền theo vai trò.</div>
+                    }
+                </div>
+            }
+        </section>
+
+        @* ===================== TAB: DANH MỤC QUYỀN ===================== *@
+        <section class="adm-tab-panel" id="catalog">
+            <div class="adm-bar">
+                <div class="adm-bar-grow"><input class="adm-input" type="search" id="catSearch" placeholder="Tìm mã hoặc tên quyền…" aria-label="Tìm trong danh mục" /></div>
+                <select class="adm-select" id="catModule" aria-label="Lọc module">
+                    <option value="">Tất cả module</option>
+                    @foreach (var module in catalogModules)
+                    {
+                        <option value="@module">@module</option>
+                    }
+                </select>
+@if (isEditingPermission)
+                {
+                    <a class="adm-btn adm-btn-primary" asp-action="Index" asp-fragment="catalog">+ Thêm quyền</a>
+                }
+                else
+                {
+                    <button type="button" class="adm-btn adm-btn-primary" data-open="dlg-permission">+ Thêm quyền</button>
+                }
+            </div>
+
+            <div class="adm-card">
+                <div class="adm-table-wrap">
+                    <table class="adm-table" id="catTable">
+                        <thead>
+                            <tr>
+                                <th>Mã</th>
+                                <th>Tên hiển thị</th>
+                                <th>Module</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var permission in Model.PermissionRows)
+                            {
+                                var moduleName = string.IsNullOrWhiteSpace(permission.Module) ? "Khác" : permission.Module;
+                                <tr data-search="@((permission.Code + " " + permission.DisplayName).ToLowerInvariant())" data-module="@moduleName">
+                                    <td><code>@permission.Code</code></td>
+                                    <td>@permission.DisplayName</td>
+                                    <td class="adm-text-muted">@moduleName</td>
+                                    <td>
+                                        <span class="adm-row">
+                                            <a class="adm-btn adm-btn-sm" asp-action="Index" asp-route-editPermissionId="@permission.Id" asp-fragment="catalog">Sửa</a>
+                                            @if (!permission.IsApplicationPermission)
+                                            {
+                                                <form method="post" asp-action="DeletePermission" data-confirm="Xóa quyền @permission.DisplayName?">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="permissionId" value="@permission.Id" />
+                                                    <button class="adm-btn adm-btn-danger adm-btn-sm" type="submit">Xóa</button>
+                                                </form>
+                                            }
+                                        </span>
+                                    </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                }
-            </section>
-        </main>
-    </div>
+                <div class="adm-empty adm-empty-hide" id="catEmpty">Không tìm thấy quyền nào.</div>
+            </div>
+        </section>
+    }
 </div>
+
+@* ===================== DIALOGS ===================== *@
+@if (Model.CanCreateUsers || Model.CanEditUsers)
+{
+<dialog class="adm-dialog" id="dlg-account" @(isEditingAccount ? "data-auto" : "")>
+    <form method="post" asp-action="SaveAccount">
+        @Html.AntiForgeryToken()
+        <h2 class="adm-dialog-title">@(isEditingAccount ? "Chỉnh sửa tài khoản" : "Tài khoản mới")</h2>
+        <input type="hidden" asp-for="AccountForm.Id" />
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="adm-alert adm-alert-danger">
+                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                {
+                    <div>@error.ErrorMessage</div>
+                }
+            </div>
+        }
+        <label class="adm-dialog-field">Họ tên
+            <input class="adm-input" asp-for="AccountForm.CustomerName" required maxlength="120" />
+        </label>
+        <label class="adm-dialog-field">Số điện thoại (đăng nhập)
+            <input class="adm-input" asp-for="AccountForm.Phone" required maxlength="20" />
+        </label>
+        <label class="adm-dialog-field">Email
+            <input class="adm-input" asp-for="AccountForm.Email" type="email" maxlength="120" />
+        </label>
+        <label class="adm-dialog-field">Địa chỉ
+            <input class="adm-input" asp-for="AccountForm.Address" maxlength="200" />
+        </label>
+        <label class="adm-dialog-field">Vai trò
+            <select class="adm-select" asp-for="AccountForm.Role">
+                @foreach (var role in Model.RoleOptions)
+                {
+                    <option value="@role.Name">@role.DisplayName</option>
+                }
+            </select>
+        </label>
+        @if (!isEditingAccount)
+        {
+            <label class="adm-dialog-field">Mật khẩu
+                <input class="adm-input" asp-for="AccountForm.Password" type="password" required minlength="3" />
+            </label>
+        }
+        <div class="adm-dialog-actions">
+            <button class="adm-btn" type="button" data-close>Hủy</button>
+            <button class="adm-btn adm-btn-primary" type="submit">@(isEditingAccount ? "Lưu thay đổi" : "Tạo tài khoản")</button>
+        </div>
+    </form>
+    @if (isEditingAccount && Model.CanResetPasswords)
+    {
+        <form method="post" asp-action="ResetPassword" class="adm-dialog-subform">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="accountId" value="@Model.AccountForm.Id" />
+            <label class="adm-dialog-field">Đặt lại mật khẩu
+                <input class="adm-input" type="password" name="newPassword" required minlength="3" placeholder="Mật khẩu mới" />
+            </label>
+            <div class="adm-dialog-actions">
+                <button class="adm-btn" type="submit">@await Html.PartialAsync("Admin/_Icon", "key") Đặt lại</button>
+            </div>
+        </form>
+    }
+</dialog>
+}
+
+@if (Model.CanManagePermissions)
+{
+    <dialog class="adm-dialog" id="dlg-role" @(isEditingRole ? "data-auto" : "")>
+        <form method="post" asp-action="SaveRole">
+            @Html.AntiForgeryToken()
+            <h2 class="adm-dialog-title">@(isEditingRole ? "Sửa vai trò" : "Tạo vai trò")</h2>
+            <input type="hidden" name="Id" value="@Model.RoleForm.Id" />
+            <label class="adm-dialog-field">Mã vai trò
+                <input class="adm-input" name="Name" value="@Model.RoleForm.Name" required maxlength="50" placeholder="Ví dụ: WarehouseStaff" @(isEditingRole ? "readonly" : "") />
+            </label>
+            <label class="adm-dialog-field">Tên hiển thị
+                <input class="adm-input" name="DisplayName" value="@Model.RoleForm.DisplayName" required maxlength="100" />
+            </label>
+            <label class="adm-dialog-field">Mô tả
+                <input class="adm-input" name="Description" value="@Model.RoleForm.Description" maxlength="500" />
+            </label>
+            <div class="adm-dialog-actions">
+                <button class="adm-btn" type="button" data-close>Hủy</button>
+                <button class="adm-btn adm-btn-primary" type="submit">@(isEditingRole ? "Lưu" : "Tạo vai trò")</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="adm-dialog" id="dlg-override">
+        <form method="post" asp-action="SaveUserPermissions" id="frm-override">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="userId" value="@Model.SelectedPermissionUserId" />
+            <h2 class="adm-dialog-title">Thêm ngoại lệ quyền</h2>
+            <div class="adm-dialog-field">
+                <span class="adm-label">Quyền</span>
+                <input class="adm-input" type="search" id="ovSearch" placeholder="Gõ tên hoặc mã quyền để tìm…" aria-label="Tìm quyền" />
+                <div class="adm-picker" id="ovPicker"></div>
+                <div class="adm-picker-bar">
+                    <span id="ovSelected">Chưa chọn quyền nào</span>
+                    <span class="adm-row">
+                        <button type="button" class="adm-btn adm-btn-sm" id="ovAll">Chọn hết kết quả</button>
+                        <button type="button" class="adm-btn adm-btn-sm" id="ovClear">Bỏ chọn hết</button>
+                    </span>
+                </div>
+            </div>
+            <label class="adm-dialog-field">Chế độ
+                <select class="adm-select" id="ovMode">
+                    <option value="Grant">Cấp riêng</option>
+                    <option value="Deny">Thu hồi riêng</option>
+                </select>
+            </label>
+            <label class="adm-dialog-field">Hết hạn (tùy chọn, áp dụng cho tất cả quyền đã chọn)
+                <input class="adm-input" type="datetime-local" id="ovExpires" />
+            </label>
+            <div class="adm-dialog-actions">
+                <button class="adm-btn" type="button" data-close>Hủy</button>
+                <button class="adm-btn adm-btn-primary" type="submit" id="ovSubmit" disabled>Thêm ngoại lệ</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="adm-dialog" id="dlg-permission" @(isEditingPermission ? "data-auto" : "")>
+        <form method="post" asp-action="SavePermission">
+            @Html.AntiForgeryToken()
+            <h2 class="adm-dialog-title">@(isEditingPermission ? "Sửa quyền" : "Thêm quyền mới")</h2>
+            <input type="hidden" name="Id" value="@Model.PermissionForm.Id" />
+            <label class="adm-dialog-field">Mã quyền
+                <input class="adm-input" name="Code" id="pfCode" value="@Model.PermissionForm.Code" required maxlength="100" placeholder="view_example" @(isEditingPermission ? "readonly" : "") />
+            </label>
+            <label class="adm-dialog-field">Tên hiển thị
+                <input class="adm-input" name="DisplayName" value="@Model.PermissionForm.DisplayName" required maxlength="100" />
+            </label>
+            <label class="adm-dialog-field">Module
+                <input class="adm-input" name="Module" value="@Model.PermissionForm.Module" maxlength="50" />
+            </label>
+            <label class="adm-dialog-field">Mô tả
+                <input class="adm-input" name="Description" value="@Model.PermissionForm.Description" maxlength="500" />
+            </label>
+            <div class="adm-dialog-actions">
+                <button class="adm-btn" type="button" data-close>Hủy</button>
+                <button class="adm-btn adm-btn-primary" type="submit">Lưu</button>
+            </div>
+        </form>
+    </dialog>
+}
 
 @section Scripts {
     <script>
-        (function () {
-            var hash = window.location.hash || '#accounts';
-            document.querySelectorAll('.management-nav a[href^="#"]').forEach(function (link) {
-                link.classList.toggle('active', link.getAttribute('href') === hash);
-                link.addEventListener('click', function () {
-                    document.querySelectorAll('.management-nav a[href^="#"]').forEach(function (item) {
-                        item.classList.remove('active');
+    (function () {
+        var TABS = ["accounts", "roles", "overrides", "catalog"];
+        var buttons = Array.prototype.slice.call(document.querySelectorAll(".adm-system .adm-tab-btn"));
+        var panels = Array.prototype.slice.call(document.querySelectorAll(".adm-system .adm-tab-panel"));
+
+        function activate(tab) {
+            if (TABS.indexOf(tab) === -1) tab = "accounts";
+            buttons.forEach(function (b) { b.classList.toggle("is-active", b.dataset.tab === tab); });
+            panels.forEach(function (p) { p.classList.toggle("is-active", p.id === tab); });
+        }
+        function fromHash() { activate(location.hash.replace("#", "")); }
+        buttons.forEach(function (b) {
+            b.addEventListener("click", function () {
+                if (location.hash === "#" + b.dataset.tab) { activate(b.dataset.tab); }
+                else { location.hash = b.dataset.tab; }
+            });
+        });
+        window.addEventListener("hashchange", fromHash);
+        fromHash();
+
+        // Dialogs
+        document.querySelectorAll("[data-open]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var dlg = document.getElementById(btn.dataset.open);
+                if (dlg) dlg.showModal();
+            });
+        });
+        document.querySelectorAll(".adm-dialog [data-close]").forEach(function (btn) {
+            btn.addEventListener("click", function () { btn.closest("dialog").close(); });
+        });
+        document.querySelectorAll(".adm-dialog[data-auto]").forEach(function (dlg) { dlg.showModal(); });
+
+        // Vai trò & quyền: tìm kiếm, chọn tất cả theo module, đếm quyền
+        var permSearch = document.getElementById("permSearch");
+        var permModules = document.getElementById("permModules");
+        var permChecked = document.getElementById("permChecked");
+        var permTotal = document.getElementById("permTotal");
+        if (permModules) {
+            var boxes = Array.prototype.slice.call(permModules.querySelectorAll('input[name="permissionIds"]'));
+            function refreshCount() {
+                var checked = boxes.filter(function (b) { return b.checked; }).length;
+                if (permChecked) permChecked.textContent = checked;
+                if (permTotal) permTotal.textContent = boxes.length;
+            }
+            function applyPermFilter() {
+                var q = (permSearch ? permSearch.value : "").toLowerCase();
+                permModules.querySelectorAll("details.adm-mod").forEach(function (d) {
+                    var visible = 0;
+                    d.querySelectorAll(".adm-perm-option").forEach(function (opt) {
+                        var show = !q || opt.dataset.search.indexOf(q) !== -1;
+                        opt.style.display = show ? "" : "none";
+                        if (show) visible++;
                     });
-                    link.classList.add('active');
+                    d.style.display = visible ? "" : "none";
+                    if (q) d.open = true;
+                });
+                refreshCount();
+            }
+            if (permSearch) permSearch.addEventListener("input", applyPermFilter);
+            permModules.addEventListener("change", function (e) {
+                var all = e.target.closest("[data-mod-all]");
+                if (all) {
+                    all.closest("details").querySelectorAll('input[name="permissionIds"]').forEach(function (b) { b.checked = all.checked; });
+                    refreshCount();
+                } else if (e.target.name === "permissionIds") {
+                    refreshCount();
+                }
+            });
+            var expandBtn = document.getElementById("permExpand");
+            var collapseBtn = document.getElementById("permCollapse");
+            if (expandBtn) expandBtn.addEventListener("click", function () { permModules.querySelectorAll("details.adm-mod").forEach(function (d) { d.open = true; }); });
+            if (collapseBtn) collapseBtn.addEventListener("click", function () { permModules.querySelectorAll("details.adm-mod").forEach(function (d) { d.open = false; }); });
+            refreshCount();
+        }
+
+        // Quyền riêng: bộ chọn quyền dạng picker
+        var ovPicker = document.getElementById("ovPicker");
+        if (ovPicker) {
+            var PERMS = @Html.Raw(pickerJson);
+            var OVERRIDES = @Html.Raw(overridesJson);
+            var ovPick = new Set();
+            var ovSearch = document.getElementById("ovSearch");
+            var ovSelected = document.getElementById("ovSelected");
+            var ovSubmit = document.getElementById("ovSubmit");
+            var ovMode = document.getElementById("ovMode");
+            var ovExpires = document.getElementById("ovExpires");
+            var ovForm = document.getElementById("frm-override");
+
+            function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+            function drawPicker() {
+                var q = (ovSearch ? ovSearch.value : "").toLowerCase();
+                var modules = {};
+                PERMS.forEach(function (p) { (modules[p.module] = modules[p.module] || []).push(p); });
+                var html = "";
+                Object.keys(modules).sort().forEach(function (m) {
+                    var items = modules[m].filter(function (p) { return !q || (p.code + " " + p.name).toLowerCase().indexOf(q) !== -1; });
+                    if (!items.length) return;
+                    html += '<div class="adm-pg"><span>' + esc(m) + '</span><button type="button" class="adm-lnk" data-mod="' + esc(m) + '">Chọn cả nhóm</button></div>';
+                    items.forEach(function (p) {
+                        html += '<button type="button" class="adm-pi" data-id="' + p.id + '" data-mod="' + esc(p.module) + '" ' + (p.hasOverride ? "disabled" : "") + ' aria-pressed="' + ovPick.has(p.id) + '">' +
+                            '<span>' + esc(p.name) + (p.hasOverride ? ' <span class="adm-text-muted">· đã có ngoại lệ</span>' : "") + '</span><code>' + esc(p.code) + '</code></button>';
+                    });
+                });
+                ovPicker.innerHTML = html || '<div class="adm-empty">Không tìm thấy quyền nào.</div>';
+                ovPicker.querySelectorAll(".adm-pi").forEach(function (b) {
+                    b.addEventListener("click", function () {
+                        var id = parseInt(b.dataset.id, 10);
+                        if (ovPick.has(id)) ovPick.delete(id); else ovPick.add(id);
+                        b.setAttribute("aria-pressed", ovPick.has(id));
+                        updateSel();
+                    });
+                });
+                ovPicker.querySelectorAll(".adm-lnk[data-mod]").forEach(function (g) {
+                    g.addEventListener("click", function () {
+                        var bs = Array.prototype.slice.call(ovPicker.querySelectorAll('.adm-pi[data-mod="' + g.dataset.mod + '"]:not(:disabled)'));
+                        var all = bs.length > 0 && bs.every(function (b) { return ovPick.has(parseInt(b.dataset.id, 10)); });
+                        bs.forEach(function (b) {
+                            var id = parseInt(b.dataset.id, 10);
+                            if (all) ovPick.delete(id); else ovPick.add(id);
+                            b.setAttribute("aria-pressed", ovPick.has(id));
+                        });
+                        updateSel();
+                    });
+                });
+            }
+            function updateSel() {
+                var n = ovPick.size;
+                ovSelected.textContent = n ? "Đã chọn " + n + " quyền" : "Chưa chọn quyền nào";
+                ovSubmit.disabled = n === 0;
+                ovSubmit.textContent = n ? "Thêm " + n + " ngoại lệ" : "Thêm ngoại lệ";
+            }
+            document.getElementById("ovClear").addEventListener("click", function () { ovPick.clear(); drawPicker(); updateSel(); });
+            document.getElementById("ovAll").addEventListener("click", function () {
+                ovPicker.querySelectorAll(".adm-pi:not(:disabled)").forEach(function (b) { ovPick.add(parseInt(b.dataset.id, 10)); });
+                drawPicker(); updateSel();
+            });
+            ovSearch.addEventListener("input", drawPicker);
+            ovForm.addEventListener("submit", function () {
+                if (!ovPick.size) { event.preventDefault(); return; }
+                var mode = ovMode.value, exp = ovExpires.value;
+                var i = 0;
+                OVERRIDES.forEach(function (o) {
+                    var h1 = document.createElement("input"); h1.type = "hidden"; h1.name = "permissions[" + i + "].PermissionId"; h1.value = o.id;
+                    var h2 = document.createElement("input"); h2.type = "hidden"; h2.name = "permissions[" + i + "].Mode"; h2.value = o.mode;
+                    var h3 = document.createElement("input"); h3.type = "hidden"; h3.name = "permissions[" + i + "].ExpiresAt"; h3.value = o.exp || "";
+                    ovForm.appendChild(h1); ovForm.appendChild(h2); ovForm.appendChild(h3);
+                    i++;
+                });
+                ovPick.forEach(function (id) {
+                    var h1 = document.createElement("input"); h1.type = "hidden"; h1.name = "permissions[" + i + "].PermissionId"; h1.value = id;
+                    var h2 = document.createElement("input"); h2.type = "hidden"; h2.name = "permissions[" + i + "].Mode"; h2.value = mode;
+                    var h3 = document.createElement("input"); h3.type = "hidden"; h3.name = "permissions[" + i + "].ExpiresAt"; h3.value = exp;
+                    ovForm.appendChild(h1); ovForm.appendChild(h2); ovForm.appendChild(h3);
+                    i++;
                 });
             });
+            drawPicker();
+        }
 
-        })();
+        // Danh mục quyền: lọc theo từ khóa + module
+        var catSearch = document.getElementById("catSearch");
+        var catModule = document.getElementById("catModule");
+        var catTable = document.getElementById("catTable");
+        var catEmpty = document.getElementById("catEmpty");
+        if (catTable) {
+            function applyCatFilter() {
+                var q = (catSearch ? catSearch.value : "").toLowerCase();
+                var m = catModule ? catModule.value : "";
+                var visible = 0;
+                catTable.querySelectorAll("tbody tr").forEach(function (tr) {
+                    var show = (!m || tr.dataset.module === m) && (!q || tr.dataset.search.indexOf(q) !== -1);
+                    tr.style.display = show ? "" : "none";
+                    if (show) visible++;
+                });
+                if (catEmpty) catEmpty.classList.toggle("adm-empty-hide", visible > 0);
+            }
+            if (catSearch) catSearch.addEventListener("input", applyCatFilter);
+            if (catModule) catModule.addEventListener("change", applyCatFilter);
+        }
+    })();
     </script>
 }

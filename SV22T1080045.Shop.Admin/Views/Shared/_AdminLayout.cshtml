@@ -1,0 +1,227 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject SV22T1080045.Shop.BusinessLayers.Interfaces.IDepartmentService DepartmentService
+@using System.Security.Claims
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Admin.Extensions
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.Admin.Ui
+@{
+    Layout = null;
+
+    var currentPage = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentUserName = User.Identity?.Name ?? "Tài khoản";
+    var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+    var roleDisplay = currentUserRole switch
+    {
+        "Admin" => "Quản trị viên",
+        "Staff" => "Nhân viên",
+        _ => "Người dùng"
+    };
+    var storefrontUrl = (Configuration["AppHosts:StorefrontUrl"] ?? "https://localhost:7126").TrimEnd('/');
+
+    bool HasPermission(string permission) => User.HasAnyPermission(permission);
+    bool IsActive(string controller, string action) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(currentPage, action, StringComparison.OrdinalIgnoreCase);
+
+    var dashActive = IsActive("Management", "Index");
+
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 11 ? "Chào buổi sáng" : hour < 13 ? "Chào buổi trưa" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+    var todayLabel = DateTime.Now.ToString("dddd, dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+    var canSeeSystem = HasPermission(PermissionConstants.ManagePermission) || HasPermission(PermissionConstants.ManageSystem) || HasPermission(PermissionConstants.ViewUser);
+
+    // Phòng ban của tài khoản — chỉ hiển thị tên, không quyết định ẩn/hiện menu.
+    var currentUserId = User.GetUserId() ?? 0;
+    var userDepartments = currentUserId > 0
+        ? DepartmentService.GetActiveDepartments(currentUserId)
+        : new List<Department>();
+    var userDepartmentNames = string.Join(", ", userDepartments.Select(d => d.Name));
+
+    // Menu hiển thị theo QUYỀN của tài khoản: mục chỉ hiện khi user có quyền truy cập.
+    bool NavItemAllowed(AdminNavItem item)
+    {
+        if (!User.HasAnyPermission(item.Permissions))
+            return false;
+        return item.PermissionsAnd == null || User.HasAllPermissions(item.PermissionsAnd);
+    }
+
+    bool NavItemActive(AdminNavItem item)
+    {
+        if (item.ActiveControllers?.Contains(currentController, StringComparer.OrdinalIgnoreCase) == true)
+            return true;
+        if (!string.Equals(currentController, item.Controller, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return string.Equals(currentPage, item.Action, StringComparison.OrdinalIgnoreCase)
+            || (item.ActiveActions?.Contains(currentPage, StringComparer.OrdinalIgnoreCase) == true);
+    }
+
+    // Lọc sẵn: nhóm không còn mục nào hiển thị thì bỏ qua, kèm số đếm cho badge.
+    var navGroups = AdminNav.Groups
+        .Select(g => new { Group = g, Items = g.Items.Where(NavItemAllowed).ToList() })
+        .Where(x => x.Items.Count > 0)
+        .ToList();
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Trầm Hương Shop</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/admin/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin/base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin/layout.css" asp-append-version="true" />
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="adm">
+    <div class="adm-shell">
+        @* ---------- Thanh bên ---------- *@
+        <aside class="adm-sidebar">
+            <div class="adm-brand">
+                <span class="adm-brand-mark">T</span>
+                <span>
+                    <span class="adm-brand-name">Trầm Hương Shop</span><br />
+                    <span class="adm-brand-sub">Khu quản trị</span>
+                </span>
+            </div>
+            @if (userDepartments.Count > 0)
+            {
+                <div class="adm-brand-dept">Phòng ban: @userDepartmentNames</div>
+            }
+
+            <nav class="adm-nav" aria-label="Điều hướng quản trị">
+                @* Bảng điều khiển: luôn hiển thị cho mọi tài khoản đã đăng nhập *@
+                <a class="adm-nav-top @(dashActive ? "is-active" : "")" asp-controller="Management" asp-action="Index">
+                    @await Html.PartialAsync("Admin/_Icon", "layout-dashboard") Bảng điều khiển
+                </a>
+
+                @if (navGroups.Count > 0)
+                {
+                    <div class="adm-nav-sep"></div>
+                }
+                @foreach (var nav in navGroups)
+                {
+                    var group = nav.Group;
+                    var groupActive = nav.Items.Any(NavItemActive);
+                    <details class="adm-nav-group @(groupActive ? "is-active" : "")" open="@groupActive">
+                        <summary>
+                            @await Html.PartialAsync("Admin/_Icon", group.Icon) @group.Text
+                            <span class="adm-nav-count">@nav.Items.Count</span>
+                            <span class="adm-caret">@await Html.PartialAsync("Admin/_Icon", "chevron-down")</span>
+                        </summary>
+                        <ul class="adm-nav-sub">
+                            @foreach (var item in nav.Items)
+                            {
+                                <li><a class="@(NavItemActive(item) ? "is-active" : "")" href="@Url.Action(item.Action, item.Controller)">@item.Text</a></li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </nav>
+        </aside>
+        <div class="adm-nav-overlay"></div>
+
+        @* ---------- Cột phải ---------- *@
+        <div class="adm-main">
+            <header class="adm-topbar">
+                <button type="button" class="adm-icon-btn adm-menu-toggle" data-adm-menu-toggle aria-label="Mở menu">
+                    @await Html.PartialAsync("Admin/_Icon", "menu")
+                </button>
+                <div class="adm-topbar-greeting">
+                    <div class="adm-topbar-title">@greeting, @currentUserName</div>
+                    <div class="adm-topbar-sub">@todayLabel · @roleDisplay</div>
+                </div>
+                <div class="adm-topbar-actions">
+                    <a class="adm-btn adm-btn-ghost adm-btn-sm" href="@storefrontUrl" target="_blank" rel="noopener">
+                        @await Html.PartialAsync("Admin/_Icon", "store") Về cửa hàng
+                    </a>
+                    @if (HasPermission(PermissionConstants.ViewInventory))
+                    {
+                        <a class="adm-icon-btn" href="@Url.Action("Index", "Warehouse")" title="Cảnh báo kho" aria-label="Cảnh báo kho">
+                            @await Html.PartialAsync("Admin/_Icon", "bell")
+                        </a>
+                    }
+                    <div class="adm-dropdown" data-adm-dropdown>
+                        <button type="button" class="adm-dropdown-toggle" aria-haspopup="true" aria-expanded="false">
+                            <span class="adm-avatar">@currentUserName.Substring(0, Math.Min(1, currentUserName.Length)).ToUpperInvariant()</span>
+                            <span class="adm-dropdown-name">@currentUserName</span>
+                            <span class="adm-caret">@await Html.PartialAsync("Admin/_Icon", "chevron-down")</span>
+                        </button>
+                        <div class="adm-dropdown-menu" role="menu">
+                            <a role="menuitem" asp-controller="Account" asp-action="Profile">
+                                @await Html.PartialAsync("Admin/_Icon", "contact") Hồ sơ
+                            </a>
+                            <a role="menuitem" asp-controller="Management" asp-action="Index">
+                                @await Html.PartialAsync("Admin/_Icon", "layout-dashboard") Bảng điều khiển
+                            </a>
+                            @if (canSeeSystem)
+                            {
+                                <a role="menuitem" asp-controller="System" asp-action="Index">
+                                    @await Html.PartialAsync("Admin/_Icon", "settings") Hệ thống
+                                </a>
+                            }
+                            <div class="adm-dropdown-divider" role="separator"></div>
+                            <a role="menuitem" asp-controller="Account" asp-action="Logout">
+                                @await Html.PartialAsync("Admin/_Icon", "log-out") Đăng xuất
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="adm-content">
+                @if (TempData["SuccessMessage"] is string successMessage && !string.IsNullOrWhiteSpace(successMessage))
+                {
+                    <div class="adm-flash-wrap">
+                        <div class="adm-flash adm-flash-success" role="alert">
+                            @successMessage
+                            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-adm-dismiss aria-label="Đóng">
+                                @await Html.PartialAsync("Admin/_Icon", "x")
+                            </button>
+                        </div>
+                    </div>
+                }
+                @if (TempData["ErrorMessage"] is string errorMessage && !string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="adm-flash-wrap">
+                        <div class="adm-flash adm-flash-danger" role="alert">
+                            @errorMessage
+                            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-adm-dismiss aria-label="Đóng">
+                                @await Html.PartialAsync("Admin/_Icon", "x")
+                            </button>
+                        </div>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    @* Modal xác nhận dùng chung: window.adminConfirm(message) trong admin.js *@
+    <div class="adm-modal-overlay" id="admConfirmModal" role="dialog" aria-modal="true" aria-labelledby="admConfirmTitle">
+        <div class="adm-modal">
+            <div class="adm-modal-head">
+                <h3 class="adm-modal-title" id="admConfirmTitle">Xác nhận</h3>
+                <button class="adm-modal-close" type="button" id="admConfirmClose" aria-label="Đóng">
+                    @await Html.PartialAsync("Admin/_Icon", "x")
+                </button>
+            </div>
+            <div class="adm-modal-body">
+                <p id="admConfirmMessage"></p>
+            </div>
+            <div class="adm-modal-foot">
+                <button class="adm-btn" type="button" id="admConfirmCancel">Hủy</button>
+                <button class="adm-btn adm-btn-primary" type="button" id="admConfirmOk">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/js/admin.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

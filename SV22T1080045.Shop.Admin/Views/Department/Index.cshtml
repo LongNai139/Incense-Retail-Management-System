@@ -1,0 +1,186 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Phòng ban & Phân công";
+}
+@using SV22T1080045.Shop.Admin.Ui
+
+@{
+    var departments = (List<SV22T1080045.Shop.DomainModels.Department>)ViewBag.Departments;
+    var assignments = (List<SV22T1080045.Shop.DomainModels.DepartmentAssignment>)ViewBag.Assignments;
+    var customers = (List<SV22T1080045.Shop.DomainModels.Customer>)ViewBag.Customers;
+    var activeMap = (Dictionary<int, List<string>>)ViewBag.ActiveDepartmentMap;
+
+    string DeptBadge(string? name) => string.IsNullOrEmpty(name) ? "-" : name;
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Hệ thống",
+    Title = "Phòng ban & Phân công nhân viên",
+    Description = "Quản lý phòng ban và phân công nhân viên vào tổ chức."
+})
+
+<div class="adm-stack">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="adm-alert adm-alert-success">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="adm-alert adm-alert-danger">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="adm-grid-2">
+        <div>
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Phòng ban",
+                FlushBody = true,
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr><th>Mã</th><th>Tên</th><th>Trạng thái</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in departments)
+                            {
+                                <tr>
+                                    <td>@d.Code</td>
+                                    <td>@d.Name @(d.IsSystem ? "(hệ thống)" : "")</td>
+                                    <td><span class="adm-badge @(d.IsActive ? "adm-badge-success" : "adm-badge-neutral")">@(d.IsActive ? "Hoạt động" : "Ngừng")</span></td>
+                                    <td>
+                                        @if (!d.IsSystem)
+                                        {
+                                            <button class="adm-btn adm-btn-sm dept-edit-btn" type="button"
+                                                data-id="@d.Id" data-code="@d.Code" data-name="@d.Name"
+                                                data-desc="@(d.Description ?? "")" data-active="@(d.IsActive ? "true" : "false")">Sửa</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            })
+
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Thêm / sửa phòng ban",
+                Body = @<form asp-action="SaveDepartment" method="post" class="adm-form-grid">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="deptId" value="0" />
+                    <div class="adm-field">
+                        <label class="adm-label">Mã</label>
+                        <input type="text" name="code" id="deptCode" class="adm-input" required maxlength="50" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label">Tên</label>
+                        <input type="text" name="name" id="deptName" class="adm-input" required maxlength="100" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label">Mô tả</label>
+                        <input type="text" name="description" id="deptDesc" class="adm-input" maxlength="500" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label adm-check">
+                            <input type="checkbox" name="isActive" id="deptActive" checked /> Hoạt động
+                        </label>
+                    </div>
+                    <div class="adm-field">
+                        <button type="submit" class="adm-btn adm-btn-primary">Lưu phòng ban</button>
+                    </div>
+                </form>
+            })
+        </div>
+
+        <div>
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Phân công nhân viên",
+                Body = @<div>
+                    <form asp-action="AssignDepartment" method="post" class="adm-filter-bar" style="margin-bottom:12px;">
+                        @Html.AntiForgeryToken()
+                        <div class="adm-field">
+                            <label class="adm-label">Nhân viên</label>
+                            <select name="customerId" class="adm-select" required>
+                                <option value="">-- Chọn nhân viên --</option>
+                                @foreach (var c in customers)
+                                {
+                                    var depts = activeMap.TryGetValue(c.Id, out var list) ? string.Join(", ", list) : "";
+                                    <option value="@c.Id">@c.CustomerName (@c.Phone)@(string.IsNullOrEmpty(depts) ? "" : $" — {depts}")</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="adm-field">
+                            <label class="adm-label">Phòng ban</label>
+                            <select name="departmentId" class="adm-select" required>
+                                <option value="">-- Phòng ban --</option>
+                                @foreach (var d in departments.Where(x => x.IsActive))
+                                {
+                                    <option value="@d.Id">@d.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="adm-field">
+                            <label class="adm-label adm-check">
+                                <input type="checkbox" name="isPrimary" id="isPrimary" /> Phòng ban chính
+                            </label>
+                        </div>
+                        <div class="adm-filter-actions">
+                            <button type="submit" class="adm-btn adm-btn-primary">Phân công</button>
+                        </div>
+                    </form>
+
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead>
+                                <tr><th>Nhân viên</th><th>Phòng ban</th><th>Chính</th><th>Từ ngày</th><th>Đến ngày</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in assignments)
+                                {
+                                    <tr class="@(a.AssignedTo == null ? "" : "adm-text-muted")">
+                                        <td>@(a.Customer?.CustomerName ?? $"#{a.CustomerId}")</td>
+                                        <td>@DeptBadge(a.Department?.Name)</td>
+                                        <td>@(a.IsPrimary ? "✓" : "")</td>
+                                        <td>@a.AssignedFrom.ToString("dd/MM/yyyy")</td>
+                                        <td>@(a.AssignedTo?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                        <td>
+                                            @if (a.AssignedTo == null)
+                                            {
+                                                <form asp-action="EndAssignment" method="post">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="assignmentId" value="@a.Id" />
+                                                    <button type="submit" class="adm-btn adm-btn-danger adm-btn-sm">Kết thúc</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                @if (assignments.Count == 0)
+                                {
+                                    <tr><td colspan="6" style="text-align:center;">Chưa có phân công nào.</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="adm-text-muted adm-text-xs" style="margin-top:12px;">Lưu ý: phòng ban chỉ là thuộc tính tổ chức, không cấp quyền. Phân quyền thực hiện qua Vai trò &amp; Quyền ở trang Hệ thống.</p>
+                </div>
+            })
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.dept-edit-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('deptId').value = btn.dataset.id;
+        document.getElementById('deptCode').value = btn.dataset.code;
+        document.getElementById('deptName').value = btn.dataset.name;
+        document.getElementById('deptDesc').value = btn.dataset.desc;
+        document.getElementById('deptActive').checked = btn.dataset.active === 'true';
+    });
+});
+</script>
+}

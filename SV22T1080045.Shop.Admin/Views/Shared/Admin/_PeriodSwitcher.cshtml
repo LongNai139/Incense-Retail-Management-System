@@ -1,0 +1,228 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminPeriodModel
+
+@{
+    // Cấp đang chọn: ưu tiên View, không thì suy ra từ tham số sâu nhất.
+    var view = Model.View;
+    if (view is not ("year" or "quarter" or "month" or "day"))
+    {
+        view = Model.Day.HasValue ? "day"
+            : Model.Month.HasValue ? "month"
+            : Model.Quarter.HasValue ? "quarter"
+            : "year";
+    }
+
+    var years = Model.AvailableYears.Count > 0
+        ? Model.AvailableYears
+        : new List<int> { DateTime.Today.Year };
+    if (!years.Contains(Model.Year)) years = years.Append(Model.Year).OrderByDescending(y => y).ToList();
+
+    var daysInMonth = Model.Month.HasValue
+        ? DateTime.DaysInMonth(Model.Year, Model.Month.Value)
+        : 0;
+
+    string ModeLabel() => view switch
+    {
+        "quarter" => $"Quý {Model.Quarter?.ToString() ?? "—"} năm {Model.Year}",
+        "month" => $"Tháng {Model.Month?.ToString("00") ?? "—"}/{Model.Year}",
+        "day" => Model.Day.HasValue && Model.Month.HasValue
+            ? $"Ngày {Model.Day.Value:00}/{Model.Month.Value:00}/{Model.Year}"
+            : $"Ngày trong tháng {Model.Month?.ToString("00") ?? "—"}/{Model.Year}",
+        _ => $"Năm {Model.Year}"
+    };
+
+    string ModeDescription() => view switch
+    {
+        "quarter" => "Số liệu trong một quý của năm.",
+        "month" => "Số liệu trong một tháng.",
+        "day" when Model.Day.HasValue => "Số liệu chi tiết của một ngày.",
+        "day" => "Chọn tháng rồi chọn ngày cần xem.",
+        _ => "Số liệu tổng hợp cả năm."
+    };
+
+    string PickerNoun() => view switch
+    {
+        "quarter" => "quý",
+        "month" => "tháng",
+        "day" => "ngày",
+        _ => "kỳ"
+    };
+
+    // Lưới chọn kỳ — dùng chung cho cả hai chế độ trình bày.
+    // Mọi ô là link query string: bấm là áp dụng luôn, không cần nút "Xem".
+    Func<dynamic, object> pickerGrids = @<text>
+        @if (view == "quarter")
+        {
+            <div class="adm-period-grid adm-period-section">
+                @for (var q = 1; q <= 4; q++)
+                {
+                    <a class="adm-period-option @(Model.Quarter == q ? "is-active" : "")"
+                       asp-controller="@Model.Controller" asp-action="@Model.Action"
+                       asp-route-year="@Model.Year" asp-route-quarter="@q" asp-route-view="quarter">Q@(q)</a>
+                }
+            </div>
+        }
+        else if (view == "month")
+        {
+            <div class="adm-period-grid adm-period-section">
+                @for (var m = 1; m <= 12; m++)
+                {
+                    <a class="adm-period-option @(Model.Month == m && !Model.Day.HasValue ? "is-active" : "")"
+                       asp-controller="@Model.Controller" asp-action="@Model.Action"
+                       asp-route-year="@Model.Year"
+                       asp-route-quarter="@Model.Quarter"
+                       asp-route-month="@m"
+                       asp-route-view="month">@m.ToString("00")</a>
+                }
+            </div>
+        }
+        else if (view == "day")
+        {
+            @if (!Model.Month.HasValue)
+            {
+                <p class="adm-hint adm-period-hint">Chọn tháng để xem các ngày.</p>
+                <div class="adm-period-grid">
+                    @for (var m = 1; m <= 12; m++)
+                    {
+                        <a class="adm-period-option"
+                           asp-controller="@Model.Controller" asp-action="@Model.Action"
+                           asp-route-year="@Model.Year"
+                           asp-route-quarter="@Model.Quarter"
+                           asp-route-month="@m"
+                           asp-route-view="day">@m.ToString("00")</a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="adm-period-grid adm-period-section">
+                    @for (var d = 1; d <= daysInMonth; d++)
+                    {
+                        var isFuture = new DateTime(Model.Year, Model.Month.Value, d) > DateTime.Today;
+                        <a class="adm-period-option @(Model.Day == d ? "is-active" : "") @(isFuture ? "is-empty" : "")"
+                           asp-controller="@Model.Controller" asp-action="@Model.Action"
+                           asp-route-year="@Model.Year"
+                           asp-route-quarter="@Model.Quarter"
+                           asp-route-month="@Model.Month"
+                           asp-route-day="@d"
+                           asp-route-view="day">@d.ToString("00")</a>
+                    }
+                </div>
+            }
+        }
+    </text>;
+
+    // Breadcrumb kỳ báo cáo: Năm › Quý › Tháng › Ngày
+    Func<dynamic, object> crumbs = @<nav class="adm-period-crumbs" aria-label="Kỳ báo cáo">
+        <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-route-year="@Model.Year" asp-route-view="year">Năm @Model.Year</a>
+        @if (Model.Quarter.HasValue)
+        {
+            <span class="sep">›</span>
+            @if (view == "quarter")
+            {
+                <span class="current">Quý @Model.Quarter</span>
+            }
+            else
+            {
+                <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-route-year="@Model.Year" asp-route-quarter="@Model.Quarter" asp-route-view="quarter">Quý @Model.Quarter</a>
+            }
+        }
+        @if (Model.Month.HasValue)
+        {
+            <span class="sep">›</span>
+            @if (view == "month" || view == "day")
+            {
+                <span class="current">Tháng @Model.Month.Value.ToString("00")/@Model.Year</span>
+            }
+            else
+            {
+                <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-route-year="@Model.Year" asp-route-quarter="@Model.Quarter" asp-route-month="@Model.Month" asp-route-view="month">Tháng @Model.Month.Value.ToString("00")/@Model.Year</a>
+            }
+        }
+        @if (Model.Day.HasValue)
+        {
+            <span class="sep">›</span>
+            <span class="current">@Model.Day.Value.ToString("00")/@Model.Month!.Value.ToString("00")/@Model.Year</span>
+        }
+    </nav>;
+
+    // Segmented: Năm | Quý | Tháng | Ngày
+    Func<dynamic, object> segmented = @<div class="adm-segmented" role="tablist" aria-label="Cấp kỳ báo cáo">
+        @foreach (var (key, label) in new[] { ("year", "Năm"), ("quarter", "Quý"), ("month", "Tháng"), ("day", "Ngày") })
+        {
+            <a class="@(view == key ? "is-active" : "")"
+               asp-controller="@Model.Controller" asp-action="@Model.Action"
+               asp-route-year="@Model.Year"
+               asp-route-quarter="@Model.Quarter"
+               asp-route-month="@Model.Month"
+               asp-route-day="@Model.Day"
+               asp-route-view="@key">@label</a>
+        }
+    </div>;
+}
+
+@if (Model.Compact)
+{
+    @* Chế độ gọn (Tổng quan): một hàng ngang; lưới chọn gập trong <details>. *@
+    <div class="adm-period adm-period-compact">
+        <div class="adm-period-bar">
+            @crumbs(null!)
+            @segmented(null!)
+            <form class="adm-period-year-form" method="get" asp-controller="@Model.Controller" asp-action="@Model.Action">
+                <input type="hidden" name="view" value="@view" />
+                <select class="adm-select" name="year" data-adm-autosubmit aria-label="Năm báo cáo">
+                    @foreach (var y in years)
+                    {
+                        <option value="@y" selected="@(y == Model.Year)">@y</option>
+                    }
+                </select>
+            </form>
+            <span class="adm-period-current-value adm-period-mode">@ModeLabel()</span>
+        </div>
+        @if (view != "year")
+        {
+            <details class="adm-period-grids">
+                <summary class="adm-period-grids-summary">Chọn @PickerNoun()</summary>
+                @pickerGrids(null!)
+            </details>
+        }
+        <div class="adm-period-current">
+            <span class="adm-period-current-label">Chế độ đang chọn</span>
+            <span class="adm-period-current-value">@ModeLabel() — @ModeDescription()</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="adm-card adm-period">
+        <div class="adm-period-head">
+            <div class="adm-period-title">@await Html.PartialAsync("Admin/_Icon", "calendar-days") @Model.CardTitle</div>
+            <div class="adm-period-desc">@Model.CardDescription</div>
+        </div>
+
+        @crumbs(null!)
+        @segmented(null!)
+
+        @* Hàng chọn năm *@
+        <form class="adm-row adm-period-section" method="get" asp-controller="@Model.Controller" asp-action="@Model.Action">
+            <input type="hidden" name="view" value="@view" />
+            <div class="adm-field adm-period-year">
+                <label class="adm-label" for="adm-period-year">Năm báo cáo</label>
+                <select class="adm-select" id="adm-period-year" name="year">
+                    @foreach (var y in years)
+                    {
+                        <option value="@y" selected="@(y == Model.Year)">@y</option>
+                    }
+                </select>
+            </div>
+            <button class="adm-btn" type="submit">@await Html.PartialAsync("Admin/_Icon", "check") Áp dụng</button>
+        </form>
+
+        @pickerGrids(null!)
+
+        <div class="adm-period-current">
+            <span class="adm-period-current-label">Chế độ đang chọn</span>
+            <span class="adm-period-current-value">@ModeLabel() — @ModeDescription()</span>
+        </div>
+    </div>
+}

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using SV22T1080045.Shop.Abstractions;
+using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -9,7 +10,7 @@ using System.Text;
 namespace SV22T1080045.Shop.Admin.Extensions.Authorizations
 {
     /// <summary>
-    /// Extension methods cho authorization
+    /// Các extension method cho authorization
     /// Đọc permission từ claims (được ghi lúc đăng nhập từ database)
     /// </summary>
     public static class AuthorizationExtensions
@@ -146,11 +147,34 @@ namespace SV22T1080045.Shop.Admin.Extensions.Authorizations
             return claims;
         }
 
+        /// <summary>
+        /// Kiểm tra quyền hiệu lực tại thời điểm request:
+        /// - Admin: bypass như claims (RoleId + role claim), giữ nguyên ngữ nghĩa cũ.
+        /// - User thường: hỏi thẳng IPermissionService — cache được invalidate khi
+        ///   quyền/phân quyền đổi nên quyền bị thu hồi có hiệu lực ngay,
+        ///   không chờ cookie claims được làm mới.
+        /// </summary>
+        public static bool HasEffectivePermission(this ClaimsPrincipal user, IPermissionService permissionService, params string[] permissions)
+        {
+            if (!IsAuthenticated(user) || permissions.Length == 0)
+                return false;
+
+            if (IsAdmin(user))
+                return true;
+
+            var userId = user.GetUserId();
+            if (userId == null || userId <= 0)
+                return false;
+
+            return permissions.Any(p => !string.IsNullOrWhiteSpace(p)
+                && permissionService.HasPermission(userId.Value, p.Trim()));
+        }
+
         private static bool IsAuthenticated(ClaimsPrincipal? user)
             => user?.Identity?.IsAuthenticated == true;
 
         // Không dùng user.IsInRole để tránh đệ quy khi user là CustomClaimsPrincipal
-        private static bool IsAdmin(ClaimsPrincipal user)
+        public static bool IsAdmin(this ClaimsPrincipal user)
         {
             var roleId = user.FindFirst(RoleIdClaimType)?.Value;
             return !string.IsNullOrWhiteSpace(roleId) &&

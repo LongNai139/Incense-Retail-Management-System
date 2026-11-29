@@ -1,0 +1,11 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminEmptyModel
+
+<div class="adm-empty">
+    <span class="adm-empty-icon">@await Html.PartialAsync("Admin/_Icon", Model.Icon)</span>
+    <div class="adm-empty-title">@Model.Title</div>
+    @if (!string.IsNullOrWhiteSpace(Model.Message))
+    {
+        <div class="adm-empty-sub">@Model.Message</div>
+    }
+</div>

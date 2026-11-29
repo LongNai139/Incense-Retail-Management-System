@@ -1,0 +1,15 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminFilterBarModel
+
+<form class="adm-filter-bar" method="get" action="@Model.Action">
+    @Model.Fields?.Invoke(null!)
+    <div class="adm-filter-actions">
+        <button class="adm-btn adm-btn-primary" type="submit">
+            @await Html.PartialAsync("Admin/_Icon", "filter") @Model.SubmitText
+        </button>
+        @if (Model.ResetUrl != null)
+        {
+            <a class="adm-btn adm-btn-ghost" href="@Model.ResetUrl">Xóa lọc</a>
+        }
+    </div>
+</form>

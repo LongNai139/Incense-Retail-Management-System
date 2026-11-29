@@ -1,0 +1,359 @@
+/* ============================================================
+   ADMIN BASE — reset tối thiểu + typography + form controls + nút
+   + badge + alert nền tảng. Scope: body.adm (class đặt trên <body>
+   của _AdminLayout). Không style phần tử ngoài .adm.
+   ============================================================ */
+
+.adm,
+.adm *,
+.adm *::before,
+.adm *::after {
+    box-sizing: border-box;
+}
+
+.adm {
+    margin: 0;
+    font-family: var(--adm-font-family);
+    font-size: var(--adm-font-size);
+    line-height: var(--adm-line-height);
+    color: var(--adm-text);
+    background: var(--adm-bg-page);
+    -webkit-font-smoothing: antialiased;
+    /* Số liệu luôn thẳng hàng, rõ nét; "lnum" để serif (nếu lỡ có số)
+       dùng lining figures thay old-style. */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+/* Heading dùng serif (Cormorant Garamond) — tiêu đề trang/card/số lớn */
+.adm h1, .adm h2, .adm h3, .adm h4 {
+    margin: 0;
+    font-family: var(--adm-font-serif);
+    font-weight: 600;
+    color: var(--adm-text);
+    line-height: 1.25;
+}
+
+.adm p { margin: 0; }
+.adm a { color: var(--adm-accent-strong); text-decoration: none; }
+.adm a:hover { color: var(--adm-accent); }
+.adm ul, .adm ol { margin: 0; padding: 0; list-style: none; }
+.adm img { max-width: 100%; }
+.adm button { font-family: inherit; }
+.adm ::selection { background: var(--adm-accent-soft); }
+
+/* Icon Lucide inline SVG — một bộ duy nhất, nét mảnh */
+.adm-ic {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    display: inline-block;
+    vertical-align: -3px;
+}
+.adm-btn .adm-ic,
+.adm-dropdown-menu a .adm-ic,
+.adm-card-title .adm-ic,
+.adm-period-title .adm-ic,
+.adm-empty-icon .adm-ic { width: 16px; height: 16px; vertical-align: -2px; }
+.adm-nav-top .adm-ic,
+.adm-nav-group > summary .adm-ic { width: 16px; height: 16px; }
+.adm-icon-btn .adm-ic { width: 18px; height: 18px; }
+.adm-kpi-trend .adm-ic { width: 14px; height: 14px; }
+.adm-link-underline .adm-ic { width: 12px; height: 12px; }
+
+/* Eyebrow: nhãn nhỏ viết hoa phía trên tiêu đề */
+.adm-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--adm-text-faint);
+}
+
+/* Link chữ nhỏ có gạch chân mảnh ("Xem chi tiết") */
+.adm-link-underline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--adm-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--adm-border-strong);
+    transition: color var(--adm-transition), text-decoration-color var(--adm-transition);
+}
+.adm-link-underline:hover { color: var(--adm-accent); text-decoration-color: var(--adm-accent); }
+
+/* Số liệu căn đều */
+.adm-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.adm-mono {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+}
+
+/* Focus rõ ràng cho accessibility */
+.adm a:focus-visible,
+.adm button:focus-visible,
+.adm input:focus-visible,
+.adm select:focus-visible,
+.adm textarea:focus-visible,
+.adm summary:focus-visible {
+    outline: 2px solid var(--adm-accent);
+    outline-offset: 2px;
+}
+
+/* ---------- Nút: phẳng, bo 8px, không gradient/bóng ---------- */
+
+.adm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--adm-space-2);
+    padding: 8px 14px;
+    border: 1px solid var(--adm-border-strong);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-bg-card);
+    color: var(--adm-text);
+    font-size: var(--adm-font-size);
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background var(--adm-transition), border-color var(--adm-transition), color var(--adm-transition);
+}
+.adm-btn:hover { background: var(--adm-bg-subtle); border-color: var(--adm-text-faint); color: var(--adm-text); }
+.adm-btn:active { background: var(--adm-bg-subtle); }
+.adm-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.adm-btn-primary {
+    background: var(--adm-primary);
+    border-color: var(--adm-primary);
+    color: var(--adm-primary-text);
+}
+.adm-btn-primary:hover { background: var(--adm-primary-hover); border-color: var(--adm-primary-hover); color: var(--adm-primary-text); }
+.adm-btn-primary:active { background: var(--adm-primary-active); }
+.adm-btn-primary:disabled { background: var(--adm-primary); border-color: var(--adm-primary); }
+
+.adm-btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--adm-text-muted);
+}
+.adm-btn-ghost:hover { background: var(--adm-bg-subtle); border-color: transparent; color: var(--adm-text); }
+
+.adm-btn-danger {
+    background: var(--adm-danger);
+    border-color: var(--adm-danger);
+    color: #FFFFFF;
+}
+.adm-btn-danger:hover { background: var(--adm-danger-strong); border-color: var(--adm-danger-strong); color: #FFFFFF; }
+
+.adm-btn-sm { padding: 6px 12px; font-size: 13px; }
+.adm-btn-block { width: 100%; }
+
+/* <a> đóng vai nút: override màu link chung (.adm a) để giữ tương phản nút */
+.adm a.adm-btn { color: var(--adm-text); }
+.adm a.adm-btn-primary { color: var(--adm-primary-text); }
+.adm a.adm-btn-primary:hover { color: var(--adm-primary-text); }
+.adm a.adm-btn-ghost { color: var(--adm-text-muted); }
+.adm a.adm-btn-ghost:hover { color: var(--adm-text); }
+.adm a.adm-btn-danger { color: #FFFFFF; }
+.adm a.adm-btn-danger:hover { color: #FFFFFF; }
+
+/* ---------- Điều khiển form ---------- */
+
+.adm-field { display: grid; gap: var(--adm-space-1); min-width: 0; }
+.adm-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--adm-text-muted);
+}
+.adm-hint { font-size: 12px; color: var(--adm-text-faint); }
+
+.adm-input,
+.adm-select,
+.adm-textarea {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--adm-border-strong);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-bg-input);
+    color: var(--adm-text);
+    font-family: inherit;
+    font-size: var(--adm-font-size);
+    line-height: 1.4;
+    transition: border-color var(--adm-transition), box-shadow var(--adm-transition);
+}
+.adm-input::placeholder,
+.adm-textarea::placeholder { color: var(--adm-text-faint); }
+.adm-input:hover,
+.adm-select:hover,
+.adm-textarea:hover { border-color: var(--adm-text-faint); }
+.adm-input:focus,
+.adm-select:focus,
+.adm-textarea:focus {
+    border-color: var(--adm-accent);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--adm-accent-soft);
+}
+.adm-input.is-invalid { border-color: var(--adm-danger); }
+.adm-textarea { min-height: 96px; resize: vertical; }
+.adm-select {
+    appearance: none;
+    padding-right: 34px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--adm-text-muted) 50%),
+        linear-gradient(135deg, var(--adm-text-muted) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+}
+.adm-input[type="date"],
+.adm-input[type="number"] { font-variant-numeric: tabular-nums; }
+.adm-input[type="range"] {
+    padding: 4px 0;
+    border: none;
+    background: transparent;
+    accent-color: var(--adm-primary);
+}
+.adm-input:disabled,
+.adm-select:disabled { background: var(--adm-bg-subtle); color: var(--adm-text-faint); cursor: not-allowed; }
+
+.adm-check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-space-2);
+    font-size: var(--adm-font-size);
+    color: var(--adm-text);
+    cursor: pointer;
+}
+.adm-check input { width: 16px; height: 16px; accent-color: var(--adm-primary); }
+
+/* Validation (jquery unobtrusive + tag helpers) */
+.adm .field-validation-error,
+.adm .validation-summary-errors {
+    color: var(--adm-danger-text);
+    font-size: 12px;
+}
+.adm .validation-summary-errors {
+    padding: var(--adm-space-3) var(--adm-space-4);
+    border: 1px solid var(--adm-danger-bg);
+    border-left: 3px solid var(--adm-danger);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-danger-bg);
+    list-style: none;
+}
+.adm .input-validation-error {
+    border-color: var(--adm-danger) !important;
+}
+.adm .validation-summary-valid { display: none; }
+
+/* ---------- Badge trạng thái: sắc độ trầm, không chỉ dựa vào màu ---------- */
+
+.adm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--adm-radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    background: var(--adm-bg-subtle);
+    color: var(--adm-text-muted);
+}
+.adm-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+}
+.adm-badge-neutral { background: var(--adm-bg-subtle); color: var(--adm-text-muted); }
+.adm-badge-success { background: var(--adm-success-bg); color: var(--adm-success-text); }
+.adm-badge-warning { background: var(--adm-warning-bg); color: var(--adm-warning-text); }
+.adm-badge-danger  { background: var(--adm-danger-bg);  color: var(--adm-danger-text); }
+.adm-badge-info    { background: var(--adm-info-bg);    color: var(--adm-info-text); }
+.adm-badge-accent  { background: var(--adm-accent-soft); color: var(--adm-accent-strong); }
+
+/* ---------- Thông báo / flash ---------- */
+
+.adm-flash {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-space-3);
+    padding: var(--adm-space-3) var(--adm-space-4);
+    border-radius: var(--adm-radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+}
+.adm-flash-success { background: var(--adm-success-bg); color: var(--adm-success-text); border-left: 3px solid var(--adm-success); }
+.adm-flash-danger  { background: var(--adm-danger-bg);  color: var(--adm-danger-text);  border-left: 3px solid var(--adm-danger); }
+.adm-flash-warning { background: var(--adm-warning-bg); color: var(--adm-warning-text); border-left: 3px solid var(--adm-warning); }
+.adm-flash-info    { background: var(--adm-info-bg);    color: var(--adm-info-text);    border-left: 3px solid var(--adm-info); }
+
+.adm-alert {
+    display: flex;
+    gap: var(--adm-space-3);
+    padding: var(--adm-space-3) var(--adm-space-4);
+    border-radius: var(--adm-radius-sm);
+    font-size: 13px;
+}
+.adm-alert > .adm-ic { margin-top: 2px; color: currentColor; }
+.adm-alert-title { font-weight: 600; display: block; }
+.adm-alert-success { background: var(--adm-success-bg); color: var(--adm-success-text); }
+.adm-alert-warning { background: var(--adm-warning-bg); color: var(--adm-warning-text); }
+.adm-alert-danger  { background: var(--adm-danger-bg);  color: var(--adm-danger-text); }
+.adm-alert-info    { background: var(--adm-info-bg);    color: var(--adm-info-text); }
+
+/* ---------- Toast cảnh báo vận hành (operational-alerts.js) ---------- */
+/* JS append .ops-alert-host vào cuối body.adm — style nằm đây để layout
+   admin không cần nạp operational-alerts.css. */
+
+.ops-alert-host {
+    position: fixed;
+    right: var(--adm-space-6);
+    bottom: var(--adm-space-6);
+    z-index: 10050;
+    display: flex;
+    flex-direction: column;
+    gap: var(--adm-space-2);
+    max-width: min(360px, calc(100vw - 32px));
+    pointer-events: none;
+}
+.ops-alert-toast {
+    display: grid;
+    gap: 4px;
+    padding: var(--adm-space-3) var(--adm-space-4);
+    border: 1px solid var(--adm-bg-sidebar);
+    border-left-width: 4px;
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-bg-sidebar);
+    color: var(--adm-text-inverse);
+    box-shadow: var(--adm-shadow-pop);
+    opacity: 0;
+    pointer-events: auto;
+    transform: translateY(8px);
+    transition: opacity 0.25s, transform 0.25s;
+}
+.ops-alert-toast.show { opacity: 1; transform: translateY(0); }
+.ops-alert-toast.is-link { cursor: pointer; }
+.ops-alert-toast strong { font-size: 13px; }
+.ops-alert-toast span { font-size: 12px; line-height: 1.45; opacity: 0.88; }
+.ops-alert-new_order { border-left-color: var(--adm-success); }
+.ops-alert-late_order,
+.ops-alert-cancelled { border-left-color: var(--adm-danger); }
+.ops-alert-low_stock { border-left-color: var(--adm-warning); }
+.adm .pulse { animation: adm-pulse 0.9s ease-in-out 2; }
+@keyframes adm-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(184, 134, 59, 0); }
+    50% { box-shadow: 0 0 0 6px rgba(184, 134, 59, 0.35); }
+}

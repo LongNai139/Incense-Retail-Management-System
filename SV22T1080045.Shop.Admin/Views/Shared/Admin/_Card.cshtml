@@ -1,0 +1,37 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminCardModel
+
+<div class="adm-card">
+    @if (Model.Title != null || Model.Actions != null)
+    {
+        <div class="adm-card-head">
+            <div>
+                @if (Model.Title != null)
+                {
+                    <div class="adm-card-title">
+                        @if (!string.IsNullOrWhiteSpace(Model.Icon))
+                        {
+                            @await Html.PartialAsync("Admin/_Icon", Model.Icon)
+                        }
+                        @Model.Title
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <div class="adm-card-desc">@Model.Description</div>
+                }
+            </div>
+            @if (Model.Actions != null)
+            {
+                <div class="adm-card-actions">@Model.Actions(null!)</div>
+            }
+        </div>
+    }
+    <div class="@(Model.FlushBody ? "" : "adm-card-body")">
+        @Model.Body?.Invoke(null!)
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.Footer))
+    {
+        <div class="adm-card-foot">@Model.Footer</div>
+    }
+</div>

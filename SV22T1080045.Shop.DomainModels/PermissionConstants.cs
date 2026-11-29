@@ -56,6 +56,42 @@ namespace SV22T1080045.Shop.DomainModels
         public const string EditSupplier = "edit_supplier";           // Sửa nhà cung cấp
         public const string DeleteSupplier = "delete_supplier";      // Xóa nhà cung cấp
 
+        // === ĐỐI TÁC (PARTNER) ===
+        public const string ViewPartner = "view_partner";              // Xem danh sách đối tác
+        public const string ManagePartner = "manage_partner";          // Tạo/sửa/xóa đối tác
+        public const string ManagePartnerPrice = "manage_partner_price"; // Quản lý bảng giá đối tác
+        public const string ViewPartnerInvoice = "view_partner_invoice";      // Xem hóa đơn đối tác
+        public const string ManagePartnerInvoice = "manage_partner_invoice";  // Tạo/hủy hóa đơn Draft
+        public const string ConfirmPartnerInvoice = "confirm_partner_invoice"; // Xác nhận hóa đơn → phát sinh công nợ
+        public const string ViewPartnerDebt = "view_partner_debt";            // Xem sổ công nợ & thanh toán đối tác
+        public const string RecordPartnerPayment = "record_partner_payment";  // Ghi nhận thanh toán công nợ
+        public const string AdjustPartnerDebt = "adjust_partner_debt";        // Điều chỉnh/đảo bút toán công nợ
+        public const string ViewPartnerReceipt = "view_partner_receipt";      // Xem phiếu thu đối tác
+        public const string CreatePartnerReceipt = "create_partner_receipt";  // Tạo phiếu thu Pending
+        public const string ConfirmPartnerReceipt = "confirm_partner_receipt"; // Xác nhận/Từ chối/Hủy phiếu thu
+        public const string AllocatePartnerPayment = "allocate_partner_payment"; // Phân bổ phiếu thu vào hóa đơn
+        public const string MovePartnerAdvance = "move_partner_advance";      // Chuyển tiền chưa phân bổ sang ứng trước
+        public const string UsePartnerAdvance = "use_partner_advance";        // Sử dụng số dư ứng trước
+        public const string ViewPartnerReturn = "view_partner_return";        // Xem yêu cầu trả hàng đối tác
+        public const string ManagePartnerReturn = "manage_partner_return";    // Tạo/gửi yêu cầu trả hàng
+        public const string ApprovePartnerReturn = "approve_partner_return";  // Duyệt/từ chối yêu cầu trả hàng
+        public const string ReceivePartnerReturn = "receive_partner_return";  // Ghi nhận & kiểm hàng trả
+        public const string DecidePartnerReturnFinance = "decide_partner_return_finance"; // Chốt phương án tài chính hàng trả
+        public const string UsePartnerCredit = "use_partner_credit";          // Dùng ReturnCredit/credit lot trả hóa đơn
+        public const string ViewPartnerRefund = "view_partner_refund";        // Xem yêu cầu hoàn tiền đối tác
+        public const string ApprovePartnerRefund = "approve_partner_refund";  // Duyệt/duyệt lại yêu cầu hoàn tiền
+        public const string ExecutePartnerRefund = "execute_partner_refund";  // Ghi nhận kết quả chuyển tiền hoàn
+        public const string ReversePartnerRefund = "reverse_partner_refund";  // Đảo khoản hoàn tiền đã thành công
+        public const string ViewPartnerBank = "view_partner_bank";                  // Xem đối soát sao kê ngân hàng
+        public const string ImportPartnerBank = "import_partner_bank";              // Import sao kê ngân hàng
+        public const string MatchPartnerBank = "match_partner_bank";                // Ghép giao dịch với phiếu thu/Partner
+        public const string ConfirmPartnerBank = "confirm_partner_bank";            // Xác nhận giao dịch đã đối soát
+        public const string RejectPartnerBank = "reject_partner_bank";              // Từ chối giao dịch ngân hàng
+        public const string ViewPartnerEmail = "view_partner_email";                // Xem lịch sử email thông báo Partner
+        public const string RetryPartnerEmail = "retry_partner_email";              // Gửi lại email thông báo thất bại
+        public const string CancelPartnerEmail = "cancel_partner_email";            // Hủy email đang chờ gửi
+        public const string ViewPartnerReport = "view_partner_report";              // Xem báo cáo tài chính đối tác
+
         // === BÁO CÁO & THỐNG KÊ (REPORTS) ===
         public const string ViewReport = "view_report";              // Xem báo cáo
         public const string ViewRevenue = "view_revenue";            // Xem doanh thu
@@ -68,7 +104,7 @@ namespace SV22T1080045.Shop.DomainModels
         public const string CollectPayment = "collect_payment";      // Thu tiền công nợ
         public const string ManageDebt = "manage_debt";              // Quản lý công nợ
 
-        // === THU COD (COD RECEIPTS) ===
+        // === THU COD ===
         public const string CollectCODReceipt = "collect_cod_receipt";      // Thu tiền COD
         public const string VerifyCODReceipt = "verify_cod_receipt";        // Xác minh phiếu thu COD
         public const string RejectCODReceipt = "reject_cod_receipt";        // Từ chối phiếu thu COD
@@ -90,5 +126,10 @@ namespace SV22T1080045.Shop.DomainModels
         public const string ViewPayment = "view_payment";            // Xem thanh toán
         public const string ProcessPayment = "process_payment";      // Xử lý thanh toán
         public const string RefundPayment = "refund_payment";        // Hoàn tiền
+
+        // === DOANH NGHIỆP MỞ RỘNG (G0+) ===
+        public const string AdjustRevenue = "adjust_revenue";              // Tạo/duyệt điều chỉnh doanh thu
+        public const string ApproveStockDocument = "approve_stock_document"; // Duyệt chứng từ kho đặc biệt
+        public const string ManageDailyNote = "manage_daily_note";        // Ghi chú báo cáo theo ngày
     }
 }

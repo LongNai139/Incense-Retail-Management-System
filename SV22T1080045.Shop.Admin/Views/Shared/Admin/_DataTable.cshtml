@@ -1,0 +1,22 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminTableModel
+
+<div class="adm-table-wrap">
+    <table class="adm-table">
+        <thead>
+            <tr>
+                @for (var i = 0; i < Model.Headers.Count; i++)
+                {
+                    var isLast = i == Model.Headers.Count - 1;
+                    var numeric = Model.NumericColumns != null && i < Model.NumericColumns.Count
+                        ? Model.NumericColumns[i]
+                        : isLast && Model.LastColumnNumeric;
+                    <th class="@(numeric ? "adm-num" : "")">@Model.Headers[i]</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @Model.Rows?.Invoke(null!)
+        </tbody>
+    </table>
+</div>

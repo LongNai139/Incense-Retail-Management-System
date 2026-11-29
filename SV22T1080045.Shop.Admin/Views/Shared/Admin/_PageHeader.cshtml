@@ -1,0 +1,39 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminPageHeaderModel
+
+<div class="adm-page-header">
+    @if (Model.Breadcrumbs is { Count: > 0 })
+    {
+        <nav class="adm-breadcrumb" aria-label="Breadcrumb">
+            @foreach (var crumb in Model.Breadcrumbs)
+            {
+                if (crumb.Url != null)
+                {
+                    <a href="@crumb.Url">@crumb.Title</a>
+                    <span class="adm-breadcrumb-sep" aria-hidden="true">›</span>
+                }
+                else
+                {
+                    <span aria-current="page">@crumb.Title</span>
+                }
+            }
+        </nav>
+    }
+    <div class="adm-row-between">
+        <div>
+            @if (!string.IsNullOrWhiteSpace(Model.Eyebrow))
+            {
+                <div class="adm-eyebrow">@Model.Eyebrow</div>
+            }
+            <h1 class="adm-page-title">@Model.Title</h1>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="adm-page-desc">@Model.Description</p>
+            }
+        </div>
+        @if (Model.Actions != null)
+        {
+            <div class="adm-card-actions">@Model.Actions(null!)</div>
+        }
+    </div>
+</div>

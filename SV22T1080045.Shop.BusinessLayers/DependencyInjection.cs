@@ -64,11 +64,11 @@ namespace SV22T1080045.Shop.BusinessLayers
             services.AddScoped<IInventoryService, InventoryService>();
             services.AddScoped<IProductReviewService, ProductReviewService>();
             services.AddScoped<IAuthTicketService, AuthTicketService>();
-
-            // Permission system
+            // Hệ thống phân quyền
             services.AddMemoryCache();
             services.AddScoped<IPermissionService, PermissionService>();
             services.AddScoped<IPermissionAdministrationService, PermissionAdministrationService>();
+            services.AddScoped<IDepartmentService, DepartmentService>();
 
             return services;
         }

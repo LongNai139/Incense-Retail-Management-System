@@ -14,11 +14,13 @@ public class SystemController : Controller
 {
     private readonly ISystemService _systemService;
     private readonly IPermissionAdministrationService _permissionAdministrationService;
+    private readonly IDepartmentService _departmentService;
 
-    public SystemController(ISystemService systemService, IPermissionAdministrationService permissionAdministrationService)
+    public SystemController(ISystemService systemService, IPermissionAdministrationService permissionAdministrationService, IDepartmentService departmentService)
     {
         _systemService = systemService;
         _permissionAdministrationService = permissionAdministrationService;
+        _departmentService = departmentService;
     }
 
     [Permission(PermissionConstants.ManageSystem, PermissionConstants.ManagePermission, PermissionConstants.ViewUser)]
@@ -29,7 +31,9 @@ public class SystemController : Controller
         string roleFilter = "",
         int? editAccountId = null,
         int? permissionRoleId = null,
-        int? permissionUserId = null)
+        int? permissionUserId = null,
+        int? editRoleId = null,
+        int? editPermissionId = null)
     {
         return View(BuildDashboardModel(
             accountSearchValue,
@@ -38,7 +42,9 @@ public class SystemController : Controller
             roleFilter,
             editAccountId,
             permissionRoleId,
-            permissionUserId));
+            permissionUserId,
+            editRoleId,
+            editPermissionId));
     }
 
     [HttpPost]
@@ -82,6 +88,24 @@ public class SystemController : Controller
         return RedirectToAction(nameof(Index), null, new { editAccountId = accountId }, "accounts");
     }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permission(PermissionConstants.ManagePermission, PermissionConstants.ManageSystem)]
+        public IActionResult RemoveUserPermission(int userId, int permissionId)
+        {
+            var overrides = _permissionAdministrationService.GetUserOverrides(userId);
+            if (!overrides.Remove(permissionId))
+            {
+                TempData["ErrorMessage"] = "Không tìm thấy quyền riêng này.";
+                return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "overrides");
+            }
+
+            var success = _permissionAdministrationService.SaveUserOverrides(
+                userId, overrides.Values.ToList(), GetCurrentUserId(), out var message);
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
+            return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "overrides");
+        }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Permission(PermissionConstants.ManagePermission, PermissionConstants.ManageSystem)]
@@ -89,7 +113,7 @@ public class SystemController : Controller
     {
         var result = _systemService.UpdateAccountRole(accountId, role, GetCurrentUserId());
         TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
-        return RedirectToAction(nameof(Index), null, null, "permissions");
+        return RedirectToAction(nameof(Index), null, null, "roles");
     }
 
         [HttpPost]
@@ -100,7 +124,7 @@ public class SystemController : Controller
             var success = _permissionAdministrationService.SaveRolePermissions(
                 roleId, permissionIds ?? new List<int>(), GetCurrentUserId(), out var message);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
-            return RedirectToAction(nameof(Index), null, new { permissionRoleId = roleId }, "permissions");
+            return RedirectToAction(nameof(Index), null, new { permissionRoleId = roleId }, "roles");
         }
 
         [HttpPost]
@@ -124,7 +148,7 @@ public class SystemController : Controller
                         continue;
                     default:
                         TempData["ErrorMessage"] = "Có lựa chọn quyền riêng không hợp lệ.";
-                        return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "permissions");
+                        return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "overrides");
                 }
 
                 overrides.Add(new UserPermission
@@ -138,7 +162,7 @@ public class SystemController : Controller
             var success = _permissionAdministrationService.SaveUserOverrides(
                 userId, overrides, GetCurrentUserId(), out var message);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
-            return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "permissions");
+            return RedirectToAction(nameof(Index), null, new { permissionUserId = userId }, "overrides");
         }
 
         [HttpPost]
@@ -154,7 +178,7 @@ public class SystemController : Controller
                 Description = form.Description
             }, out var message);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
-            return RedirectToAction(nameof(Index), null, null, "permissions");
+            return RedirectToAction(nameof(Index), null, null, "roles");
         }
 
         [HttpPost]
@@ -164,7 +188,7 @@ public class SystemController : Controller
         {
             var success = _permissionAdministrationService.DeleteRole(roleId, out var message);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
-            return RedirectToAction(nameof(Index), null, null, "permissions");
+            return RedirectToAction(nameof(Index), null, null, "roles");
         }
 
         [HttpPost]
@@ -181,7 +205,7 @@ public class SystemController : Controller
                 Module = form.Module
             }, out var message);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
-            return RedirectToAction(nameof(Index), null, null, "permission-catalog");
+            return RedirectToAction(nameof(Index), null, null, "catalog");
         }
 
         [HttpPost]
@@ -191,7 +215,7 @@ public class SystemController : Controller
         {
             var success = _permissionAdministrationService.DeletePermission(permissionId, out var message);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
-            return RedirectToAction(nameof(Index), null, null, "permission-catalog");
+            return RedirectToAction(nameof(Index), null, null, "catalog");
         }
 
     private SystemDashboardViewModel BuildDashboardModel(
@@ -201,7 +225,9 @@ public class SystemController : Controller
         string roleFilter,
         int? editAccountId,
         int? permissionRoleId,
-        int? permissionUserId)
+        int? permissionUserId,
+        int? editRoleId,
+        int? editPermissionId)
     {
         var currentUserId = GetCurrentUserId();
         var backofficeAccounts = _systemService
@@ -227,6 +253,12 @@ public class SystemController : Controller
               ?? users.FirstOrDefault()?.Id
               ?? 0;
         var permissions = _permissionAdministrationService.ListPermissions();
+        var departmentNames = _departmentService.ListAssignments(activeOnly: true)
+            .GroupBy(a => a.CustomerId)
+            .ToDictionary(
+                g => g.Key,
+                g => string.Join(", ", g.Select(a => a.Department?.Name)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))));
         var rolePermissionIds = selectedRoleId > 0
             ? _permissionAdministrationService.GetRolePermissionIds(selectedRoleId)
             : new HashSet<int>();
@@ -272,11 +304,18 @@ public class SystemController : Controller
                             string.Equals((string?)field.GetRawConstantValue(), permission.Code, StringComparison.OrdinalIgnoreCase))
                 };
             }).ToList(),
-            PermissionUsers = users.Select(user => new SystemUserOptionViewModel
+            PermissionUsers = users.Select(user =>
             {
-                Id = user.Id,
-                Label = $"{user.CustomerName} — {user.Phone}",
-                Role = user.Role
+                var departments = departmentNames.TryGetValue(user.Id, out var names) ? names : "";
+                return new SystemUserOptionViewModel
+                {
+                    Id = user.Id,
+                    Label = string.IsNullOrEmpty(departments)
+                        ? $"{user.CustomerName} — {user.Phone}"
+                        : $"{user.CustomerName} — {user.Phone} · {departments}",
+                    Role = user.Role,
+                    Departments = departments
+                };
             }).ToList(),
             RoleOptions = roles
                 .Where(role => !string.Equals(role.Name, CustomerRoles.Customer, StringComparison.OrdinalIgnoreCase))
@@ -284,8 +323,8 @@ public class SystemController : Controller
                 .ToList(),
             SelectedPermissionRoleId = selectedRoleId,
             SelectedPermissionUserId = selectedUserId,
-            RoleForm = new SystemRoleFormViewModel(),
-            PermissionForm = new SystemPermissionFormViewModel(),
+            RoleForm = BuildRoleForm(editRoleId, roles),
+            PermissionForm = BuildPermissionForm(editPermissionId, permissions),
             CurrentUserId = currentUserId,
             CanManagePermissions = User.HasAnyPermission(PermissionConstants.ManagePermission, PermissionConstants.ManageSystem),
             CanViewManagement = User.HasAnyPermission(PermissionConstants.ViewReport, PermissionConstants.ViewRevenue, PermissionConstants.ManageSystem),
@@ -319,6 +358,22 @@ public class SystemController : Controller
             Address = account.Address,
             Role = account.Role
         };
+    }
+
+    private static SystemRoleFormViewModel BuildRoleForm(int? editRoleId, List<Role> roles)
+    {
+        var role = editRoleId.HasValue ? roles.FirstOrDefault(r => r.Id == editRoleId.Value) : null;
+        return role == null
+            ? new SystemRoleFormViewModel()
+            : new SystemRoleFormViewModel { Id = role.Id, Name = role.Name, DisplayName = role.DisplayName, Description = role.Description };
+    }
+
+    private static SystemPermissionFormViewModel BuildPermissionForm(int? editPermissionId, List<Permission> permissions)
+    {
+        var permission = editPermissionId.HasValue ? permissions.FirstOrDefault(p => p.Id == editPermissionId.Value) : null;
+        return permission == null
+            ? new SystemPermissionFormViewModel()
+            : new SystemPermissionFormViewModel { Id = permission.Id, Code = permission.Code, DisplayName = permission.DisplayName, Description = permission.Description, Module = permission.Module };
     }
 
     private static SystemAccountRowViewModel ToRow(SystemAccountData data, int currentUserId) => new()

@@ -39,6 +39,8 @@ namespace SV22T1080045.Shop.DataLayers
         public DbSet<Group> Groups { get; set; }
         public DbSet<RoleGroup> RoleGroups { get; set; }
         public DbSet<UserPermission> UserPermissions { get; set; }
+        public DbSet<Department> Departments { get; set; }
+        public DbSet<DepartmentAssignment> DepartmentAssignments { get; set; }
 
         // 2. Cấu hình thêm (Ví dụ: Tự tạo tài khoản Admin mặc định)
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -407,6 +409,59 @@ namespace SV22T1080045.Shop.DataLayers
 
             modelBuilder.Entity<Customer>()
                 .HasIndex(x => x.GroupId);
+
+            // ============================================================================
+            // Phòng ban / DepartmentAssignment (G0 — Tổ chức)
+            // Department chỉ là thuộc tính tổ chức, KHÔNG cấp quyền.
+            // ============================================================================
+            modelBuilder.Entity<Department>(e =>
+            {
+                e.ToTable("Departments");
+                e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+                e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+                e.Property(x => x.Description).HasMaxLength(500);
+
+                e.HasIndex(x => x.Code).IsUnique();
+            });
+
+            modelBuilder.Entity<DepartmentAssignment>(e =>
+            {
+                e.ToTable("DepartmentAssignments");
+
+                // Tối đa 1 phòng ban đang active cho mỗi (nhân viên, phòng ban)
+                e.HasIndex(x => new { x.CustomerId, x.DepartmentId })
+                    .IsUnique()
+                    .HasFilter("[AssignedTo] IS NULL")
+                    .HasDatabaseName("UX_DepartmentAssignments_Active");
+
+                // Tối đa 1 phòng ban chính đang active mỗi nhân viên
+                e.HasIndex(x => x.CustomerId)
+                    .IsUnique()
+                    .HasFilter("[IsPrimary] = 1 AND [AssignedTo] IS NULL")
+                    .HasDatabaseName("UX_DepartmentAssignments_Primary");
+
+                e.HasIndex(x => x.DepartmentId);
+                e.HasIndex(x => x.AssignedTo);
+
+                e.HasOne(x => x.Customer)
+                 .WithMany()
+                 .HasForeignKey(x => x.CustomerId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne(x => x.Department)
+                 .WithMany(x => x.Assignments)
+                 .HasForeignKey(x => x.DepartmentId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Seed danh mục phòng ban khởi điểm — KHÔNG gán nhân viên (chờ mapping từ chủ dự án)
+            modelBuilder.Entity<Department>().HasData(
+                new Department { Id = 1, Code = DepartmentCodes.Management, Name = "Ban quản lý", IsActive = true, IsSystem = true, CreatedTime = new DateTime(2026, 1, 1) },
+                new Department { Id = 2, Code = DepartmentCodes.Business, Name = "Kinh doanh", IsActive = true, IsSystem = true, CreatedTime = new DateTime(2026, 1, 1) },
+                new Department { Id = 3, Code = DepartmentCodes.Warehouse, Name = "Kho vận", IsActive = true, IsSystem = true, CreatedTime = new DateTime(2026, 1, 1) },
+                new Department { Id = 4, Code = DepartmentCodes.Finance, Name = "Tài chính – Kế toán", IsActive = true, IsSystem = true, CreatedTime = new DateTime(2026, 1, 1) },
+                new Department { Id = 5, Code = DepartmentCodes.HR, Name = "Nhân sự – Hành chính", IsActive = true, IsSystem = true, CreatedTime = new DateTime(2026, 1, 1) }
+            );
         }
     }
 }

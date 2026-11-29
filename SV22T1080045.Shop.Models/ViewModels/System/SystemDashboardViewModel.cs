@@ -27,13 +27,13 @@ public class SystemDashboardViewModel
     public bool CanEditUsers { get; set; }
     public bool CanResetPasswords { get; set; }
     
-    // Role constants for view
+    // Hằng vai trò dùng trong view
     public string AdminRole { get; set; } = "Admin";
     public string StaffRole { get; set; } = "Staff";
     public string AdminRoleLabel { get; set; } = "Quản trị viên";
     public string StaffRoleLabel { get; set; } = "Nhân viên";
     
-    // Helper properties for filters
+    // Thuộc tính hỗ trợ lọc
     public bool IsFilterAll => string.IsNullOrEmpty(RoleFilter);
     public bool IsFilterAdmin => RoleFilter == AdminRole;
     public bool IsFilterStaff => RoleFilter == StaffRole;
@@ -80,7 +80,7 @@ public class SystemAccountRowViewModel
     public DateTime CreatedTime { get; set; }
     public bool IsCurrentUser { get; set; }
     
-    // Helper properties for view
+    // Thuộc tính hỗ trợ view
     public bool IsAdminRole => Role == "Admin";
     public bool IsStaffRole => Role == "Staff";
 }
@@ -113,6 +113,7 @@ public class SystemUserOptionViewModel
     public int Id { get; set; }
     public string Label { get; set; } = "";
     public string Role { get; set; } = "";
+    public string Departments { get; set; } = "";
 }
 
 public class SystemRoleOptionViewModel

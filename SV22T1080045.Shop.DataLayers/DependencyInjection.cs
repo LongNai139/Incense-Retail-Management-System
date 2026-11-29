@@ -47,6 +47,7 @@ namespace SV22T1080045.Shop.DataLayers
             services.AddScoped<IGroupDAL, GroupDAL>();
             services.AddScoped<IRoleGroupDAL, RoleGroupDAL>();
             services.AddScoped<IUserPermissionDAL, UserPermissionDAL>();
+            services.AddScoped<IDepartmentDAL, DepartmentDAL>();
 
             return services;
         }

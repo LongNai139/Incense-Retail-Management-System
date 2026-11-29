@@ -5,6 +5,7 @@ using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.Abstractions.Models.Staff;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
+using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.Models.ViewModels.Staff;
 using System.Security.Claims;
 
@@ -68,18 +69,18 @@ namespace SV22T1080045.Shop.Admin.Controllers
             int? staffId = User.GetUserId();
             var result = _staffService.CancelOrder(orderId, staffId);
             TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
-            return RedirectToAction(nameof(Orders), new { orderSearchValue = $"TH{orderId:D6}" });
+            return RedirectToAction(nameof(Orders), new { orderSearchValue = OrderStatusLabels.FormatOrderCode(orderId) });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permission(PermissionConstants.CollectPayment, PermissionConstants.ManageSystem)]
+        [DepartmentPermission(PermissionConstants.CollectPayment, DepartmentCodes.Finance)]
         public IActionResult RecordOrderPayment(int orderId, decimal paymentAmount, string paymentReference)
         {
             int? staffId = User.GetUserId();
             var result = _staffService.ProcessOrderPayment(orderId, paymentAmount, staffId, paymentReference);
             TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
-            return RedirectToAction(nameof(Orders), new { orderSearchValue = $"TH{orderId:D6}" });
+            return RedirectToAction(nameof(Orders), new { orderSearchValue = OrderStatusLabels.FormatOrderCode(orderId) });
         }
 
         [HttpPost]
@@ -89,9 +90,9 @@ namespace SV22T1080045.Shop.Admin.Controllers
         {
             var result = _staffService.VerifyQrPayment(orderId, receivedAmount, paymentReference);
             TempData[result ? "SuccessMessage" : "ErrorMessage"] = result
-                ? $"Đã xác nhận khoản chuyển khoản {receivedAmount:N0}đ cho đơn #TH{orderId:D6}."
+                ? $"Đã xác nhận khoản chuyển khoản {receivedAmount:N0}đ cho đơn #{OrderStatusLabels.FormatOrderCode(orderId)}."
                 : "Chỉ xác nhận QR khi đã đối chiếu tiền thực nhận, số tiền khớp số phải thu và đơn còn chờ xác minh.";
-            return RedirectToAction(nameof(Orders), new { orderSearchValue = $"TH{orderId:D6}" });
+            return RedirectToAction(nameof(Orders), new { orderSearchValue = OrderStatusLabels.FormatOrderCode(orderId) });
         }
 
         private StaffDashboardViewModel BuildDashboardModel(
@@ -154,9 +155,27 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 OrderStatus = orderStatus,
                 WorkDate = today,
                 Orders = orders,
-                CanCollectPayment = User.HasAnyPermission(PermissionConstants.CollectPayment, PermissionConstants.ManageSystem),
+                CanCollectPayment = CanCollectPayment(),
                 CanVerifyQrPayment = User.HasAnyPermission(PermissionConstants.ProcessPayment, PermissionConstants.ManageSystem)
             };
+        }
+
+        /// <summary>Finance + CollectPayment — cùng rule với [DepartmentPermission] trên RecordOrderPayment.</summary>
+        private bool CanCollectPayment()
+        {
+            var permissionService = HttpContext.RequestServices
+                .GetService(typeof(IPermissionService)) as IPermissionService;
+            var hasPermission = permissionService != null
+                ? User.HasEffectivePermission(permissionService, PermissionConstants.CollectPayment)
+                : User.HasAnyPermission(PermissionConstants.CollectPayment);
+            if (!hasPermission)
+                return false;
+
+            var departmentService = HttpContext.RequestServices
+                .GetService(typeof(IDepartmentService)) as IDepartmentService;
+            var userId = User.GetUserId() ?? 0;
+            return departmentService != null && userId > 0 &&
+                departmentService.HasAnyActiveDepartment(userId, DepartmentCodes.Finance);
         }
 
         private StaffProductViewModel BuildProductModel(

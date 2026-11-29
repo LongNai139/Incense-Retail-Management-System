@@ -166,6 +166,8 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
         var selectedIds = permissionIds.Distinct().ToArray();
         if (selectedIds.Any(id => !allowedIds.Contains(id)))
             return Fail("Danh sách quyền gửi lên không hợp lệ.", out message);
+        if (!ActorCanGrant(actorId, selectedIds))
+            return Fail("Không thể gán quyền vượt quá quyền hiện có của tài khoản đang thao tác.", out message);
         if (!_rolePermissionDAL.ReplaceAll(roleId, selectedIds, actorId))
             return Fail("Không thể lưu quyền cho Role.", out message);
 
@@ -179,9 +181,13 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
         var user = _customerDAL.GetById(userId);
         if (user == null)
             return Fail("Tài khoản hoặc quyền không hợp lệ.", out message);
-        var userRole = user.RoleEntity?.Name ?? user.Role;
+        var userRole = user.RoleEntity?.Name
+            ?? (user.RoleId.HasValue ? _roleDAL.GetById(user.RoleId.Value)?.Name : null)
+            ?? user.Role;
         if (string.Equals(userRole, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
             return Fail("Admin luôn có toàn quyền; không thể ghi đè quyền riêng cho tài khoản này.", out message);
+        if (string.Equals(userRole, CustomerRoles.Customer, StringComparison.OrdinalIgnoreCase))
+            return Fail("Chỉ có thể phân quyền cho tài khoản nội bộ, không phải khách hàng.", out message);
         var permissionIds = overrides.Select(item => item.PermissionId).ToArray();
         var allowedPermissionIds = _permissionDAL.List().Select(item => item.Id).ToHashSet();
         if (permissionIds.Distinct().Count() != permissionIds.Length ||
@@ -189,12 +195,34 @@ public sealed class PermissionAdministrationService : IPermissionAdministrationS
             return Fail("Danh sách quyền không hợp lệ.", out message);
         if (overrides.Any(item => item.ExpiresAt.HasValue && item.ExpiresAt.Value <= DateTime.Now))
             return Fail("Thời hạn quyền phải nằm trong tương lai.", out message);
+        if (!ActorCanGrant(actorId, overrides.Where(item => item.IsGranted).Select(item => item.PermissionId)))
+            return Fail("Không thể cấp quyền vượt quá quyền hiện có của tài khoản đang thao tác.", out message);
         if (!_userPermissionDAL.ReplaceOverrides(userId, overrides, actorId))
             return Fail("Không thể lưu quyền riêng cho tài khoản.", out message);
 
         _permissionService.InvalidateUser(userId);
         message = "Đã cập nhật quyền riêng. Quyền mới sẽ áp dụng ở lần yêu cầu tiếp theo.";
         return true;
+    }
+
+    /// <summary>
+    /// Admin được cấp mọi quyền; tài khoản khác chỉ được cấp các quyền
+    /// nằm trong tập quyền hiệu lực hiện tại của chính nó.
+    /// </summary>
+    private bool ActorCanGrant(int actorId, IEnumerable<int> grantedPermissionIds)
+    {
+        var actor = _customerDAL.GetById(actorId);
+        var actorRole = actor?.RoleEntity?.Name
+            ?? (actor?.RoleId != null ? _roleDAL.GetById(actor.RoleId.Value)?.Name : null)
+            ?? actor?.Role;
+        if (string.Equals(actorRole, CustomerRoles.Admin, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var actorCodes = _permissionService.GetUserPermissionCodes(actorId);
+        var grantedCodes = _permissionDAL.List()
+            .Where(p => grantedPermissionIds.Contains(p.Id))
+            .Select(p => p.Code);
+        return grantedCodes.All(code => actorCodes.Contains(code));
     }
 
     private static bool Fail(string text, out string message)

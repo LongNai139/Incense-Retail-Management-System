@@ -5,6 +5,7 @@ using SV22T1080045.Shop.Abstractions.Models;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models.Mappers;
+using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.Models.ViewModels.Management;
 using SV22T1080045.Shop.Models.ViewModels.Product;
 using SV22T1080045.Shop.BusinessLayers;
@@ -82,7 +83,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
         [Permission(PermissionConstants.ViewOrder)]
         public IActionResult Orders(int orderPage = 1, int? selectedOrderId = null, int? status = null)
         {
-            // Check if selectedOrderId is provided via query string
+            // Kiểm tra selectedOrderId truyền qua query string
             if (selectedOrderId == null && int.TryParse(Request.Query["selectedOrderId"], out var queryOrderId))
             {
                 selectedOrderId = queryOrderId;
@@ -147,12 +148,22 @@ namespace SV22T1080045.Shop.Admin.Controllers
             return View("Discounts", BuildDiscountModel(voucherForm, voucherMessage));
         }
 
-        [Permission(PermissionConstants.ViewReport, PermissionConstants.ViewRevenue)]
+        [DepartmentPermission(new[] { PermissionConstants.ViewReport, PermissionConstants.ViewRevenue }, DepartmentCodes.Finance, DepartmentCodes.Management)]
         public IActionResult Reports(
             string reportPeriod = "month",
             DateTime? reportDate = null)
         {
             return View("Reports", BuildReportModel(reportPeriod, reportDate));
+        }
+
+        /// <summary>Trang tham chiếu component admin — chỉ tồn tại ở môi trường Development.</summary>
+        [DepartmentPermission(new[] { PermissionConstants.ManageSystem }, DepartmentCodes.Management)]
+        public IActionResult StyleGuide()
+        {
+            var env = HttpContext.RequestServices.GetService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>();
+            if (env?.IsDevelopment() != true)
+                return NotFound();
+            return View();
         }
 
         [HttpPost]
@@ -347,7 +358,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
         }
 
         [HttpGet]
-        [Permission(PermissionConstants.ExportReport)]
+        [DepartmentPermission(PermissionConstants.ExportReport, DepartmentCodes.Finance, DepartmentCodes.Management)]
         public IActionResult ExportRevenueReport(string reportPeriod = "month", DateTime? reportDate = null)
         {
             var bytes = _revenueReportService.ExportRevenueReportCsv(reportPeriod, reportDate);
@@ -405,7 +416,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 order = new
                 {
                     data.Order.Id,
-                    OrderCode = $"#TH{data.Order.Id:D6}",
+                    OrderCode = "#" + OrderStatusLabels.FormatOrderCode(data.Order.Id),
                     OrderDate = data.Order.OrderDate.ToString("dd/MM/yyyy HH:mm"),
                     data.Order.TotalAmount,
                     StatusText = StatusText(data.Order.Status),

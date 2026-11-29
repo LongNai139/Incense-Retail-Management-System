@@ -1,0 +1,63 @@
+@using SV22T1080045.Shop.Admin.Ui
+@model AdminKpiModel
+
+@{
+    var tag = Model.Url != null ? "a" : "div";
+    var trendClass = Model.TrendDirection == "down" ? "adm-kpi-trend-down" : "adm-kpi-trend-up";
+    var trendIcon = Model.TrendDirection == "down" ? "arrow-down" : "arrow-up";
+    var spanClass = Model.Span >= 2 ? "adm-kpi-span-2" : "";
+
+    // Sparkline: chuẩn hóa về viewBox 0 0 100 32, tô mờ dưới đường.
+    string? sparkSvg = null;
+    if (Model.Spark is { Count: >= 2 } spark && spark.Max() > spark.Min())
+    {
+        var min = spark.Min();
+        var max = spark.Max();
+        var stepX = 100m / (spark.Count - 1);
+        var points = new List<string>();
+        var area = new List<string> { "0,32" };
+        for (var i = 0; i < spark.Count; i++)
+        {
+            var x = (i * stepX).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            var y = (32 - (spark[i] - min) / (max - min) * 30 - 1).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            points.Add($"{x},{y}");
+            area.Add($"{x},{y}");
+        }
+        area.Add("100,32");
+        var line = string.Join(" ", points);
+        var fill = string.Join(" ", area);
+        sparkSvg = $"<svg class=\"adm-kpi-spark\" viewBox=\"0 0 100 32\" preserveAspectRatio=\"none\" aria-hidden=\"true\">"
+            + $"<polygon points=\"{fill}\" fill=\"currentColor\" opacity=\"0.10\"/>"
+            + $"<polyline points=\"{line}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
+            + "</svg>";
+    }
+}
+
+<@tag class="adm-kpi @spanClass" href="@Model.Url">
+    <div class="adm-kpi-head">
+        <span class="adm-kpi-label">@Model.Label</span>
+        @if (sparkSvg != null)
+        {
+            @Html.Raw(sparkSvg)
+        }
+    </div>
+    <div class="adm-kpi-value">@Model.Value</div>
+    <div class="adm-kpi-foot">
+        @if (!string.IsNullOrWhiteSpace(Model.TrendText))
+        {
+            <span class="adm-kpi-trend @trendClass">
+                @await Html.PartialAsync("Admin/_Icon", trendIcon) @Model.TrendText
+            </span>
+        }
+        else if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <span class="adm-kpi-note">@Model.Note</span>
+        }
+    </div>
+    @if (Model.Url != null)
+    {
+        <span class="adm-kpi-link adm-link-underline">@Model.UrlText
+            @await Html.PartialAsync("Admin/_Icon", "arrow-right")
+        </span>
+    }
+</@tag>
