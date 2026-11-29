@@ -37,7 +37,7 @@ ul {
     list-style: none;
 }
 
-/* ========== PAGE WRAP ========== */
+/* ========== KHUNG TRANG ========== */
 .page-wrap {
     max-width: var(--container);
     margin: 0 auto;
@@ -50,7 +50,7 @@ ul {
     gap: 56px;
 }
 
-/* ========== GALLERY ========== */
+/* ========== THƯ VIỆN ẢNH ========== */
 .gallery-main {
     aspect-ratio: 1;
     background: linear-gradient(135deg, var(--warm-100), var(--warm-300));
@@ -138,7 +138,7 @@ ul {
         text-underline-offset: 2px;
     }
 
-/* ========== PRODUCT INFO ========== */
+/* ========== THÔNG TIN SẢN PHẨM ========== */
 .pinfo-badges {
     display: flex;
     gap: 8px;
@@ -211,7 +211,7 @@ ul {
     cursor: pointer;
 }
 
-/* ========== SPECS ========== */
+/* ========== THÔNG SỐ ========== */
 .specs-mini {
     display: flex;
     flex-direction: column;
@@ -241,8 +241,8 @@ ul {
     overflow-wrap: anywhere;
 }
 
-/* ========== USAGE TAGS ========== */
-/* ========== USAGE TAGS ========== */
+/* ========== TAG CÁCH DÙNG ========== */
+/* ========== TAG CÁCH DÙNG ========== */
 .usage-tags {
     display: flex;
     gap: 8px;
@@ -258,7 +258,7 @@ ul {
     color: var(--ink);
 }
 
-/* ========== PRICE ========== */
+/* ========== GIÁ ========== */
 .price-block {
     border-top: 1px solid var(--border);
     padding-top: 20px;
@@ -331,7 +331,7 @@ ul {
     color: var(--warning);
 }
 
-/* ========== VARIANTS ========== */
+/* ========== PHÂN LOẠI ========== */
 .variant-group {
     margin-bottom: 20px;
 }
@@ -374,7 +374,7 @@ ul {
         text-decoration: line-through;
     }
 
-/* ========== QTY & ACTIONS ========== */
+/* ========== SỐ LƯỢNG & HÀNH ĐỘNG ========== */
 .qty-row {
     display: flex;
     align-items: center;
@@ -538,7 +538,7 @@ ul {
         background: var(--warm-100);
     }
 
-/* ========== GUARANTEES ========== */
+/* ========== CAM KẾT ========== */
 .guarantees {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -561,7 +561,7 @@ ul {
     flex-shrink: 0;
 }
 
-/* ========== DESCRIPTION ========== */
+/* ========== MÔ TẢ ========== */
 .desc-content {
     max-width: 760px;
     font-size: 14px;
@@ -596,7 +596,7 @@ ul {
         color: var(--ink);
     }
 
-/* ========== REVIEWS SUMMARY ========== */
+/* ========== TỔNG QUAN ĐÁNH GIÁ ========== */
 .reviews-summary {
     display: flex;
     gap: 32px;
@@ -676,7 +676,7 @@ ul {
     flex-shrink: 0;
 }
 
-/* ========== REVIEW LIST ========== */
+/* ========== DANH SÁCH ĐÁNH GIÁ ========== */
 .review-list {
     display: flex;
     flex-direction: column;
@@ -751,7 +751,7 @@ ul {
     color: var(--ink-4);
 }
 
-/* ========== REVIEW FORM ========== */
+/* ========== FORM ĐÁNH GIÁ ========== */
 .review-form {
     background: var(--warm-50);
     border: 1px solid var(--border);
@@ -856,7 +856,7 @@ ul {
         background: var(--ink-2);
     }
 
-/* ========== RELATED PRODUCTS ========== */
+/* ========== SẢN PHẨM LIÊN QUAN ========== */
 .related-section {
     margin-top: 40px;
 }
@@ -944,7 +944,7 @@ ul {
     pointer-events: none;
 }
 
-/* ========== STICKY BUY BAR (mobile) ========== */
+/* ========== THANH MUA DÍNH (mobile) ========== */
 .sticky-buy {
     display: none;
     position: fixed;

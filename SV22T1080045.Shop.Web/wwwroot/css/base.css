@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════
-   DESIGN TOKENS
+TOKEN THIẾT KẾ
 ═══════════════════════════════════════════════════════ */
 :root {
     --ink:        #2A1A0C;
@@ -56,7 +56,7 @@
   }
 
 /* ═══════════════════════════════════════════════════════
-   SHARED COMPONENTS
+COMPONENT DÙNG CHUNG
 ═══════════════════════════════════════════════════════ */
 
 /* Breadcrumb */
@@ -103,7 +103,7 @@
     }
 }
 
-/* Tabs */
+/* Tab */
 .tabs-wrap {
     margin-top: 56px;
 }
@@ -159,4 +159,85 @@
         font-size: 13px;
         white-space: nowrap;
     }
+}
+/* Modal xác nhận/cảnh báo dùng chung (shopConfirm/shopAlert) */
+.shop-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 16, 8, .5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+}
+
+.shop-modal-overlay.active {
+    display: flex;
+}
+
+.shop-modal-content {
+    background: var(--white);
+    border-radius: 14px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(26, 16, 8, .25);
+    overflow: hidden;
+}
+
+.shop-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 0;
+}
+
+.shop-modal-header h3 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--ink);
+}
+
+.shop-modal-close {
+    border: none;
+    background: none;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--ink-3);
+    cursor: pointer;
+    padding: 4px;
+}
+
+.shop-modal-body {
+    padding: 12px 20px 4px;
+}
+
+.shop-modal-body p {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.shop-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 20px 18px;
+}
+
+.shop-modal-btn {
+    border: 1px solid var(--border-2);
+    background: var(--white);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.shop-modal-btn.primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--white);
 }

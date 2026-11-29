@@ -357,13 +357,13 @@
             checkoutForm?.addEventListener('submit', event => {
                 if (!agree?.checked) {
                     event.preventDefault();
-                    alert('Vui lòng xác nhận thông tin trước khi đặt hàng.');
+                    window.shopAlert('Vui lòng xác nhận thông tin trước khi đặt hàng.');
                     return;
                 }
                 const phone = document.querySelector('[name="Input.ShippingPhone"]');
                 if (phone && phone.value && !/^[0-9]{10}$/.test(phone.value)) {
                     event.preventDefault();
-                    alert('Số điện thoại phải có 10 chữ số.');
+                    window.shopAlert('Số điện thoại phải có 10 chữ số.');
                     return;
                 }
                 // jquery.validate (unobtrusive) bind submit SAU script này —

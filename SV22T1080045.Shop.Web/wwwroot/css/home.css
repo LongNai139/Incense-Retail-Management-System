@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
-   TR梳쪴 H특?NG SHOP ??ORIENTAL ZEN LUXURY DESIGN SYSTEM
+   TRẦM HƯƠNG SHOP — ORIENTAL ZEN LUXURY DESIGN SYSTEM
    ========================================================================== */
 
 
@@ -21,7 +21,7 @@
   --sans: "Lexend", system-ui, -apple-system, sans-serif;
 }
 
-/* Base & Reset */
+/* Nền & Reset */
 .home-root *, .home-root *::before, .home-root *::after {
   box-sizing: border-box;
 }
@@ -65,7 +65,7 @@
   margin-inline: auto;
 }
 
-/* Universal SVG Icon Support */
+/* Hỗ trợ icon SVG toàn cục */
 .home-root .icon {
   width: 18px;
   height: 18px;
@@ -88,9 +88,7 @@
   transform: translate(3px, -3px);
 }
 
-/* ==========================================================================
-   BACKGROUND ORIENTAL DECORATIONS (INK WASH MOUNTAINS & GOLD CLOUDS)
-   ========================================================================== */
+/* ========================================================================== TRANG TRÍ PHƯƠNG ĐÔNG (NÚI MỰC & MÂY VÀNG) ========================================================================== */
 
 .home-root .zen-bg-decor {
   position: absolute;
@@ -140,7 +138,7 @@
 }
 
 /* ==========================================================================
-   HEADER & ANNOUNCEMENT BAR
+HEADER & THANH THÔNG BÁO
    ========================================================================== */
 
 .home-root .announcement {
@@ -366,7 +364,7 @@
   display: none;
 }
 
-/* Suggestions tags */
+/* Tag gợi ý */
 .home-root .suggestions {
   display: flex;
   align-items: center;
@@ -401,7 +399,7 @@
 }
 
 /* ==========================================================================
-   HERO SECTION
+KHU VỰC HERO
    ========================================================================== */
 
 .home-root .hero {
@@ -522,7 +520,7 @@
   color: var(--gold);
 }
 
-/* Hero Art Frame with Oriental Arc Curve */
+/* Khung ảnh hero với đường cong phương Đông */
 .home-root .hero-art {
   position: relative;
   padding-left: 10px;
@@ -607,7 +605,7 @@
 }
 
 /* ==========================================================================
-   TRUST BAR
+DẢI CAM KẾT
    ========================================================================== */
 
 .home-root .trust-bar {
@@ -650,7 +648,7 @@
 }
 
 /* ==========================================================================
-   SECTIONS GENERAL
+CÁC SECTION CHUNG
    ========================================================================== */
 
 .home-root .section {
@@ -708,7 +706,7 @@
 }
 
 /* ==========================================================================
-   CATEGORY SECTION (BENTO GRID)
+SECTION DANH MỤC (LƯỚI BENTO)
    ========================================================================== */
 
 .home-root .bento {
@@ -788,7 +786,7 @@
 }
 
 /* ==========================================================================
-   PRODUCT SECTION
+SECTION SẢN PHẨM
    ========================================================================== */
 
 .home-root .products-section {
@@ -964,7 +962,7 @@
 }
 
 /* ==========================================================================
-   STORY SECTION
+SECTION CÂU CHUYỆN
    ========================================================================== */
 
 .home-root .story-section {
@@ -1034,7 +1032,7 @@
 }
 
 /* ==========================================================================
-   QUOTE BANNER
+BANNER TRÍCH DẪN
    ========================================================================== */
 
 .home-root .quote-band {
@@ -1089,9 +1087,7 @@
   color: var(--cream);
 }
 
-/* ==========================================================================
-   FOOTER
-   ========================================================================== */
+/* ========================================================================== FOOTER ========================================================================== */
 
 .home-root .footer {
   margin-top: 80px;
@@ -1175,9 +1171,7 @@
   font-size: 11px;
 }
 
-/* ==========================================================================
-   RESPONSIVE MEDIA QUERIES
-   ========================================================================== */
+/* ========================================================================== TRUY VẤN MÀN HÌNH NHỎ ========================================================================== */
 
 @media (max-width: 1024px) {
   .home-root .nav-inner {
@@ -1377,7 +1371,7 @@
 }
 
 /* ==========================================================================
-   MATCH MOCKUP ??overrides (n沼걆 n첬i s튼퉤ng, hero, header, trust bar)
+   MATCH MOCKUP — overrides (nền nội dung, hero, header, trust bar)
    ========================================================================== */
 .home-root { --bronze: #A5772F; }
 .home-root { background: #F8F0E1; }
@@ -1394,7 +1388,7 @@
 .icon-pill { background: #EBDFC9; border-color: transparent; }
 .icon-pill .icon { fill: currentColor; color: var(--espresso); }
 
-/* N沼걆: n첬i m沼켧 + m창y v횪ng (梳즢h /images/bg-zen.webp) */
+/* Nền hero: tông vàng + ảnh trang trí (/images/bg-zen.webp) */
 .home-root .hero-stage {
   position: relative;
   background: #F7EEDC url("/images/bg-zen.webp") center top / cover no-repeat;
@@ -1410,7 +1404,7 @@
 .btn { border-radius: 10px; min-height: 52px; }
 .btn-outline { border-color: var(--espresso-soft); background: rgba(255, 250, 240, .7); }
 
-/* Khung 梳즢h: bo cong l沼썀 g처c d튼沼쌻-tr찼i + 휃튼沼쓓g v횪ng l沼놻h */
+/* Khung ảnh: bo cong lớn góc dưới-trái + đường vàng lớn */
 .hero-art { padding: 0; }
 .hero-frame { height: 443px; border: 1.5px solid #D9A23A; border-radius: 0 3px 3px 250px; box-shadow: none; }
 .hero-frame::after { display: none; }
@@ -1422,7 +1416,7 @@
   mask-image: linear-gradient(to bottom, transparent 38%, #000 62%);
 }
 
-/* Trust bar */
+/* Dải cam kết */
 .trust-bar { background: rgba(255, 250, 240, .55); border-color: rgba(201, 164, 106, .35); }
 .trust-item { color: #4A3622; font-size: 12px; }
 .trust-item + .trust-item { border-left: 0; position: relative; }
@@ -1450,7 +1444,7 @@
   .home-root .bento { grid-template-columns: 1fr; }
 }
 
-/* Bootstrap .container padding reset within home scope */
+/* Reset padding .container của Bootstrap trong phạm vi home */
 .home-root .container { padding-left: 0; padding-right: 0; }
 
 .home-root .price-row { margin-bottom: 0; }

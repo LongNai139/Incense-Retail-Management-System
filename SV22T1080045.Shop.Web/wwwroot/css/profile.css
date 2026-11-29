@@ -21,7 +21,7 @@
     }
 }
 
-/* ---------- SIDEBAR ---------- */
+/* ---------- THANH BÊN ---------- */
 .profile-card {
     background: var(--white);
     border: 1px solid var(--border);
@@ -90,7 +90,7 @@
     border: 1px solid rgba(201, 164, 92, 0.35);
 }
 
-/* Stats */
+/* Thống kê */
 .profile-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -125,7 +125,7 @@
     margin: 4px 0;
 }
 
-/* Nav */
+/* Điều hướng */
 .profile-nav {
     display: flex;
     flex-direction: column;
@@ -190,7 +190,7 @@
     margin: 8px 10px;
 }
 
-/* ---------- MAIN PAPER ---------- */
+/* ---------- KHUNG CHÍNH ---------- */
 .profile-main {
     min-width: 0;
 }

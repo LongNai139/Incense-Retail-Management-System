@@ -148,7 +148,7 @@
 
                         <div class="cart-footer">
                             <a asp-controller="Product" asp-action="Index" class="commerce-link">Tiếp tục mua hàng</a>
-                            <form asp-controller="Cart" asp-action="ClearCart" method="post" onsubmit="return confirm('Xóa toàn bộ sản phẩm trong giỏ hàng?');">
+                            <form asp-controller="Cart" asp-action="ClearCart" method="post" data-confirm="Xóa toàn bộ sản phẩm trong giỏ hàng?">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="commerce-link danger">Xóa toàn bộ</button>
                             </form>

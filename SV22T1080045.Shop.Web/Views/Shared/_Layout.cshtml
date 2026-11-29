@@ -166,6 +166,23 @@
         </div>
     </footer>
 
+    @* Modal xác nhận/cảnh báo dùng chung: window.shopConfirm / shopAlert trong site.js *@
+    <div class="shop-modal-overlay" id="shopConfirmModal" role="dialog" aria-modal="true" aria-labelledby="shopConfirmTitle">
+        <div class="shop-modal-content">
+            <div class="shop-modal-header">
+                <h3 id="shopConfirmTitle">Xác nhận</h3>
+                <button type="button" class="shop-modal-close" id="shopConfirmClose" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="shop-modal-body">
+                <p id="shopConfirmMessage"></p>
+            </div>
+            <div class="shop-modal-footer">
+                <button type="button" class="shop-modal-btn" id="shopConfirmCancel">Hủy</button>
+                <button type="button" class="shop-modal-btn primary" id="shopConfirmOk">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
