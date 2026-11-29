@@ -1,15 +1,24 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Warehouse.StockTransactionPageViewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Giao dịch kho";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string FormatSigned(int value) => (value > 0 ? "+" : "") + value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"));
+    string TypeBadgeClass(string type) => type?.Trim().ToLowerInvariant() switch
+    {
+        StockTransactionTypes.Import or StockTransactionTypes.Restock => "adm-badge-info",
+        StockTransactionTypes.Export or StockTransactionTypes.Return => "adm-badge-accent",
+        StockTransactionTypes.Reimport => "adm-badge-success",
+        StockTransactionTypes.Adjustment => "adm-badge-warning",
+        _ => "adm-badge-neutral"
+    };
     var hasFilters = Model.ProductId.HasValue
         || Model.FromDate.HasValue
         || Model.ToDate.HasValue
@@ -18,312 +27,329 @@
     var activeTab = Model.ReimportOrderId.HasValue ? "reimport" : "history";
     var firstRow = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
     var lastRow = Math.Min(Model.Page * Model.PageSize, Model.TotalCount);
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Về tổng quan</a>
+        <button class="adm-btn adm-btn-primary" type="button" id="openTransactionModalBtn">@await Html.PartialAsync("Admin/_Icon", "plus") Tạo giao dịch</button>
+    </div>;
 }
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Giao dịch kho</h1>
-        <p>Theo dõi các giao dịch nhập/xuất kho, tái nhập và điều chỉnh tồn kho.</p>
-    </div>
-    <div class="management-actions">
-        <a class="admin-btn" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Về tổng quan</a>
-        <button class="admin-btn primary" type="button" id="openTransactionModalBtn"><i class="fa-solid fa-plus"></i> Tạo giao dịch</button>
-    </div>
-</section>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Kho",
+    Title = "Giao dịch kho",
+    Description = "Theo dõi các giao dịch nhập/xuất kho, tái nhập và điều chỉnh tồn kho.",
+    Actions = headerActions
+})
 
-<div class="wht-tabs" role="tablist">
-    <button type="button" class="wht-tab @(activeTab == "history" ? "active" : "")" data-tab="history" role="tab">
-        <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử giao dịch
-    </button>
-    <button type="button" class="wht-tab @(activeTab == "reimport" ? "active" : "")" data-tab="reimport" role="tab">
-        <i class="fa-solid fa-rotate-left"></i> Tái nhập hàng trả
-    </button>
-</div>
-
-<!-- TAB 1: Lịch sử giao dịch -->
-<section class="admin-section wht-tab-panel @(activeTab == "history" ? "active" : "")" data-panel="history">
-    <div class="admin-section-head">
-        <div>
-            <h2>Lịch sử giao dịch kho</h2>
-            <p class="admin-section-desc">@Model.TotalCount giao dịch — hiển thị @firstRow–@lastRow.</p>
-        </div>
+<div class="adm-stack">
+    <div class="adm-tabs" role="tablist">
+        <button type="button" class="adm-tab-btn @(activeTab == "history" ? "is-active" : "")" data-tab="history" role="tab">
+            @await Html.PartialAsync("Admin/_Icon", "clock") Lịch sử giao dịch
+        </button>
+        <button type="button" class="adm-tab-btn @(activeTab == "reimport" ? "is-active" : "")" data-tab="reimport" role="tab">
+            @await Html.PartialAsync("Admin/_Icon", "arrow-right") Tái nhập hàng trả
+        </button>
     </div>
 
-    <form asp-action="StockTransactions" method="get" class="filter-fields">
-        <div class="field">
-            <label for="transactionTypeFilter">Loại giao dịch</label>
-            <select class="admin-select" id="transactionTypeFilter" name="transactionType">
-                <option value="" selected="@(string.IsNullOrEmpty(Model.TransactionType) ? "selected" : null)">Tất cả</option>
-                <option value="Import" selected="@(Model.TransactionType == StockTransactionTypes.Import ? "selected" : null)">Nhập kho</option>
-                <option value="Export" selected="@(Model.TransactionType == StockTransactionTypes.Export ? "selected" : null)">Xuất kho</option>
-                <option value="Restock" selected="@(Model.TransactionType == StockTransactionTypes.Restock ? "selected" : null)">Bổ sung tồn kho</option>
-                <option value="Reimport" selected="@(Model.TransactionType == StockTransactionTypes.Reimport ? "selected" : null)">Tái nhập hàng trả</option>
-                <option value="Return" selected="@(Model.TransactionType == StockTransactionTypes.Return ? "selected" : null)">Hoàn kho do hủy đơn</option>
-                <option value="Adjustment" selected="@(Model.TransactionType == StockTransactionTypes.Adjustment ? "selected" : null)">Điều chỉnh tồn kho</option>
-            </select>
-        </div>
-        <div class="field">
-            <label for="referenceFilter">Mã tham chiếu</label>
-            <input class="admin-input" id="referenceFilter" name="reference" value="@Model.Reference" placeholder="VD: #TH000123, HD-01..." />
-        </div>
-        <div class="field">
-            <label for="productIdFilter">Sản phẩm</label>
-            <input class="admin-input" id="productFilterText" type="text" placeholder="Gõ để tìm sản phẩm..." autocomplete="off" />
-            <select class="admin-select" id="productIdFilter" name="productId">
-                <option value="">Tất cả sản phẩm</option>
-                @foreach (var product in Model.AvailableProducts)
-                {
-                    <option value="@product.Value" data-search="@product.Text.ToLowerInvariant()" selected="@(Model.ProductId?.ToString() == product.Value ? "selected" : null)">@product.Text</option>
-                }
-            </select>
-        </div>
-        <div class="field">
-            <label for="fromDateFilter">Từ ngày</label>
-            <input class="admin-input" id="fromDateFilter" type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" min="2020-01-01" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
-        </div>
-        <div class="field">
-            <label for="toDateFilter">Đến ngày</label>
-            <input class="admin-input" id="toDateFilter" type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" min="2020-01-01" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
-        </div>
-        <div class="field field-actions">
-            <button class="admin-btn" type="submit"><i class="fa-solid fa-filter"></i> Lọc</button>
-            @if (hasFilters)
-            {
-                <a class="admin-btn" asp-action="StockTransactions">Xóa lọc</a>
-            }
-        </div>
-    </form>
-
-    <div class="wht-quick-filters">
-        <span>Nhanh:</span>
-        <button type="button" class="admin-btn wht-quick" data-days="1">Hôm nay</button>
-        <button type="button" class="admin-btn wht-quick" data-days="7">7 ngày</button>
-        <button type="button" class="admin-btn wht-quick" data-days="30">30 ngày</button>
-    </div>
-
-    <div class="admin-table-wrap">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Sản phẩm</th>
-                    <th>Loại giao dịch</th>
-                    <th>Mã tham chiếu</th>
-                    <th class="wht-num">Số lượng</th>
-                    <th class="wht-num">Đơn giá</th>
-                    <th class="wht-num">Thành tiền</th>
-                    <th>Ngày giao dịch</th>
-                    <th>Người tạo</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.Transactions.Any())
-                {
-                    foreach (var transaction in Model.Transactions)
+    <!-- TAB 1: Lịch sử giao dịch -->
+    <div class="adm-tab-panel @(activeTab == "history" ? "is-active" : "")" data-panel="history">
+        <div class="adm-stack">
+            <form asp-action="StockTransactions" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="transactionTypeFilter">Loại giao dịch</label>
+                    <select class="adm-select" id="transactionTypeFilter" name="transactionType">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.TransactionType) ? "selected" : null)">Tất cả</option>
+                        <option value="Import" selected="@(Model.TransactionType == StockTransactionTypes.Import ? "selected" : null)">Nhập kho</option>
+                        <option value="Export" selected="@(Model.TransactionType == StockTransactionTypes.Export ? "selected" : null)">Xuất kho</option>
+                        <option value="Restock" selected="@(Model.TransactionType == StockTransactionTypes.Restock ? "selected" : null)">Bổ sung tồn kho</option>
+                        <option value="Reimport" selected="@(Model.TransactionType == StockTransactionTypes.Reimport ? "selected" : null)">Tái nhập hàng trả</option>
+                        <option value="Return" selected="@(Model.TransactionType == StockTransactionTypes.Return ? "selected" : null)">Hoàn kho do hủy đơn</option>
+                        <option value="Adjustment" selected="@(Model.TransactionType == StockTransactionTypes.Adjustment ? "selected" : null)">Điều chỉnh tồn kho</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="referenceFilter">Mã tham chiếu</label>
+                    <input class="adm-input" id="referenceFilter" name="reference" value="@Model.Reference" placeholder="VD: #TH000123, HD-01..." />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="productFilterText">Sản phẩm</label>
+                    <input class="adm-input" id="productFilterText" type="text" placeholder="Gõ để tìm sản phẩm..." autocomplete="off" />
+                    <select class="adm-select" id="productIdFilter" name="productId" style="margin-top:6px;">
+                        <option value="">Tất cả sản phẩm</option>
+                        @foreach (var product in Model.AvailableProducts)
+                        {
+                            <option value="@product.Value" data-search="@product.Text.ToLowerInvariant()" selected="@(Model.ProductId?.ToString() == product.Value ? "selected" : null)">@product.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="fromDateFilter">Từ ngày</label>
+                    <input class="adm-input" id="fromDateFilter" type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" min="2020-01-01" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="toDateFilter">Đến ngày</label>
+                    <input class="adm-input" id="toDateFilter" type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" min="2020-01-01" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="adm-filter-actions">
+                    <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "filter") Lọc</button>
+                    @if (hasFilters)
                     {
-                        <tr>
-                            <td>@transaction.Id</td>
-                            <td>@(string.IsNullOrEmpty(transaction.ProductName) ? "ID: " + transaction.ProductId : transaction.ProductName)</td>
-                            <td><span class="status-badge @transaction.TypeBadgeClass">@transaction.TypeText</span></td>
-                            <td>@(string.IsNullOrWhiteSpace(transaction.DisplayReference) ? "—" : transaction.DisplayReference)</td>
-                            <td class="wht-num @(transaction.SignedQuantity < 0 ? "wht-qty-neg" : "wht-qty-pos")">@FormatSigned(transaction.SignedQuantity)</td>
-                            <td class="wht-num">@FormatMoney(transaction.UnitPrice)</td>
-                            <td class="wht-num">@FormatMoney(transaction.TotalAmount)</td>
-                            <td>@transaction.TransactionDate.ToString("dd/MM/yyyy HH:mm")</td>
-                            <td>@(transaction.CreatedByName ?? (transaction.CreatedBy.HasValue ? $"Nhân viên #{transaction.CreatedBy}" : "Hệ thống"))</td>
-                        </tr>
+                        <a class="adm-btn adm-btn-ghost" asp-action="StockTransactions">Xóa lọc</a>
                     }
+                </div>
+            </form>
+
+            <div class="adm-row" style="gap:6px;">
+                <span class="adm-text-muted adm-text-xs">Nhanh:</span>
+                <button type="button" class="adm-btn adm-btn-sm" data-days="1">Hôm nay</button>
+                <button type="button" class="adm-btn adm-btn-sm" data-days="7">7 ngày</button>
+                <button type="button" class="adm-btn adm-btn-sm" data-days="30">30 ngày</button>
+            </div>
+
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Description = $"{Model.TotalCount} giao dịch — hiển thị {firstRow}–{lastRow}.",
+                FlushBody = true,
+                Body = @<div>
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Sản phẩm</th>
+                                    <th>Loại giao dịch</th>
+                                    <th>Mã tham chiếu</th>
+                                    <th class="adm-num">Số lượng</th>
+                                    <th class="adm-num">Đơn giá</th>
+                                    <th class="adm-num">Thành tiền</th>
+                                    <th>Ngày giao dịch</th>
+                                    <th>Người tạo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.Transactions.Any())
+                                {
+                                    foreach (var transaction in Model.Transactions)
+                                    {
+                                        <tr>
+                                            <td class="adm-num">@transaction.Id</td>
+                                            <td>@(string.IsNullOrEmpty(transaction.ProductName) ? "ID: " + transaction.ProductId : transaction.ProductName)</td>
+                                            <td><span class="adm-badge @TypeBadgeClass(transaction.TransactionType)">@transaction.TypeText</span></td>
+                                            <td>@(string.IsNullOrWhiteSpace(transaction.DisplayReference) ? "—" : transaction.DisplayReference)</td>
+                                            <td class="adm-num @(transaction.SignedQuantity < 0 ? "adm-text-danger" : "adm-text-success")">@FormatSigned(transaction.SignedQuantity)</td>
+                                            <td class="adm-num">@FormatMoney(transaction.UnitPrice)</td>
+                                            <td class="adm-num">@FormatMoney(transaction.TotalAmount)</td>
+                                            <td class="adm-text-muted adm-text-xs">@transaction.TransactionDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                            <td>@(transaction.CreatedByName ?? (transaction.CreatedBy.HasValue ? $"Nhân viên #{transaction.CreatedBy}" : "Hệ thống"))</td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="9">
+                                            @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                            {
+                                                Icon = "package",
+                                                Title = hasFilters ? "Không có giao dịch nào khớp bộ lọc." : "Chưa có giao dịch kho nào.",
+                                                Message = hasFilters ? null : "Giao dịch kho sẽ hiển thị ở đây sau khi được ghi nhận."
+                                            })
+                                            @if (hasFilters)
+                                            {
+                                                <div style="display:flex;justify-content:center;padding-bottom:20px;">
+                                                    <a class="adm-btn adm-btn-sm" asp-action="StockTransactions">Xóa bộ lọc</a>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (Model.TotalPages > 1)
+                    {
+                        <div class="adm-pagination" style="padding:12px 16px;">
+                            <span class="adm-text-muted">Trang @Model.Page / @Model.TotalPages</span>
+                            <span>
+                                @if (Model.Page > 1)
+                                {
+                                    <a asp-action="StockTransactions" asp-route-productId="@Model.ProductId" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-transactionType="@Model.TransactionType" asp-route-reference="@Model.Reference" asp-route-page="@(Model.Page - 1)">‹ Trước</a>
+                                }
+                                @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+                                {
+                                    <a class="@(pageNumber == Model.Page ? "is-current" : null)" asp-action="StockTransactions" asp-route-productId="@Model.ProductId" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-transactionType="@Model.TransactionType" asp-route-reference="@Model.Reference" asp-route-page="@pageNumber">@pageNumber</a>
+                                }
+                                @if (Model.Page < Model.TotalPages)
+                                {
+                                    <a asp-action="StockTransactions" asp-route-productId="@Model.ProductId" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-transactionType="@Model.TransactionType" asp-route-reference="@Model.Reference" asp-route-page="@(Model.Page + 1)">Sau ›</a>
+                                }
+                            </span>
+                        </div>
+                    }
+                </div>
+            })
+        </div>
+    </div>
+
+    <!-- TAB 2: Tái nhập hàng trả -->
+    <div class="adm-tab-panel @(activeTab == "reimport" ? "is-active" : "")" data-panel="reimport">
+        <div class="adm-stack">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Tái nhập hàng trả",
+                Description = "Tìm đơn đã hoàn thành còn hàng trả lại, chọn mặt hàng và ghi nhận tái nhập vào kho.",
+                Body = @<div>
+                    <div class="adm-field" style="max-width:560px;">
+                        <label class="adm-label" for="reimportSearch">Tìm đơn hàng</label>
+                        <input class="adm-input" id="reimportSearch" type="text" placeholder="Mã đơn (#TH...), tên khách, số điện thoại..." autocomplete="off" />
+                        <div class="adm-reimport-results" id="reimportResults" hidden></div>
+                    </div>
+                </div>
+            })
+
+            @if (Model.ReimportOrderId.HasValue)
+            {
+                @if (Model.ReimportLines.Any())
+                {
+                    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                    {
+                        FlushBody = true,
+                        Body = @<form asp-action="AddReimportStockTransaction" method="post" class="adm-form-grid" id="reimport-form" style="padding:var(--adm-space-5);">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="OrderId" value="@Model.ReimportOrderId" />
+                            <div class="adm-field adm-field-wide">
+                                <div class="adm-table-wrap">
+                                    <table class="adm-table">
+                                        <thead>
+                                            <tr><th>Chọn</th><th>Sản phẩm</th><th class="adm-num">Đã xuất</th><th class="adm-num">Đã tái nhập</th><th class="adm-num">Còn được trả</th><th class="adm-num">Giá nhập</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var line in Model.ReimportLines)
+                                            {
+                                                <tr>
+                                                    <td><input type="radio" name="OrderDetailId" value="@line.OrderDetailId" required data-max="@line.ReturnableQuantity" data-price="@line.ImportPrice.ToString(CultureInfo.InvariantCulture)" /></td>
+                                                    <td>@line.ProductName</td>
+                                                    <td class="adm-num">@line.ExportedQuantity</td>
+                                                    <td class="adm-num">@line.ReturnedQuantity</td>
+                                                    <td class="adm-num">@line.ReturnableQuantity</td>
+                                                    <td class="adm-num">
+                                                        @if (line.ImportPrice > 0)
+                                                        {
+                                                            @FormatMoney(line.ImportPrice)
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="adm-badge adm-badge-warning">Chưa có giá vốn</span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="reimport-quantity">Số lượng tái nhập</label>
+                                <input class="adm-input" id="reimport-quantity" name="Quantity" type="number" min="1" value="1" required disabled />
+                                <span class="adm-hint" id="reimport-remaining">Chọn dòng hàng để xem số lượng tối đa.</span>
+                            </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="reimport-price">Giá vốn mỗi sản phẩm</label>
+                                <input class="adm-input" id="reimport-price" name="UnitPrice" type="number" min="0" step="0.01" value="0" readonly />
+                                @if (Model.ReimportLines.Any(l => l.ImportPrice <= 0))
+                                {
+                                    <span class="adm-hint adm-text-warning">Một số sản phẩm chưa có giá vốn — kiểm tra lại giá nhập của sản phẩm.</span>
+                                }
+                            </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="reimport-date">Ngày tái nhập</label>
+                                <input class="adm-input" id="reimport-date" name="TransactionDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="reimport-reason">Lý do / ghi chú</label>
+                                <input class="adm-input" id="reimport-reason" name="Reason" maxlength="500" placeholder="Khách trả hàng, hàng lỗi..." />
+                            </div>
+                            <div class="adm-field">
+                                <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Ghi nhận tái nhập</button>
+                            </div>
+                        </form>
+                    })
                 }
                 else
                 {
-                    <tr>
-                        <td colspan="9">
-                            <div class="wht-empty">
-                                <i class="fa-solid fa-box-open"></i>
-                                <p>@(hasFilters ? "Không có giao dịch nào khớp bộ lọc." : "Chưa có giao dịch kho nào.")</p>
-                                @if (hasFilters)
-                                {
-                                    <a class="admin-btn" asp-action="StockTransactions">Xóa bộ lọc</a>
-                                }
-                            </div>
-                        </td>
-                    </tr>
+                    <div class="adm-card"><div class="adm-card-body adm-text-muted">Đơn #TH@(Model.ReimportOrderId.Value.ToString("D6")) không còn sản phẩm nào đủ điều kiện tái nhập.</div></div>
                 }
-            </tbody>
-        </table>
-    </div>
-
-    @if (Model.TotalPages > 1)
-    {
-        <div class="wht-pagination">
-            @if (Model.Page > 1)
-            {
-                <a class="page-dot" asp-action="StockTransactions" asp-route-productId="@Model.ProductId" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-transactionType="@Model.TransactionType" asp-route-reference="@Model.Reference" asp-route-page="@(Model.Page - 1)"><i class="fa-solid fa-chevron-left"></i></a>
             }
-            @for (var pageNumber = Math.Max(1, Model.Page - 2); pageNumber <= Math.Min(Model.TotalPages, Model.Page + 2); pageNumber++)
+            else
             {
-                <a class="page-dot @(pageNumber == Model.Page ? "active" : "")" asp-action="StockTransactions" asp-route-productId="@Model.ProductId" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-transactionType="@Model.TransactionType" asp-route-reference="@Model.Reference" asp-route-page="@pageNumber">@pageNumber</a>
-            }
-            @if (Model.Page < Model.TotalPages)
-            {
-                <a class="page-dot" asp-action="StockTransactions" asp-route-productId="@Model.ProductId" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-transactionType="@Model.TransactionType" asp-route-reference="@Model.Reference" asp-route-page="@(Model.Page + 1)"><i class="fa-solid fa-chevron-right"></i></a>
+                <div class="adm-card"><div class="adm-card-body adm-text-muted">Nhập từ khóa để tìm đơn, hoặc gõ trống để xem các đơn gần nhất còn hàng trả.</div></div>
             }
         </div>
-    }
-</section>
-
-<!-- TAB 2: Tái nhập hàng trả -->
-<section class="admin-section wht-tab-panel @(activeTab == "reimport" ? "active" : "")" data-panel="reimport">
-    <div class="admin-section-head">
-        <div>
-            <h2>Tái nhập hàng trả</h2>
-            <p class="admin-section-desc">Tìm đơn đã hoàn thành còn hàng trả lại, chọn mặt hàng và ghi nhận tái nhập vào kho.</p>
-        </div>
     </div>
-
-    <div class="field wht-reimport-search">
-        <label for="reimportSearch">Tìm đơn hàng</label>
-        <input class="admin-input" id="reimportSearch" type="text" placeholder="Mã đơn (#TH...), tên khách, số điện thoại..." autocomplete="off" />
-        <div class="wht-reimport-results" id="reimportResults" hidden></div>
-    </div>
-
-    @if (Model.ReimportOrderId.HasValue)
-    {
-        @if (Model.ReimportLines.Any())
-        {
-            <form asp-action="AddReimportStockTransaction" method="post" class="form-grid" id="reimport-form">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="OrderId" value="@Model.ReimportOrderId" />
-                <div class="admin-table-wrap grid-full">
-                    <table class="admin-table">
-                        <thead>
-                            <tr><th>Chọn</th><th>Sản phẩm</th><th>Đã xuất</th><th>Đã tái nhập</th><th>Còn được trả</th><th>Giá nhập</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var line in Model.ReimportLines)
-                            {
-                                <tr>
-                                    <td><input type="radio" name="OrderDetailId" value="@line.OrderDetailId" required data-max="@line.ReturnableQuantity" data-price="@line.ImportPrice.ToString(CultureInfo.InvariantCulture)" /></td>
-                                    <td>@line.ProductName</td>
-                                    <td>@line.ExportedQuantity</td>
-                                    <td>@line.ReturnedQuantity</td>
-                                    <td>@line.ReturnableQuantity</td>
-                                    <td>
-                                        @if (line.ImportPrice > 0)
-                                        {
-                                            @FormatMoney(line.ImportPrice)
-                                        }
-                                        else
-                                        {
-                                            <span class="wht-price-warning"><i class="fa-solid fa-triangle-exclamation"></i> Chưa có giá vốn</span>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <div class="field">
-                    <label for="reimport-quantity">Số lượng tái nhập</label>
-                    <input class="admin-input" id="reimport-quantity" name="Quantity" type="number" min="1" value="1" required disabled />
-                    <small id="reimport-remaining">Chọn dòng hàng để xem số lượng tối đa.</small>
-                </div>
-                <div class="field">
-                    <label for="reimport-price">Giá vốn mỗi sản phẩm</label>
-                    <input class="admin-input" id="reimport-price" name="UnitPrice" type="number" min="0" step="0.01" value="0" readonly />
-                    @if (Model.ReimportLines.Any(l => l.ImportPrice <= 0))
-                    {
-                        <small class="wht-price-warning">Một số sản phẩm chưa có giá vốn — kiểm tra lại giá nhập của sản phẩm.</small>
-                    }
-                </div>
-                <div class="field">
-                    <label for="reimport-date">Ngày tái nhập</label>
-                    <input class="admin-input" id="reimport-date" name="TransactionDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                </div>
-                <div class="field">
-                    <label for="reimport-reason">Lý do / ghi chú</label>
-                    <input class="admin-input" id="reimport-reason" name="Reason" maxlength="500" placeholder="Khách trả hàng, hàng lỗi..." />
-                </div>
-                <div class="field field-actions">
-                    <button class="admin-btn primary" type="submit"><i class="fa-solid fa-rotate-left"></i> Ghi nhận tái nhập</button>
-                </div>
-            </form>
-        }
-        else
-        {
-            <p>Đơn #TH@(Model.ReimportOrderId.Value.ToString("D6")) không còn sản phẩm nào đủ điều kiện tái nhập.</p>
-        }
-    }
-    else
-    {
-        <p class="wht-muted">Nhập từ khóa để tìm đơn, hoặc gõ trống để xem các đơn gần nhất còn hàng trả.</p>
-    }
-</section>
+</div>
 
 <!-- Modal tạo giao dịch kho -->
-<div class="modal-overlay" id="stockTransactionModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Thêm giao dịch kho mới</h3>
-            <button class="modal-close" type="button" id="closeTransactionModalBtn">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+<div class="adm-modal-overlay" id="stockTransactionModal" role="dialog" aria-modal="true" aria-labelledby="stockTransactionModalTitle">
+    <div class="adm-modal adm-modal-lg">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title" id="stockTransactionModalTitle">Thêm giao dịch kho mới</h3>
+            <button class="adm-modal-close" type="button" id="closeTransactionModalBtn" aria-label="Đóng">@await Html.PartialAsync("Admin/_Icon", "x")</button>
         </div>
-        <div class="modal-body">
-            <p class="wht-muted">Ghi nhận nhập hàng, xuất kho hoặc điều chỉnh tồn. Tái nhập hàng khách trả thực hiện ở tab "Tái nhập hàng trả".</p>
+        <div class="adm-modal-body">
+            <p class="adm-text-muted" style="margin-bottom:12px;">Ghi nhận nhập hàng, xuất kho hoặc điều chỉnh tồn. Tái nhập hàng khách trả thực hiện ở tab "Tái nhập hàng trả".</p>
             <form asp-action="AddStockTransaction" method="post" id="transaction-form">
                 @Html.AntiForgeryToken()
-                <div class="form-grid">
-                    <div class="field field-wide">
-                        <label for="tx-product">Sản phẩm</label>
-                        <select class="admin-select" id="tx-product" name="ProductId" required>
+                <div class="adm-form-grid">
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="tx-product">Sản phẩm</label>
+                        <select class="adm-select" id="tx-product" name="ProductId" required>
                             <option value="">Chọn sản phẩm</option>
                             @foreach (var product in Model.AvailableProducts)
                             {
                                 <option value="@product.Value" selected="@(Model.ProductId?.ToString() == product.Value ? "selected" : null)">@product.Text</option>
                             }
                         </select>
-                        <small id="tx-stock-info" class="wht-muted">Chọn sản phẩm để xem tồn kho hiện tại.</small>
+                        <span class="adm-hint" id="tx-stock-info">Chọn sản phẩm để xem tồn kho hiện tại.</span>
                     </div>
-                    <div class="field">
-                        <label for="tx-type">Loại giao dịch</label>
-                        <select class="admin-select" id="tx-type" name="TransactionType">
+                    <div class="adm-field">
+                        <label class="adm-label" for="tx-type">Loại giao dịch</label>
+                        <select class="adm-select" id="tx-type" name="TransactionType">
                             <option value="Import" selected="@(Model.TransactionType == StockTransactionTypes.Import ? "selected" : null)">Nhập kho — cộng tồn</option>
                             <option value="Export" selected="@(Model.TransactionType == StockTransactionTypes.Export ? "selected" : null)">Xuất kho — trừ tồn</option>
                             <option value="Adjustment" selected="@(Model.TransactionType == StockTransactionTypes.Adjustment ? "selected" : null)">Điều chỉnh tồn kho — số âm trừ, số dương cộng</option>
                         </select>
-                        <small id="tx-type-desc" class="wht-muted"></small>
+                        <span class="adm-hint" id="tx-type-desc"></span>
                     </div>
-                    <div class="field">
-                        <label for="tx-quantity">Số lượng</label>
-                        <input class="admin-input" id="tx-quantity" name="Quantity" type="number" required />
-                        <small id="tx-qty-hint" class="wht-muted"></small>
+                    <div class="adm-field">
+                        <label class="adm-label" for="tx-quantity">Số lượng</label>
+                        <input class="adm-input" id="tx-quantity" name="Quantity" type="number" required />
+                        <span class="adm-hint" id="tx-qty-hint"></span>
                     </div>
-                    <div class="field">
-                        <label for="tx-price">Đơn giá (VND)</label>
-                        <input class="admin-input" id="tx-price" name="UnitPrice" type="number" min="0" step="0.01" value="0" />
+                    <div class="adm-field">
+                        <label class="adm-label" for="tx-price">Đơn giá (VND)</label>
+                        <input class="adm-input" id="tx-price" name="UnitPrice" type="number" min="0" step="0.01" value="0" />
                     </div>
-                    <div class="field">
-                        <label for="tx-total">Thành tiền</label>
-                        <output class="admin-input wht-total" id="tx-total">0đ</output>
+                    <div class="adm-field">
+                        <label class="adm-label" for="tx-total">Thành tiền</label>
+                        <output class="adm-input" id="tx-total" style="font-weight:700;">0đ</output>
                     </div>
-                    <div class="field">
-                        <label for="tx-reference">Mã tham chiếu <span class="wht-required" id="tx-ref-required">*</span></label>
-                        <input class="admin-input" id="tx-reference" name="ReferenceNumber" placeholder="Hóa đơn, mã đơn..." />
-                        <small class="wht-muted">Bắt buộc với phiếu nhập kho.</small>
+                    <div class="adm-field">
+                        <label class="adm-label" for="tx-reference">Mã tham chiếu <span class="adm-req" id="tx-ref-required" style="display:none;">*</span></label>
+                        <input class="adm-input" id="tx-reference" name="ReferenceNumber" placeholder="Hóa đơn, mã đơn..." />
+                        <span class="adm-hint">Bắt buộc với phiếu nhập kho.</span>
                     </div>
-                    <div class="field">
-                        <label for="tx-reason">Lý do <span class="wht-required" id="tx-reason-required">*</span></label>
-                        <input class="admin-input" id="tx-reason" name="Reason" placeholder="Lý do giao dịch..." />
-                        <small class="wht-muted">Bắt buộc với xuất kho và điều chỉnh.</small>
+                    <div class="adm-field">
+                        <label class="adm-label" for="tx-reason">Lý do <span class="adm-req" id="tx-reason-required" style="display:none;">*</span></label>
+                        <input class="adm-input" id="tx-reason" name="Reason" placeholder="Lý do giao dịch..." />
+                        <span class="adm-hint">Bắt buộc với xuất kho và điều chỉnh.</span>
                     </div>
-                    <div class="field">
-                        <label for="tx-date">Ngày giao dịch</label>
-                        <input class="admin-input" name="TransactionDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    <div class="adm-field">
+                        <label class="adm-label">Ngày giao dịch</label>
+                        <input class="adm-input" name="TransactionDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
                     </div>
-                    <div class="field field-actions">
-                        <button class="admin-btn primary" type="submit"><i class="fa-solid fa-plus"></i> Thêm giao dịch</button>
+                    <div class="adm-field">
+                        <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "plus") Thêm giao dịch</button>
                     </div>
                 </div>
             </form>
@@ -331,20 +357,21 @@
     </div>
 </div>
 
+@section Scripts {
 <script>
     (() => {
-        // ── Tabs ──
-        document.querySelectorAll('.wht-tab').forEach(tab => {
+        // ── Tab ──
+        document.querySelectorAll('.adm-tab-btn').forEach(tab => {
             tab.addEventListener('click', () => {
                 const target = tab.dataset.tab;
-                document.querySelectorAll('.wht-tab').forEach(t => t.classList.toggle('active', t === tab));
-                document.querySelectorAll('.wht-tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === target));
+                document.querySelectorAll('.adm-tab-btn').forEach(t => t.classList.toggle('is-active', t === tab));
+                document.querySelectorAll('.adm-tab-panel').forEach(p => p.classList.toggle('is-active', p.dataset.panel === target));
                 if (target === 'reimport') loadReimportOrders('');
             });
         });
 
         // ── Lọc nhanh theo ngày ──
-        document.querySelectorAll('.wht-quick').forEach(btn => {
+        document.querySelectorAll('[data-days]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const days = Number(btn.dataset.days);
                 const today = new Date();
@@ -495,14 +522,15 @@
             reimportResults.innerHTML = '';
             if (!orders.length) {
                 const empty = document.createElement('div');
-                empty.className = 'wht-reimport-empty';
+                empty.className = 'adm-text-muted';
+                empty.style.padding = '8px 0';
                 empty.textContent = 'Không tìm thấy đơn nào còn hàng có thể tái nhập.';
                 reimportResults.appendChild(empty);
             } else {
                 orders.forEach(order => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'wht-reimport-item';
+                    btn.className = 'adm-reimport-item';
                     const code = document.createElement('strong');
                     code.textContent = order.orderCode;
                     btn.appendChild(code);
@@ -522,7 +550,7 @@
                 if (!response.ok) throw new Error();
                 renderReimportResults(await response.json());
             } catch {
-                reimportResults.innerHTML = '<div class="wht-reimport-empty">Không tải được danh sách đơn.</div>';
+                reimportResults.innerHTML = '<div class="adm-text-muted" style="padding:8px 0;">Không tải được danh sách đơn.</div>';
                 reimportResults.hidden = false;
             }
         }
@@ -546,7 +574,7 @@
             }
         });
         // Tải sẵn danh sách khi đang ở tab tái nhập
-        if (document.querySelector('.wht-tab-panel[data-panel="reimport"].active')) {
+        if (document.querySelector('.adm-tab-panel[data-panel="reimport"].is-active')) {
             loadReimportOrders('');
         }
 
@@ -571,3 +599,4 @@
         });
     })();
 </script>
+}

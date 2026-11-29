@@ -8,6 +8,9 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
     {
         public const string Debit = "DEBIT";
         public const string Credit = "CREDIT";
+
+        /// <summary>Xóa sổ nợ còn lại (không phải thanh toán) — chỉ giảm ClosedAmount.</summary>
+        public const string WriteOff = "WRITEOFF";
     }
 
     /// <summary>
@@ -21,6 +24,9 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public const string PartiallyPaid = "PartiallyPaid";
         public const string Paid = "Paid";
         public const string Overdue = "Overdue";
+
+        /// <summary>Nợ đã xóa sổ toàn bộ qua WRITEOFF (đơn hủy) — không mở lại được.</summary>
+        public const string Cancelled = "Cancelled";
     }
 
     /// <summary>

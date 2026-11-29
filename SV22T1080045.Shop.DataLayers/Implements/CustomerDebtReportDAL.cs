@@ -67,12 +67,20 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                                 t.TransactionType == CustomerDebtTransactionTypes.Credit)
                     .Sum(t => t.Amount);
 
+                // WRITEOFF (xóa sổ) giảm dư nợ nhưng KHÔNG phải tiền đã thu —
+                // tách riêng khỏi CreditAmount/PaidAmount.
+                var writeoffAmount = transactions
+                    .Where(t => t.TransactionDate >= periodStart &&
+                                t.TransactionDate < periodEndExclusive &&
+                                t.TransactionType == CustomerDebtTransactionTypes.WriteOff)
+                    .Sum(t => t.Amount);
+
                 // CREDIT thanh toán có Reference dạng PAY-*/PAYUI-*; CREDIT điều chỉnh dùng ADJUST-*
                 var paidAmount = transactions
                     .Where(t => t.TransactionType == CustomerDebtTransactionTypes.Credit && t.Reference != null && t.Reference.StartsWith("PAY"))
                     .Sum(t => t.Amount);
 
-                var closingBalance = openingBalance + debitAmount - creditAmount;
+                var closingBalance = openingBalance + debitAmount - creditAmount - writeoffAmount;
 
                 // Nợ quá hạn: cộng closing balance của từng khoản nợ đã quá hạn
                 var overdueAmount = 0m;
@@ -96,7 +104,12 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                                     t.TransactionDate < periodEndExclusive &&
                                     t.TransactionType == CustomerDebtTransactionTypes.Credit)
                         .Sum(t => t.Amount);
-                    overdueAmount += debtOpening + debtDebit - debtCredit;
+                    var debtWriteoff = debtTransactions
+                        .Where(t => t.TransactionDate >= periodStart &&
+                                    t.TransactionDate < periodEndExclusive &&
+                                    t.TransactionType == CustomerDebtTransactionTypes.WriteOff)
+                        .Sum(t => t.Amount);
+                    overdueAmount += debtOpening + debtDebit - debtCredit - debtWriteoff;
                 }
 
                 var debtStatus = CustomerDebtStatuses.Pending;
@@ -121,6 +134,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     DebitAmount = debitAmount,
                     CreditAmount = creditAmount,
                     PaidAmount = paidAmount,
+                    WriteOffAmount = writeoffAmount,
                     ClosingBalance = closingBalance,
                     OverdueAmount = overdueAmount,
                     Status = debtStatus
@@ -251,7 +265,8 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var totalDebt = transactions.Where(t => t.TransactionType == CustomerDebtTransactionTypes.Debit).Sum(t => t.Amount);
             var totalPaid = transactions.Where(t => t.TransactionType == CustomerDebtTransactionTypes.Credit).Sum(t => t.Amount);
-            var totalCurrentBalance = totalDebt - totalPaid;
+            var totalWriteOff = transactions.Where(t => t.TransactionType == CustomerDebtTransactionTypes.WriteOff).Sum(t => t.Amount);
+            var totalCurrentBalance = totalDebt - totalPaid - totalWriteOff;
 
             // Nợ quá hạn = tổng SỐ DƯ CÒN LẠI (ledger DEBIT−CREDIT) của các khoản
             // đã quá hạn — không phải DebtAmount gốc, để khoản đã trả một phần
@@ -267,6 +282,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 CustomersWithDebt = customersWithDebt,
                 TotalDebt = totalDebt,
                 TotalPaid = totalPaid,
+                TotalWriteOff = totalWriteOff,
                 TotalOverdue = totalOverdue,
                 TotalCurrentBalance = totalCurrentBalance
             };

@@ -7,17 +7,19 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
     {
         public int Id { get; set; }
         public int CustomerId { get; set; }
-        public string? CustomerName { get; set; } // Customer name from join
+        public string? CustomerName { get; set; } // Tên khách hàng từ join
         [NotMapped]
-        public string? CustomerPhone { get; set; } // Customer phone from join (không phải cột CSDL)
+        public string? CustomerPhone { get; set; } // SĐT khách hàng từ join (không phải cột CSDL)
         
         public int? OrderId { get; set; }
-        public string? OrderCode { get; set; } // Store order code instead of reference
-        public decimal OrderAmount { get; set; } // Store order amount separately
+        public string? OrderCode { get; set; } // Lưu mã đơn hàng thay vì reference
+        public decimal OrderAmount { get; set; } // Lưu riêng số tiền đơn hàng
         
         public decimal DebtAmount { get; set; }
         public decimal PaidAmount { get; set; }
-        public decimal RemainingAmount => DebtAmount - PaidAmount;
+        /// <summary>Phần nợ đã xóa sổ bằng WRITEOFF — không phải tiền đã thu.</summary>
+        public decimal ClosedAmount { get; set; }
+        public decimal RemainingAmount => DebtAmount - PaidAmount - ClosedAmount;
         
         public string? PaymentReference { get; set; }
         public DateTime DueDate { get; set; }
@@ -37,7 +39,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         /// <summary>Trạng thái hiệu lực hiển thị/lọc: quá hạn tính theo ngày, không theo Status lưu trữ.</summary>
         public string EffectiveStatus => IsOverdue ? CustomerDebtStatuses.Overdue : Status;
 
-        // Navigation property for transactions
+        // Thuộc tính điều hướng tới các giao dịch
         public virtual ICollection<CustomerDebtTransaction> Transactions { get; set; } = new List<CustomerDebtTransaction>();
     }
 }

@@ -4,8 +4,10 @@ using SV22T1080045.Shop.Admin.Extensions;
 using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.Abstractions.Contracts.Warehouse;
+using SV22T1080045.Shop.Abstractions.Models.Warehouse;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.DomainModels.Warehouse;
+using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.Models.ViewModels.Management;
 using SV22T1080045.Shop.Models.ViewModels.Warehouse;
 
@@ -31,7 +33,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
 
         public IActionResult Index(int inventoryPage = 1)
         {
-            // Dashboard returns both inventory and customer debt totals, so require both.
+            // Dashboard trả về cả tổng tồn kho lẫn công nợ khách hàng nên yêu cầu cả hai quyền.
             if (!User.HasAllPermissions(PermissionConstants.ViewInventory, PermissionConstants.ViewDebt))
                 return Forbid();
 
@@ -205,6 +207,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
                     OrderCode = debt.OrderCode,
                     DebtAmount = debt.DebtAmount,
                     PaidAmount = debt.PaidAmount,
+                    ClosedAmount = debt.ClosedAmount,
                     DueDate = debt.DueDate,
                     Status = debt.Status,
                     EffectiveStatus = debt.EffectiveStatus
@@ -225,8 +228,27 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 TotalCount = totalCount,
                 TotalPages = totalPages,
                 TotalRemaining = totalRemaining,
-                OverdueCount = overdueCount
+                OverdueCount = overdueCount,
+                CanCollect = CanCollectPayment()
             });
+        }
+
+        /// <summary>Finance + CollectPayment — cùng rule với [DepartmentPermission] trên endpoint thu tiền.</summary>
+        private bool CanCollectPayment()
+        {
+            var permissionService = HttpContext.RequestServices
+                .GetService(typeof(IPermissionService)) as IPermissionService;
+            var hasPermission = permissionService != null
+                ? User.HasEffectivePermission(permissionService, PermissionConstants.CollectPayment)
+                : User.HasAnyPermission(PermissionConstants.CollectPayment);
+            if (!hasPermission)
+                return false;
+
+            var departmentService = HttpContext.RequestServices
+                .GetService(typeof(IDepartmentService)) as IDepartmentService;
+            var userId = User.GetUserId() ?? 0;
+            return departmentService != null && userId > 0 &&
+                departmentService.HasAnyActiveDepartment(userId, DepartmentCodes.Finance);
         }
 
         /// <summary>Đơn hàng của một khách — nạp động cho ô chọn đơn khi tạo công nợ.</summary>
@@ -243,7 +265,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 .Select(o => new
                 {
                     id = o.Id,
-                    code = $"TH{o.Id:D6}",
+                    code = OrderStatusLabels.FormatOrderCode(o.Id),
                     date = o.OrderDate.ToString("dd/MM/yyyy"),
                     amount = o.FinalAmount
                 })
@@ -271,6 +293,152 @@ namespace SV22T1080045.Shop.Admin.Controllers
             return Json(items);
         }
 
+        // ==================== Phiếu thu khách hàng (G2.1) ====================
+
+        /// <summary>Danh sách phiếu thu + form tạo phiếu thu.</summary>
+        [HttpGet]
+        [DepartmentPermission(PermissionConstants.ViewDebt, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult PaymentReceipts(int? customerId = null, int page = 1)
+        {
+            const int pageSize = 20;
+            var receipts = _customerDebtService.ListPaymentReceipts(customerId, page, pageSize, out var totalCount);
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+            var currentPage = Math.Min(Math.Max(1, page), totalPages);
+            if (currentPage != page)
+                receipts = _customerDebtService.ListPaymentReceipts(customerId, currentPage, pageSize, out _);
+
+            var summaries = _customerDebtService.GetReceiptAllocationSummaries(receipts.Select(r => r.Id));
+
+            return View(new PaymentReceiptPageViewModel
+            {
+                Receipts = receipts.Select(r => new PaymentReceiptRowViewModel
+                {
+                    Id = r.Id,
+                    ReceiptCode = r.ReceiptCode,
+                    CustomerId = r.CustomerId,
+                    CustomerName = r.CustomerName,
+                    TotalAmount = r.TotalAmount,
+                    AllocatedAmount = summaries.GetValueOrDefault(r.Id).Total,
+                    PaymentMethod = r.PaymentMethod,
+                    Reference = r.Reference,
+                    Status = r.Status,
+                    AllocationCount = summaries.GetValueOrDefault(r.Id).Count,
+                    CreatedAt = r.CreatedAt,
+                    CreatedBy = r.CreatedBy,
+                    VoidedBy = r.VoidedBy,
+                    VoidedAt = r.VoidedAt,
+                    VoidReason = r.VoidReason
+                }).ToList(),
+                Customers = _managementService.ListCustomers()
+                    .Where(c => c.Role == CustomerRoles.Customer)
+                    .Select(c => new WarehouseOptionViewModel
+                    {
+                        Value = c.Id.ToString(),
+                        Text = $"{c.CustomerName} — {c.Phone}",
+                        Selected = customerId == c.Id
+                    }).ToList(),
+                CustomerId = customerId,
+                Page = currentPage,
+                PageSize = pageSize,
+                TotalCount = totalCount,
+                TotalPages = totalPages,
+                CanCollect = CanCollectPayment(),
+                CanVoid = CanVoidReceipt()
+            });
+        }
+
+        /// <summary>Tạo phiếu thu — Finance + CollectPayment, idempotent theo RequestKey.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [DepartmentPermission(PermissionConstants.CollectPayment, DepartmentCodes.Finance)]
+        public IActionResult CreatePaymentReceipt([FromBody] PaymentReceiptInputViewModel input)
+        {
+            int staffId = User.GetUserId() ?? 0;
+            var request = new CreatePaymentReceiptRequest
+            {
+                CustomerId = input.CustomerId,
+                TotalAmount = input.TotalAmount,
+                PaymentMethod = input.PaymentMethod ?? string.Empty,
+                Reference = input.Reference,
+                Description = input.Description,
+                AllocationMode = input.AllocationMode,
+                RequestKey = input.RequestKey,
+                Allocations = (input.Allocations ?? new List<ReceiptAllocationInputViewModel>())
+                    .Select(a => new ReceiptAllocationInput { DebtId = a.DebtId, Amount = a.Amount })
+                    .ToList()
+            };
+
+            var (success, message, receipt) = _customerDebtService.CreatePaymentReceipt(request, staffId);
+
+            var wantsJson = string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
+                || Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+            if (wantsJson)
+                return Json(new { success, message, receiptId = receipt?.Id, receiptCode = receipt?.ReceiptCode });
+
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
+            return RedirectToAction(nameof(PaymentReceipts), new { customerId = input.CustomerId });
+        }
+
+        /// <summary>Các khoản nợ đang mở của khách — phục vụ form phân bổ thủ công.</summary>
+        [HttpGet]
+        [DepartmentPermission(PermissionConstants.ViewDebt, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult CustomerOpenDebts(int customerId)
+        {
+            var debts = _customerDebtService.ListOpenDebtsForCustomer(customerId)
+                .Select(d => new
+                {
+                    debtId = d.Id,
+                    orderCode = d.OrderCode ?? (d.OrderId is int debtOrderId ? OrderStatusLabels.FormatOrderCode(debtOrderId) : "TH"),
+                    remaining = d.RemainingAmount,
+                    dueDate = d.DueDate.ToString("dd/MM/yyyy")
+                })
+                .ToList();
+            return Json(debts);
+        }
+
+        /// <summary>Chi tiết phiếu thu: thông tin phiếu + từng allocation vào khoản nợ.</summary>
+        [HttpGet]
+        [DepartmentPermission(PermissionConstants.ViewDebt, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult ReceiptDetails(int receiptId)
+        {
+            var receipt = _customerDebtService.GetPaymentReceipt(receiptId);
+            if (receipt == null)
+                return NotFound();
+
+            var debtIds = receipt.Allocations.Select(a => a.CustomerDebtId).Distinct().ToList();
+            var debts = _customerDebtService.GetDebtsByIds(debtIds)
+                .ToDictionary(d => d.Id);
+
+            return Json(new
+            {
+                receipt.ReceiptCode,
+                receipt.CustomerName,
+                receipt.TotalAmount,
+                receipt.PaymentMethod,
+                receipt.Reference,
+                receipt.Description,
+                receipt.Status,
+                receipt.CreatedAt,
+                receipt.VoidedAt,
+                receipt.VoidReason,
+                allocations = receipt.Allocations
+                    .OrderBy(a => a.Id)
+                    .Select(a =>
+                    {
+                        var debt = debts.GetValueOrDefault(a.CustomerDebtId);
+                        return new
+                        {
+                            a.Id,
+                            a.Amount,
+                            a.Status,
+                            a.AllocationKey,
+                            orderCode = debt?.OrderCode ?? (debt?.OrderId is int debtOrderId ? OrderStatusLabels.FormatOrderCode(debtOrderId) : "—"),
+                            debtRemaining = debt?.RemainingAmount ?? 0m
+                        };
+                    })
+            });
+        }
+
         /// <summary>Tồn kho và giá vốn hiện tại của sản phẩm — phục vụ form thêm giao dịch.</summary>
         [Permission(PermissionConstants.ViewInventory)]
         public IActionResult ProductStockInfo(int productId)
@@ -292,7 +460,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
             return Json(orders.Select(order => new
             {
                 orderId = order.OrderId,
-                orderCode = $"#TH{order.OrderId:D6}",
+                orderCode = "#" + OrderStatusLabels.FormatOrderCode(order.OrderId),
                 orderDate = order.OrderDate.ToString("dd/MM/yyyy"),
                 customerName = order.CustomerName
             }));
@@ -393,21 +561,158 @@ namespace SV22T1080045.Shop.Admin.Controllers
             return RedirectToAction(nameof(CustomerDebts));
         }
 
+        /// <summary>
+        /// Thu tiền một khoản nợ — canonical flow G2: tạo CustomerPaymentReceipt
+        /// (manual allocation) thay vì ghi ledger trực tiếp. Finance + CollectPayment.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permission(PermissionConstants.ProcessPayment, PermissionConstants.CollectPayment, PermissionConstants.ManageSystem)]
-        public IActionResult ProcessPayment(int debtId, decimal paymentAmount, string? paymentReference)
+        [DepartmentPermission(PermissionConstants.CollectPayment, DepartmentCodes.Finance)]
+        public IActionResult ProcessPayment(int debtId, decimal paymentAmount, string? paymentReference,
+            string? paymentMethod, string? requestKey)
         {
-            int? staffId = User.GetUserId();
-            var (success, message) = _customerDebtService.ProcessDebtPayment(debtId, paymentAmount, staffId, paymentReference);
+            int staffId = User.GetUserId() ?? 0;
+            var debt = _customerDebtService.GetDebtsByIds(new[] { debtId }).FirstOrDefault();
+            if (debt == null)
+            {
+                var wantsJsonEarly = IsAjaxRequest();
+                if (wantsJsonEarly)
+                    return Json(new { success = false, message = "Công nợ không tồn tại" });
+                TempData["ErrorMessage"] = "Công nợ không tồn tại";
+                return RedirectToAction(nameof(CustomerDebts));
+            }
 
-            var wantsJson = string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
-                || Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
-            if (wantsJson)
+            // RequestKey do client sinh mỗi lần mở modal; thiếu thì suy ra từ
+            // paymentReference (duy nhất mỗi lần render) để vẫn idempotent.
+            var key = !string.IsNullOrWhiteSpace(requestKey) ? requestKey.Trim()
+                : !string.IsNullOrWhiteSpace(paymentReference) ? $"WH-{paymentReference.Trim()}"
+                : $"WH-{debtId}-{Guid.NewGuid():N}";
+
+            var (success, message, _) = _customerDebtService.CreatePaymentReceipt(
+                new CreatePaymentReceiptRequest
+                {
+                    CustomerId = debt.CustomerId,
+                    TotalAmount = paymentAmount,
+                    PaymentMethod = string.IsNullOrWhiteSpace(paymentMethod) ? "Cash" : paymentMethod.Trim(),
+                    Reference = paymentReference,
+                    Description = $"Thu công nợ #{debtId}",
+                    AllocationMode = CreatePaymentReceiptRequest.ModeManual,
+                    RequestKey = key,
+                    Allocations = new List<ReceiptAllocationInput>
+                    {
+                        new() { DebtId = debtId, Amount = paymentAmount }
+                    }
+                }, staffId);
+
+            if (IsAjaxRequest())
                 return Json(new { success, message });
 
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(CustomerDebts));
+        }
+
+        /// <summary>ManageDebt + Finance/Management — quyền hủy phiếu thu (đảo bút toán tài chính).</summary>
+        private bool CanVoidReceipt()
+        {
+            var permissionService = HttpContext.RequestServices
+                .GetService(typeof(IPermissionService)) as IPermissionService;
+            var hasPermission = permissionService != null
+                ? User.HasEffectivePermission(permissionService, PermissionConstants.ManageDebt)
+                : User.HasAnyPermission(PermissionConstants.ManageDebt);
+            if (!hasPermission)
+                return false;
+
+            var departmentService = HttpContext.RequestServices
+                .GetService(typeof(IDepartmentService)) as IDepartmentService;
+            var userId = User.GetUserId() ?? 0;
+            return departmentService != null && userId > 0 &&
+                departmentService.HasAnyActiveDepartment(userId, DepartmentCodes.Finance, DepartmentCodes.Management);
+        }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
+            || Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+
+        // ==================== Tín dụng khách hàng (G2.2) ====================
+
+        /// <summary>Số dư tín dụng + ledger đối chiếu của một khách.</summary>
+        [HttpGet]
+        [DepartmentPermission(PermissionConstants.ViewDebt, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult CustomerCreditInfo(int customerId)
+        {
+            var info = _customerDebtService.GetCustomerCreditInfo(customerId);
+            return Json(new
+            {
+                info.HasAccount,
+                info.Balance,
+                info.LedgerBalance,
+                info.IsConsistent
+            });
+        }
+
+        /// <summary>Lịch sử sổ tín dụng của khách (phân trang).</summary>
+        [HttpGet]
+        [DepartmentPermission(PermissionConstants.ViewDebt, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult CustomerCreditHistory(int customerId, int page = 1)
+        {
+            var items = _customerDebtService.ListCustomerCreditTransactions(customerId, page, 50, out var totalCount);
+            return Json(new
+            {
+                totalCount,
+                items = items.Select(t => new
+                {
+                    t.Id,
+                    t.TransactionType,
+                    t.Amount,
+                    t.BalanceAfter,
+                    t.Reference,
+                    t.Description,
+                    t.CustomerDebtId,
+                    TransactionDate = t.TransactionDate.ToString("dd/MM/yyyy HH:mm")
+                })
+            });
+        }
+
+        /// <summary>Dùng tín dụng thanh toán công nợ — Finance + CollectPayment, idempotent theo RequestKey.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [DepartmentPermission(PermissionConstants.CollectPayment, DepartmentCodes.Finance)]
+        public IActionResult ApplyCustomerCredit([FromBody] CreditApplyInputViewModel input)
+        {
+            int staffId = User.GetUserId() ?? 0;
+            var request = new ApplyCustomerCreditRequest
+            {
+                CustomerId = input.CustomerId,
+                Amount = input.Amount,
+                AllocationMode = input.AllocationMode,
+                RequestKey = input.RequestKey,
+                Allocations = (input.Allocations ?? new List<ReceiptAllocationInputViewModel>())
+                    .Select(a => new ReceiptAllocationInput { DebtId = a.DebtId, Amount = a.Amount })
+                    .ToList()
+            };
+
+            var (success, message, applied, count) = _customerDebtService.ApplyCustomerCredit(request, staffId);
+            return Json(new { success, message, appliedAmount = applied, appliedCount = count });
+        }
+
+        /// <summary>Hủy phiếu thu + đảo bút toán — ManageDebt + Finance/Management, idempotent theo RequestKey.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [DepartmentPermission(PermissionConstants.ManageDebt, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult VoidPaymentReceipt([FromBody] VoidReceiptInputViewModel? input)
+        {
+            if (input == null)
+                return Json(new { success = false, message = "Dữ liệu không hợp lệ" });
+            int staffId = User.GetUserId() ?? 0;
+            var (success, message) = _customerDebtService.VoidPaymentReceipt(
+                new VoidPaymentReceiptRequest
+                {
+                    ReceiptId = input.ReceiptId,
+                    Reason = input.Reason ?? string.Empty,
+                    RequestKey = input.RequestKey
+                },
+                staffId);
+            return Json(new { success, message });
         }
 
         [HttpPost]

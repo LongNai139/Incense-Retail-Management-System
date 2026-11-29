@@ -2,9 +2,11 @@
 using Microsoft.Extensions.Logging;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models.Staff;
+using SV22T1080045.Shop.Abstractions.Models.Warehouse;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DataLayers;
 using SV22T1080045.Shop.DomainModels;
+using SV22T1080045.Shop.Models;
 
 namespace SV22T1080045.Shop.BusinessLayers.Services
 {
@@ -139,6 +141,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 }
 
                 resultMessage = $"Đã cập nhật {FormatOrderCode(orderId)} sang trạng thái {StatusText(status)}.";
+
 
                 // Audit cho workflow legacy — ghi trong CÙNG transaction với đổi status
                 if (auditAction != null)
@@ -325,7 +328,26 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (debt == null)
                 return new StaffOperationResult { Message = "Đơn hàng chưa có khoản phải thu; hãy xác nhận giao hàng thành công trước." };
 
-            var (success, _) = _customerDebtService.ProcessDebtPayment(debt.Id, paymentAmount, staffId, reference);
+            // Canonical flow: mọi khoản thu đi qua CustomerPaymentReceipt.
+            // paymentReference do view sinh một lần mỗi lần render form — dùng
+            // luôn làm RequestKey để retry/double-submit cùng form được idempotent.
+            var requestKey = $"STAFF-{reference?.Trim()}";
+            var (success, _, _) = _customerDebtService.CreatePaymentReceipt(
+                new CreatePaymentReceiptRequest
+                {
+                    CustomerId = debt.CustomerId,
+                    TotalAmount = paymentAmount,
+                    PaymentMethod = "Cash",
+                    Reference = reference?.Trim(),
+                    Description = $"Thu tiền đơn {debt.OrderCode ?? OrderStatusLabels.FormatOrderCode(orderId)}",
+                    AllocationMode = CreatePaymentReceiptRequest.ModeManual,
+                    RequestKey = requestKey,
+                    Allocations = new List<ReceiptAllocationInput>
+                    {
+                        new() { DebtId = debt.Id, Amount = paymentAmount }
+                    }
+                },
+                staffId ?? 0);
             return new StaffOperationResult
             {
                 Success = success,
@@ -356,7 +378,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         // ngay sau mã không được là chữ số — tránh "TH000341" khớp nhầm "TH0003412".
         private static bool ReferenceMatchesOrder(string reference, int orderId)
         {
-            var code = $"TH{orderId:D6}";
+            var code = OrderStatusLabels.FormatOrderCode(orderId);
             var index = reference.IndexOf(code, StringComparison.OrdinalIgnoreCase);
             if (index < 0)
                 return false;
@@ -371,18 +393,11 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             var debt = _customerDebtService.GetDebtByOrderId(order.Id);
             return $"PaymentMethod={order.PaymentMethod};PaymentStatus={order.PaymentStatus};" +
                    $"Deducted={deducted};InventoryEvent={inventoryEvent};" +
-                   $"Debt={(debt == null ? "none" : $"{debt.DebtAmount - debt.PaidAmount}")}";
+                   $"Debt={(debt == null ? "none" : $"{debt.RemainingAmount}")}";
         }
 
-        private static string FormatOrderCode(int orderId) => $"#TH{orderId:D6}";
+        private static string FormatOrderCode(int orderId) => "#" + OrderStatusLabels.FormatOrderCode(orderId);
 
-        private static string StatusText(int status) => status switch
-        {
-            OrderStatuses.Pending => "Chờ xử lý",
-            OrderStatuses.Preparing => "Đang chuẩn bị",
-            OrderStatuses.Delivering => "Đang giao",
-            OrderStatuses.Completed => "Hoàn thành",
-            _ => "Khác"
-        };
+        private static string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
     }
 }

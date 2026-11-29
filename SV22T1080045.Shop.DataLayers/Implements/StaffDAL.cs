@@ -121,7 +121,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             {
                 var debts = _context.CustomerDebts.AsNoTracking()
                     .Where(d => !d.IsDeleted && d.OrderId.HasValue && orderIds.Contains(d.OrderId.Value))
-                    .Select(d => new { d.Id, OrderId = d.OrderId!.Value, d.DebtAmount, d.PaidAmount })
+                    .Select(d => new { d.Id, OrderId = d.OrderId!.Value, d.DebtAmount, d.PaidAmount, d.ClosedAmount })
                     .ToList();
                 foreach (var order in orders)
                 {
@@ -130,7 +130,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                         continue;
                     order.CustomerDebtId = debt.Id;
                     order.PaidAmount = debt.PaidAmount;
-                    order.RemainingAmount = Math.Max(0, debt.DebtAmount - debt.PaidAmount);
+                    order.RemainingAmount = Math.Max(0, debt.DebtAmount - debt.PaidAmount - debt.ClosedAmount);
                     order.PaymentStatus = order.RemainingAmount <= 0 ? 1 : debt.PaidAmount > 0 ? 3 : 0;
                 }
                 var debtIds = debts.Select(d => d.Id).ToArray();

@@ -42,13 +42,102 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
             int staffId);
 
         /// <summary>
-        /// Xử lý thanh toán công nợ
+        /// Tạo phiếu thu khách hàng và phân bổ vào một/nhiều khoản nợ (G2.1).
+        /// RequestKey là idempotency key cấp request: cùng key + cùng payload
+        /// trả lại phiếu đã tạo; cùng key + payload khác bị từ chối.
         /// </summary>
-        (bool Success, string Message) ProcessDebtPayment(
+        (bool Success, string Message, CustomerPaymentReceipt? Receipt) CreatePaymentReceipt(
+            CreatePaymentReceiptRequest request,
+            int staffId);
+
+        /// <summary>
+        /// Danh sách phiếu thu khách hàng, mới nhất trước
+        /// </summary>
+        List<CustomerPaymentReceipt> ListPaymentReceipts(
+            int? customerId,
+            int page,
+            int pageSize,
+            out int totalCount);
+
+        /// <summary>
+        /// Chi tiết phiếu thu kèm phân bổ vào các khoản nợ
+        /// </summary>
+        CustomerPaymentReceipt? GetPaymentReceipt(int receiptId);
+
+        /// <summary>
+        /// Các khoản nợ đang mở (còn dư) của một khách — phục vụ form tạo phiếu thu
+        /// </summary>
+        List<CustomerDebt> ListOpenDebtsForCustomer(int customerId);
+
+        /// <summary>
+        /// Tổng tiền và số lượng allocation Active theo từng phiếu thu (1 query, không N+1)
+        /// </summary>
+        Dictionary<int, (decimal Total, int Count)> GetReceiptAllocationSummaries(IEnumerable<int> receiptIds);
+
+        /// <summary>
+        /// Lấy nhiều khoản nợ theo Id (cho màn hình chi tiết phiếu thu)
+        /// </summary>
+        List<CustomerDebt> GetDebtsByIds(IEnumerable<int> debtIds);
+
+        /// <summary>
+        /// Dùng số dư tín dụng thanh toán công nợ (G2.2). RequestKey là
+        /// idempotency key cấp request; AllocationKey "{key}|P|{debtId}|{seq}".
+        /// </summary>
+        (bool Success, string Message, decimal AppliedAmount, int AppliedDebtCount) ApplyCustomerCredit(
+            ApplyCustomerCreditRequest request,
+            int staffId);
+
+        /// <summary>Số dư tín dụng cache + ledger đối chiếu cho một khách</summary>
+        CustomerCreditInfo GetCustomerCreditInfo(int customerId);
+
+        /// <summary>Lịch sử sổ tín dụng của khách, mới nhất trước</summary>
+        List<CustomerCreditTransaction> ListCustomerCreditTransactions(
+            int customerId, int page, int pageSize, out int totalCount);
+
+        /// <summary>Account có Balance lệch ledger — phục vụ đối soát, không tự sửa</summary>
+        List<CustomerCreditMismatch> GetCreditBalanceMismatches();
+
+        /// <summary>
+        /// Hủy phiếu thu và đảo bút toán (G2.3): DEBIT ngược mọi allocation,
+        /// thu hồi phần tín dụng còn nguyên chưa dùng, đánh dấu Voided.
+        /// Không xóa lịch sử; idempotent theo RequestKey.
+        /// </summary>
+        (bool Success, string Message) VoidPaymentReceipt(
+            VoidPaymentReceiptRequest request,
+            int staffId);
+
+        /// <summary>
+        /// Đảo các allocation Active thuộc các khoản nợ của MỘT đơn hàng trên một
+        /// phiếu thu (G2.4 P1) — không đảo toàn bộ phiếu. Receipt khóa
+        /// UPDLOCK,HOLDLOCK trước khi đọc; trả về ReversedAmount là nguồn duy
+        /// nhất cho Refund Obligation. Chạy được trong ambient transaction.
+        /// </summary>
+        (bool Success, string Message, decimal ReversedAmount) RevertReceiptAllocationsForOrder(
+            int receiptId,
+            int orderId,
+            int? incidentId,
+            string reason,
+            int staffId);
+
+        /// <summary>
+        /// Khôi phục Customer Credit đã dùng (CreditUsed) cho các khoản nợ của một
+        /// đơn hàng (G2.4 P1) — per-lot RestorableAmount, kiểm tra toàn vẹn liên
+        /// kết ledger. KHÔNG tạo Refund Obligation (credit không phải tiền mặt).
+        /// </summary>
+        (bool Success, string Message, decimal RestoredAmount) RestoreCreditUsedForDebts(
+            int orderId,
+            int? incidentId,
+            string reason,
+            int staffId);
+
+        /// <summary>
+        /// Xóa sổ phần nợ còn lại của một khoản nợ khi hủy đơn (G2.4 P1) —
+        /// WRITEOFF append-only, chỉ tăng ClosedAmount, Status=Cancelled.
+        /// </summary>
+        (bool Success, string Message) CloseDebtForCancelledOrder(
             int debtId,
-            decimal paymentAmount,
-            int? staffId = null,
-            string? reference = null);
+            int incidentId,
+            int staffId);
 
         /// <summary>
         /// Xử lý ngoại lệ công nợ

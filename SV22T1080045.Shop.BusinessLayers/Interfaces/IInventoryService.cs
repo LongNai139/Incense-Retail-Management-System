@@ -24,5 +24,19 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
         /// Hoàn kho cho đơn hàng bị hủy
         /// </summary>
         (bool Success, string Message) ReturnInventory(int orderId, int? staffId);
+
+        /// <summary>
+        /// Hoàn một phần kho theo từng OrderDetail (G2.4 P1): khóa OrderDetail
+        /// UPDLOCK,HOLDLOCK, kiểm lũy kế đã hoàn, cộng tồn nguyên tử và ghi
+        /// StockTransaction "ORDER-{orderId}-RETURN-L{detailId}-I{incidentId}"
+        /// (duy nhất theo index filtered). All-or-nothing trong một transaction.
+        /// </summary>
+        /// <param name="returnQuantities">OrderDetailId → số lượng thực thu hồi đủ điều kiện bán lại</param>
+        (bool Success, string Message) ReturnInventoryPartial(
+            int orderId,
+            int incidentId,
+            int? staffId,
+            IReadOnlyDictionary<int, int> returnQuantities,
+            string reason);
     }
 }

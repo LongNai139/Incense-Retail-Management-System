@@ -1,9 +1,10 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Warehouse.CustomerDebtPageViewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Công nợ khách hàng";
@@ -20,287 +21,301 @@
     };
     string StatusClass(string status) => status switch
     {
-        CustomerDebtStatuses.Pending => "status-pending",
-        CustomerDebtStatuses.PartiallyPaid => "status-ready",
-        CustomerDebtStatuses.Paid => "status-done",
-        CustomerDebtStatuses.Overdue => "status-cancel",
-        _ => "status-ready"
+        CustomerDebtStatuses.Pending => "adm-badge-warning",
+        CustomerDebtStatuses.PartiallyPaid => "adm-badge-info",
+        CustomerDebtStatuses.Paid => "adm-badge-success",
+        CustomerDebtStatuses.Overdue => "adm-badge-danger",
+        _ => "adm-badge-neutral"
     };
     var debtCustomersJson = System.Text.Json.JsonSerializer.Serialize(
         Model.Customers.Select(c => new { id = c.Value, text = c.Text }));
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Về tổng quan</a>
+    </div>;
 }
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Công nợ khách hàng</h1>
-        <p>Quản lý công nợ khách hàng và theo dõi thanh toán.</p>
-    </div>
-    <div class="management-actions">
-        <a class="admin-btn primary" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Về tổng quan</a>
-    </div>
-</section>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Kho",
+    Title = "Công nợ khách hàng",
+    Description = "Quản lý công nợ khách hàng và theo dõi thanh toán.",
+    Actions = headerActions
+})
 
-<div class="kpi-grid" aria-label="Tổng quan công nợ">
-    <div class="kpi-card primary">
-        <div class="kpi-label">Tổng còn phải thu</div>
-        <div class="kpi-value">@FormatMoney(Model.TotalRemaining)</div>
-        <div class="kpi-note">Trên @Model.TotalCount khoản công nợ đang lọc</div>
-    </div>
-    <div class="kpi-card secondary">
-        <div class="kpi-label">Khoản quá hạn</div>
-        <div class="kpi-value">@Model.OverdueCount</div>
-        <div class="kpi-note">Còn dư nợ và đã qua hạn thanh toán</div>
-    </div>
-    <div class="kpi-card secondary">
-        <div class="kpi-label">Tổng số khoản</div>
-        <div class="kpi-value">@Model.TotalCount</div>
-        <div class="kpi-note">Kết quả sau bộ lọc hiện tại</div>
-    </div>
-</div>
-
-<section class="admin-section">
-    <div class="admin-section-head">
-        <div>
-            <h2>Danh sách công nợ</h2>
-            <p class="admin-section-desc">Theo dõi và quản lý công nợ của khách hàng.</p>
-        </div>
-    </div>
-
-    <form method="get" asp-action="CustomerDebts" class="form-grid" style="margin-bottom: 16px;">
-        @if (Model.CustomerId.HasValue)
+<div class="adm-stack">
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
         {
-            <input type="hidden" name="customerId" value="@Model.CustomerId" />
-        }
-        <div class="field">
-            <label for="debtSearch">Tìm kiếm</label>
-            <input class="admin-input" type="search" id="debtSearch" name="search" value="@Model.Search"
-                   placeholder="Tên khách, SĐT hoặc mã đơn..." autocomplete="off" />
-        </div>
-        <div class="field">
-            <label for="debtStatus">Trạng thái</label>
-            <select class="admin-input" id="debtStatus" name="status">
-                <option value="">Tất cả</option>
-                <option value="@CustomerDebtStatuses.Pending" selected="@(Model.Status == CustomerDebtStatuses.Pending)">Chưa thanh toán</option>
-                <option value="@CustomerDebtStatuses.PartiallyPaid" selected="@(Model.Status == CustomerDebtStatuses.PartiallyPaid)">Thanh toán một phần</option>
-                <option value="@CustomerDebtStatuses.Paid" selected="@(Model.Status == CustomerDebtStatuses.Paid)">Đã thanh toán</option>
-                <option value="@CustomerDebtStatuses.Overdue" selected="@(Model.Status == CustomerDebtStatuses.Overdue)">Quá hạn</option>
-            </select>
-        </div>
-        <div class="field field-actions">
-            <button class="admin-btn primary" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Lọc</button>
-            <a class="admin-btn" asp-action="CustomerDebts" asp-route-customerId="@Model.CustomerId">Đặt lại</a>
-        </div>
-    </form>
-
-    <div class="admin-table-wrap">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Khách hàng</th>
-                    <th>Mã đơn hàng</th>
-                    <th class="adm-num">Số nợ</th>
-                    <th class="adm-num">Đã thanh toán</th>
-                    <th class="adm-num">Còn lại</th>
-                    <th>Hạn thanh toán</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.Debts.Any())
-                {
-                    foreach (var debt in Model.Debts)
-                    {
-                        <tr>
-                            <td class="adm-num">@debt.Id</td>
-                            <td>
-                                @(string.IsNullOrWhiteSpace(debt.CustomerName) ? $"Khách ID: {debt.CustomerId}" : debt.CustomerName)
-                                @if (!string.IsNullOrWhiteSpace(debt.CustomerPhone))
-                                {
-                                    <br /><small style="color: var(--control-placeholder);">@MaskPhone(debt.CustomerPhone)</small>
-                                }
-                            </td>
-                            <td>@debt.OrderCode</td>
-                            <td class="adm-num">@FormatMoney(debt.DebtAmount)</td>
-                            <td class="adm-num">@FormatMoney(debt.PaidAmount)</td>
-                            <td class="adm-num"><strong>@FormatMoney(debt.RemainingAmount)</strong></td>
-                            <td>@debt.DueDate.ToString("dd/MM/yyyy")</td>
-                            <td><span class="status-badge @StatusClass(debt.EffectiveStatus)">@StatusText(debt.EffectiveStatus)</span></td>
-                            <td>
-                                <button class="admin-btn" type="button" data-debt-history
-                                        data-debt-id="@debt.Id"
-                                        data-customer="@(debt.CustomerName ?? $"Khách ID: {debt.CustomerId}")"
-                                        data-order-code="@(debt.OrderCode ?? "—")"
-                                        style="padding: 4px 8px; font-size: 11px;">
-                                    <i class="fa-solid fa-clock-rotate-left"></i> Lịch sử
-                                </button>
-                                @if (debt.RemainingAmount > 0)
-                                {
-                                    <button class="admin-btn primary" type="button" data-pay-debt
-                                            data-debt-id="@debt.Id"
-                                            data-remaining="@debt.RemainingAmount"
-                                            data-order-code="@debt.OrderCode"
-                                            data-customer="@(debt.CustomerName ?? $"Khách ID: {debt.CustomerId}")"
-                                            style="padding: 4px 8px; font-size: 11px;">
-                                        <i class="fa-solid fa-money-bill"></i> Thanh toán
-                                    </button>
-                                }
-                            </td>
-                        </tr>
-                    }
-                }
-                else
-                {
-                    <tr><td colspan="9">Chưa có công nợ nào.</td></tr>
-                }
-            </tbody>
-        </table>
+            Label = "Tổng còn phải thu",
+            Value = FormatMoney(Model.TotalRemaining),
+            Note = $"Trên {Model.TotalCount} khoản công nợ đang lọc"
+        })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Khoản quá hạn",
+            Value = Model.OverdueCount.ToString(),
+            Note = "Còn dư nợ và đã qua hạn thanh toán"
+        })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Tổng số khoản",
+            Value = Model.TotalCount.ToString(),
+            Note = "Kết quả sau bộ lọc hiện tại"
+        })
     </div>
 
-    @if (Model.TotalPages > 1)
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
     {
-        <div class="pagination-container">
-            <div class="pagination-info">
-                Trang @Model.Page / @Model.TotalPages (Tổng @Model.TotalCount khoản)
-            </div>
-            <div class="pagination-controls">
-                @if (Model.Page > 1)
-                {
-                    <a class="admin-btn" asp-action="CustomerDebts"
-                       asp-route-page="@(Model.Page - 1)"
-                       asp-route-customerId="@Model.CustomerId"
-                       asp-route-search="@Model.Search"
-                       asp-route-status="@Model.Status">
-                        <i class="fa-solid fa-chevron-left"></i> Trang trước
-                    </a>
-                }
-
-                @for (int i = 1; i <= Model.TotalPages; i++)
-                {
-                    if (i == 1 || i == Model.TotalPages || (i >= Model.Page - 1 && i <= Model.Page + 1))
+        Title = "Danh sách công nợ",
+        Description = "Theo dõi và quản lý công nợ của khách hàng.",
+        FlushBody = true,
+        Body = @<div>
+            <div style="padding:var(--adm-space-4) var(--adm-space-5) 0;">
+                <form method="get" asp-action="CustomerDebts" class="adm-filter-bar">
+                    @if (Model.CustomerId.HasValue)
                     {
-                        <a class="admin-btn @(i == Model.Page ? "active" : "")" asp-action="CustomerDebts"
-                           asp-route-page="@i"
-                           asp-route-customerId="@Model.CustomerId"
-                           asp-route-search="@Model.Search"
-                           asp-route-status="@Model.Status">@i</a>
+                        <input type="hidden" name="customerId" value="@Model.CustomerId" />
                     }
-                    else if (i == Model.Page - 2 || i == Model.Page + 2)
+                    <div class="adm-field">
+                        <label class="adm-label" for="debtSearch">Tìm kiếm</label>
+                        <input class="adm-input" type="search" id="debtSearch" name="search" value="@Model.Search"
+                               placeholder="Tên khách, SĐT hoặc mã đơn..." autocomplete="off" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="debtStatus">Trạng thái</label>
+                        <select class="adm-select" id="debtStatus" name="status">
+                            <option value="">Tất cả</option>
+                            <option value="@CustomerDebtStatuses.Pending" selected="@(Model.Status == CustomerDebtStatuses.Pending)">Chưa thanh toán</option>
+                            <option value="@CustomerDebtStatuses.PartiallyPaid" selected="@(Model.Status == CustomerDebtStatuses.PartiallyPaid)">Thanh toán một phần</option>
+                            <option value="@CustomerDebtStatuses.Paid" selected="@(Model.Status == CustomerDebtStatuses.Paid)">Đã thanh toán</option>
+                            <option value="@CustomerDebtStatuses.Overdue" selected="@(Model.Status == CustomerDebtStatuses.Overdue)">Quá hạn</option>
+                        </select>
+                    </div>
+                    <div class="adm-filter-actions">
+                        <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                        <a class="adm-btn adm-btn-ghost" asp-action="CustomerDebts" asp-route-customerId="@Model.CustomerId">Đặt lại</a>
+                    </div>
+                </form>
+            </div>
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Khách hàng</th>
+                            <th>Mã đơn hàng</th>
+                            <th class="adm-num">Số nợ</th>
+                            <th class="adm-num">Đã thanh toán</th>
+                            <th class="adm-num">Còn lại</th>
+                            <th>Hạn thanh toán</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Debts.Any())
+                        {
+                            foreach (var debt in Model.Debts)
+                            {
+                                <tr>
+                                    <td class="adm-num">@debt.Id</td>
+                                    <td>
+                                        @(string.IsNullOrWhiteSpace(debt.CustomerName) ? $"Khách ID: {debt.CustomerId}" : debt.CustomerName)
+                                        @if (!string.IsNullOrWhiteSpace(debt.CustomerPhone))
+                                        {
+                                            <br /><small class="adm-text-muted adm-text-xs">@MaskPhone(debt.CustomerPhone)</small>
+                                        }
+                                    </td>
+                                    <td>@debt.OrderCode</td>
+                                    <td class="adm-num">@FormatMoney(debt.DebtAmount)</td>
+                                    <td class="adm-num">@FormatMoney(debt.PaidAmount)</td>
+                                    <td class="adm-num"><strong>@FormatMoney(debt.RemainingAmount)</strong></td>
+                                    <td>@debt.DueDate.ToString("dd/MM/yyyy")</td>
+                                    <td><span class="adm-badge @StatusClass(debt.EffectiveStatus)">@StatusText(debt.EffectiveStatus)</span></td>
+                                    <td>
+                                        <button class="adm-btn adm-btn-sm" type="button" data-debt-history
+                                                data-debt-id="@debt.Id"
+                                                data-customer="@(debt.CustomerName ?? $"Khách ID: {debt.CustomerId}")"
+                                                data-order-code="@(debt.OrderCode ?? "—")">
+                                            @await Html.PartialAsync("Admin/_Icon", "clock") Lịch sử
+                                        </button>
+                                        @if (debt.RemainingAmount > 0 && Model.CanCollect)
+                                        {
+                                            <button class="adm-btn adm-btn-primary adm-btn-sm" type="button" data-pay-debt
+                                                    data-debt-id="@debt.Id"
+                                                    data-remaining="@debt.RemainingAmount"
+                                                    data-order-code="@debt.OrderCode"
+                                                    data-customer="@(debt.CustomerName ?? $"Khách ID: {debt.CustomerId}")">
+                                                @await Html.PartialAsync("Admin/_Icon", "banknote") Thanh toán
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="9">
+                                    @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                    {
+                                        Icon = "wallet",
+                                        Title = "Chưa có công nợ nào."
+                                    })
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.TotalPages > 1)
+            {
+                <div class="adm-pagination" style="padding:12px 16px;">
+                    <span class="adm-text-muted">Trang @Model.Page / @Model.TotalPages (Tổng @Model.TotalCount khoản)</span>
+                    <span>
+                        @if (Model.Page > 1)
+                        {
+                            <a asp-action="CustomerDebts"
+                               asp-route-page="@(Model.Page - 1)"
+                               asp-route-customerId="@Model.CustomerId"
+                               asp-route-search="@Model.Search"
+                               asp-route-status="@Model.Status">‹ Trang trước</a>
+                        }
+
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            if (i == 1 || i == Model.TotalPages || (i >= Model.Page - 1 && i <= Model.Page + 1))
+                            {
+                                <a class="@(i == Model.Page ? "is-current" : null)" asp-action="CustomerDebts"
+                                   asp-route-page="@i"
+                                   asp-route-customerId="@Model.CustomerId"
+                                   asp-route-search="@Model.Search"
+                                   asp-route-status="@Model.Status">@i</a>
+                            }
+                            else if (i == Model.Page - 2 || i == Model.Page + 2)
+                            {
+                                <span class="adm-text-muted">…</span>
+                            }
+                        }
+
+                        @if (Model.Page < Model.TotalPages)
+                        {
+                            <a asp-action="CustomerDebts"
+                               asp-route-page="@(Model.Page + 1)"
+                               asp-route-customerId="@Model.CustomerId"
+                               asp-route-search="@Model.Search"
+                               asp-route-status="@Model.Status">Trang sau ›</a>
+                        }
+                    </span>
+                </div>
+            }
+        </div>
+    })
+
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Thêm công nợ mới",
+        Description = "Tạo công nợ mới cho khách hàng.",
+        Body = @<form asp-action="AddCustomerDebt" method="post" class="adm-form-grid">
+            <div class="adm-field">
+                <label class="adm-label" for="debtCustomerSearch">Khách hàng</label>
+                <input class="adm-input" type="search" id="debtCustomerSearch" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" />
+                <select class="adm-select" id="debtCustomerSelect" name="CustomerId" required style="margin-top: 6px;">
+                    <option value="">— Chọn khách hàng —</option>
+                    @foreach (var c in Model.Customers)
                     {
-                        <span class="pagination-ellipsis">...</span>
+                        <option value="@c.Value" selected="@c.Selected">@c.Text</option>
                     }
-                }
+                </select>
+            </div>
+            <div class="adm-field">
+                <label class="adm-label" for="debtOrderPicker">Đơn hàng (tùy chọn)</label>
+                <select class="adm-select" id="debtOrderPicker" disabled>
+                    <option value="">— Chọn khách hàng trước —</option>
+                </select>
+                <input class="adm-input" name="OrderCode" id="debtOrderCode" placeholder="Hoặc nhập mã đơn thủ công (VD: TH000123)" style="margin-top: 6px;" />
+                <span class="adm-hint">Chọn đơn sẽ tự điền mã đơn; vẫn có thể nhập tay.</span>
+            </div>
+            <div class="adm-field">
+                <label class="adm-label">Số tiền nợ</label>
+                <input class="adm-input" name="DebtAmount" type="number" step="1" min="1" required />
+            </div>
+            <div class="adm-field">
+                <label class="adm-label">Hạn thanh toán</label>
+                <input class="adm-input" name="DueDate" type="date" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="adm-field">
+                <label class="adm-label">Ghi chú</label>
+                <input class="adm-input" name="Notes" placeholder="Ghi chú..." />
+            </div>
+            <div class="adm-field">
+                <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "plus") Thêm công nợ</button>
+            </div>
+        </form>
+    })
+</div>
 
-                @if (Model.Page < Model.TotalPages)
-                {
-                    <a class="admin-btn" asp-action="CustomerDebts"
-                       asp-route-page="@(Model.Page + 1)"
-                       asp-route-customerId="@Model.CustomerId"
-                       asp-route-search="@Model.Search"
-                       asp-route-status="@Model.Status">
-                        Trang sau <i class="fa-solid fa-chevron-right"></i>
-                    </a>
-                }
+<!-- Modal thanh toán công nợ -->
+<div class="adm-modal-overlay" id="payDebtModal" role="dialog" aria-modal="true" aria-labelledby="payDebtModalTitle">
+    <div class="adm-modal">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title" id="payDebtModalTitle">Thanh toán công nợ</h3>
+            <button class="adm-modal-close" type="button" id="closePayDebtModal" aria-label="Đóng">@await Html.PartialAsync("Admin/_Icon", "x")</button>
+        </div>
+        <div class="adm-modal-body">
+            <div class="adm-form-grid">
+                <div class="adm-field">
+                    <label class="adm-label">Khách hàng</label>
+                    <div class="adm-input" id="payDebtCustomer"></div>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label">Đơn hàng</label>
+                    <div class="adm-input" id="payDebtOrder"></div>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label">Còn lại phải trả</label>
+                    <div class="adm-input" id="payDebtRemaining" style="font-weight: 700;"></div>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="payDebtAmount">Số tiền thanh toán (VND) *</label>
+                    <input class="adm-input" type="number" id="payDebtAmount" min="1" step="1" inputmode="numeric" placeholder="VD: 500000" />
+                    <span class="adm-hint">Số tiền nguyên, từ 1đ đến số còn lại.</span>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="payDebtMethod">Phương thức</label>
+                    <select class="adm-select" id="payDebtMethod">
+                        <option value="Cash">Tiền mặt</option>
+                        <option value="BankTransfer">Chuyển khoản</option>
+                    </select>
+                </div>
+                <div class="adm-field adm-field-wide">
+                    <div class="adm-alert adm-alert-danger" id="payDebtError" style="display:none;"></div>
+                </div>
             </div>
+            @Html.AntiForgeryToken()
         </div>
-    }
-</section>
-
-<section class="admin-section">
-    <div class="admin-section-head">
-        <div>
-            <h2>Thêm công nợ mới</h2>
-            <p class="admin-section-desc">Tạo công nợ mới cho khách hàng.</p>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelPayDebt">Hủy</button>
+            <button class="adm-btn adm-btn-primary" type="button" id="confirmPayDebt">Xác nhận thanh toán</button>
         </div>
-    </div>
-
-    <form asp-action="AddCustomerDebt" method="post" class="form-grid">
-        <div class="field">
-            <label for="debtCustomerSearch">Khách hàng</label>
-            <input class="admin-input" type="search" id="debtCustomerSearch" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" />
-            <select class="admin-input" id="debtCustomerSelect" name="CustomerId" required style="margin-top: 6px;">
-                <option value="">— Chọn khách hàng —</option>
-                @foreach (var c in Model.Customers)
-                {
-                    <option value="@c.Value" selected="@c.Selected">@c.Text</option>
-                }
-            </select>
-        </div>
-        <div class="field">
-            <label for="debtOrderPicker">Đơn hàng (tùy chọn)</label>
-            <select class="admin-input" id="debtOrderPicker" disabled>
-                <option value="">— Chọn khách hàng trước —</option>
-            </select>
-            <input class="admin-input" name="OrderCode" id="debtOrderCode" placeholder="Hoặc nhập mã đơn thủ công (VD: TH000123)" style="margin-top: 6px;" />
-            <small style="color: var(--control-placeholder);">Chọn đơn sẽ tự điền mã đơn; vẫn có thể nhập tay.</small>
-        </div>
-        <div class="field">
-            <label>Số tiền nợ</label>
-            <input class="admin-input" name="DebtAmount" type="number" step="1" min="1" required />
-        </div>
-        <div class="field">
-            <label>Hạn thanh toán</label>
-            <input class="admin-input" name="DueDate" type="date" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
-        </div>
-        <div class="field">
-            <label>Ghi chú</label>
-            <input class="admin-input" name="Notes" placeholder="Ghi chú..." />
-        </div>
-        <div class="field field-actions">
-            <button class="admin-btn primary" type="submit"><i class="fa-solid fa-plus"></i> Thêm công nợ</button>
-        </div>
-    </form>
-</section>
-
-<div class="modal-overlay" id="payDebtModal">
-    <div class="modal-content" style="max-width: 480px;">
-        <div class="modal-header">
-            <h3>Thanh toán công nợ</h3>
-            <button class="modal-close" type="button" id="closePayDebtModal" aria-label="Đóng">&times;</button>
-        </div>
-        <div class="modal-body">
-            <div class="field">
-                <label>Khách hàng</label>
-                <div class="admin-input" id="payDebtCustomer" style="background: var(--control-bg);"></div>
-            </div>
-            <div class="field">
-                <label>Đơn hàng</label>
-                <div class="admin-input" id="payDebtOrder" style="background: var(--control-bg);"></div>
-            </div>
-            <div class="field">
-                <label>Còn lại phải trả</label>
-                <div class="admin-input" id="payDebtRemaining" style="background: var(--control-bg); font-weight: 700;"></div>
-            </div>
-            <div class="field">
-                <label for="payDebtAmount">Số tiền thanh toán (VND) *</label>
-                <input class="admin-input" type="number" id="payDebtAmount" min="1" step="1" inputmode="numeric" placeholder="VD: 500000" />
-                <small style="color: var(--control-placeholder);">Số tiền nguyên, từ 1đ đến số còn lại.</small>
-            </div>
-            <div class="validation-summary" id="payDebtError" style="display:none;"></div>
-        </div>
-        <div class="modal-footer">
-            <button class="admin-btn" type="button" id="cancelPayDebt">Hủy</button>
-            <button class="admin-btn primary" type="button" id="confirmPayDebt">Xác nhận thanh toán</button>
-        </div>
-        @Html.AntiForgeryToken()
     </div>
 </div>
 
-<div class="modal-overlay" id="debtHistoryModal">
-    <div class="modal-content" style="max-width: 640px;">
-        <div class="modal-header">
-            <h3>Lịch sử công nợ</h3>
-            <button class="modal-close" type="button" id="closeDebtHistoryModal" aria-label="Đóng">&times;</button>
+<!-- Modal lịch sử công nợ -->
+<div class="adm-modal-overlay" id="debtHistoryModal" role="dialog" aria-modal="true" aria-labelledby="debtHistoryModalTitle">
+    <div class="adm-modal adm-modal-lg">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title" id="debtHistoryModalTitle">Lịch sử công nợ</h3>
+            <button class="adm-modal-close" type="button" id="closeDebtHistoryModal" aria-label="Đóng">@await Html.PartialAsync("Admin/_Icon", "x")</button>
         </div>
-        <div class="modal-body">
-            <div class="field">
-                <label>Khách hàng / Đơn hàng</label>
-                <div class="admin-input" id="debtHistoryTarget" style="background: var(--control-bg);"></div>
+        <div class="adm-modal-body">
+            <div class="adm-field" style="margin-bottom:12px;">
+                <label class="adm-label">Khách hàng / Đơn hàng</label>
+                <div class="adm-input" id="debtHistoryTarget"></div>
             </div>
-            <div class="admin-table-wrap" style="max-height: 320px; overflow-y: auto;">
-                <table class="admin-table">
+            <div class="adm-table-wrap" style="max-height: 320px; overflow-y: auto;">
+                <table class="adm-table">
                     <thead>
                         <tr>
                             <th>Thời gian</th>
@@ -316,8 +331,8 @@
                 </table>
             </div>
         </div>
-        <div class="modal-footer">
-            <button class="admin-btn" type="button" id="cancelDebtHistory">Đóng</button>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelDebtHistory">Đóng</button>
         </div>
     </div>
 </div>
@@ -332,6 +347,7 @@
             var historyModal = document.getElementById('debtHistoryModal');
             var currentDebtId = null;
             var currentPaymentReference = null;
+            var currentRequestKey = null;
             var submitting = false;
 
             function fmtMoney(value) {
@@ -341,6 +357,7 @@
             function openModal(btn) {
                 currentDebtId = btn.getAttribute('data-debt-id');
                 currentPaymentReference = 'PAY-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+                currentRequestKey = 'WH-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
                 document.getElementById('payDebtCustomer').textContent = btn.getAttribute('data-customer') || '';
                 document.getElementById('payDebtOrder').textContent = btn.getAttribute('data-order-code') || '';
                 document.getElementById('payDebtRemaining').textContent = fmtMoney(btn.getAttribute('data-remaining'));
@@ -507,6 +524,8 @@
                 formData.append('debtId', currentDebtId);
                 formData.append('paymentAmount', amount);
                 formData.append('paymentReference', currentPaymentReference);
+                formData.append('paymentMethod', document.getElementById('payDebtMethod').value);
+                formData.append('requestKey', currentRequestKey);
                 if (token) formData.append('__RequestVerificationToken', token.value);
 
                 submitting = true;

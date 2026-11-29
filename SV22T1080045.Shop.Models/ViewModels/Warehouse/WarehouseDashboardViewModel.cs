@@ -149,6 +149,8 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public int TotalPages { get; set; } = 1;
         public decimal TotalRemaining { get; set; }
         public int OverdueCount { get; set; }
+        /// <summary>Finance + CollectPayment — hiển thị nút thanh toán (backend vẫn kiểm tra)</summary>
+        public bool CanCollect { get; set; }
     }
 
     public class CustomerDebtRowViewModel
@@ -160,7 +162,8 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public string? OrderCode { get; set; }
         public decimal DebtAmount { get; set; }
         public decimal PaidAmount { get; set; }
-        public decimal RemainingAmount => DebtAmount - PaidAmount;
+        public decimal ClosedAmount { get; set; }
+        public decimal RemainingAmount => DebtAmount - PaidAmount - ClosedAmount;
         public DateTime DueDate { get; set; }
         public string Status { get; set; } = CustomerDebtStatuses.Pending;
         public string EffectiveStatus { get; set; } = CustomerDebtStatuses.Pending;
@@ -176,5 +179,74 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public string? PaymentReference { get; set; }
         public DateTime DueDate { get; set; }
         public string? Notes { get; set; }
+    }
+
+    public class PaymentReceiptPageViewModel
+    {
+        public List<PaymentReceiptRowViewModel> Receipts { get; set; } = new();
+        public List<WarehouseOptionViewModel> Customers { get; set; } = new();
+        public int? CustomerId { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 20;
+        public int TotalCount { get; set; }
+        public int TotalPages { get; set; } = 1;
+        public bool CanCollect { get; set; }
+        public bool CanVoid { get; set; }
+    }
+
+    public class PaymentReceiptRowViewModel
+    {
+        public int Id { get; set; }
+        public string ReceiptCode { get; set; } = string.Empty;
+        public int CustomerId { get; set; }
+        public string? CustomerName { get; set; }
+        public decimal TotalAmount { get; set; }
+        public decimal AllocatedAmount { get; set; }
+        public decimal UnallocatedAmount => TotalAmount - AllocatedAmount;
+        public string PaymentMethod { get; set; } = string.Empty;
+        public string? Reference { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public int AllocationCount { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public int CreatedBy { get; set; }
+        public int? VoidedBy { get; set; }
+        public DateTime? VoidedAt { get; set; }
+        public string? VoidReason { get; set; }
+    }
+
+    public class PaymentReceiptInputViewModel
+    {
+        public int CustomerId { get; set; }
+        public decimal TotalAmount { get; set; }
+        public string? PaymentMethod { get; set; }
+        public string? Reference { get; set; }
+        public string? Description { get; set; }
+        public string AllocationMode { get; set; } = "Fifo";
+        public string RequestKey { get; set; } = string.Empty;
+        public List<ReceiptAllocationInputViewModel> Allocations { get; set; } = new();
+    }
+
+    public class ReceiptAllocationInputViewModel
+    {
+        public int DebtId { get; set; }
+        public decimal Amount { get; set; }
+    }
+
+    /// <summary>Input hủy phiếu thu (G2.3)</summary>
+    public class VoidReceiptInputViewModel
+    {
+        public int ReceiptId { get; set; }
+        public string? Reason { get; set; }
+        public string RequestKey { get; set; } = string.Empty;
+    }
+
+    /// <summary>Input dùng tín dụng khách hàng thanh toán công nợ (G2.2)</summary>
+    public class CreditApplyInputViewModel
+    {
+        public int CustomerId { get; set; }
+        public decimal Amount { get; set; }
+        public string AllocationMode { get; set; } = "Fifo";
+        public string RequestKey { get; set; } = string.Empty;
+        public List<ReceiptAllocationInputViewModel> Allocations { get; set; } = new();
     }
 }

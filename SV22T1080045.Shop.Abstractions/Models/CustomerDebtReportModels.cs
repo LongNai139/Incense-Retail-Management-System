@@ -12,6 +12,7 @@ namespace SV22T1080045.Shop.Abstractions.Models
         public decimal DebitAmount { get; set; } // Phát sinh tăng
         public decimal CreditAmount { get; set; } // Phát sinh giảm
         public decimal PaidAmount { get; set; } // Số đã thanh toán
+        public decimal WriteOffAmount { get; set; } // Số đã xóa sổ (WRITEOFF — không phải tiền thu)
         public decimal ClosingBalance { get; set; } // Dư nợ cuối kỳ
         public decimal OverdueAmount { get; set; } // Nợ quá hạn
         public string Status { get; set; } = string.Empty; // Pending, PartiallyPaid, Paid, Overdue
@@ -41,6 +42,7 @@ namespace SV22T1080045.Shop.Abstractions.Models
         public int CustomersWithDebt { get; set; }
         public decimal TotalDebt { get; set; }
         public decimal TotalPaid { get; set; }
+        public decimal TotalWriteOff { get; set; }
         public decimal TotalOverdue { get; set; }
         public decimal TotalCurrentBalance { get; set; }
     }

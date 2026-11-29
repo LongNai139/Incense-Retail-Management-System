@@ -169,12 +169,12 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var debtRows = _context.CustomerDebts.AsNoTracking()
                 .Where(d => !d.IsDeleted && d.OrderId.HasValue && orderIds.Contains(d.OrderId.Value))
-                .Select(d => new { OrderId = d.OrderId!.Value, d.DebtAmount, d.PaidAmount })
+                .Select(d => new { OrderId = d.OrderId!.Value, d.DebtAmount, d.PaidAmount, d.ClosedAmount })
                 .ToList();
             var debtOrderIds = debtRows.Select(d => d.OrderId).ToHashSet();
             var debts = debtRows
                 .GroupBy(d => d.OrderId)
-                .ToDictionary(g => g.Key, g => g.Sum(x => x.DebtAmount - x.PaidAmount));
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.DebtAmount - x.PaidAmount - x.ClosedAmount));
 
             var codReceipts = _context.CODReceipts.AsNoTracking()
                 .Where(r => orderIds.Contains(r.OrderId))

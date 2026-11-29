@@ -27,6 +27,12 @@ namespace SV22T1080045.Shop.DataLayers
         public DbSet<CustomerDebt> CustomerDebts { get; set; }
         public DbSet<CustomerDebtTransaction> CustomerDebtTransactions { get; set; }
         public DbSet<CODReceipt> CODReceipts { get; set; }
+        public DbSet<CustomerPaymentReceipt> CustomerPaymentReceipts { get; set; }
+        public DbSet<CustomerReceiptAllocation> CustomerReceiptAllocations { get; set; }
+        public DbSet<FinancialRequest> FinancialRequests { get; set; }
+        public DbSet<CustomerCreditAccount> CustomerCreditAccounts { get; set; }
+        public DbSet<CustomerCreditTransaction> CustomerCreditTransactions { get; set; }
+        public DbSet<CustomerRefundObligation> CustomerRefundObligations { get; set; }
         public DbSet<DebtException> DebtExceptions { get; set; }
         public DbSet<ProductReview> ProductReviews { get; set; }
         public DbSet<OrderActionLog> OrderActionLogs { get; set; }
@@ -168,6 +174,10 @@ namespace SV22T1080045.Shop.DataLayers
                 e.HasIndex(x => x.RelatedOrderDetailId);
                 e.HasIndex(x => x.TransactionDate);
                 e.HasIndex(x => x.TransactionType);
+                e.HasIndex(x => x.ReferenceNumber)
+                    .IsUnique()
+                    .HasDatabaseName("UX_StockTransactions_PartialReturnRef")
+                    .HasFilter("[TransactionType] = 'Return' AND [RelatedOrderDetailId] IS NOT NULL");
             });
 
 
@@ -180,6 +190,7 @@ namespace SV22T1080045.Shop.DataLayers
                 e.Property(x => x.OrderAmount).HasPrecision(18, 2);
                 e.Property(x => x.DebtAmount).HasPrecision(18, 2);
                 e.Property(x => x.PaidAmount).HasPrecision(18, 2);
+                e.Property(x => x.ClosedAmount).HasPrecision(18, 2);
                 e.Property(x => x.PaymentReference).HasMaxLength(100);
                 e.Property(x => x.Status).HasMaxLength(50).IsRequired();
                 e.Property(x => x.Notes).HasMaxLength(500);
@@ -234,6 +245,140 @@ namespace SV22T1080045.Shop.DataLayers
                 e.HasOne(x => x.Order)
                  .WithMany()
                  .HasForeignKey(x => x.OrderId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // CustomerPaymentReceipts (G2.1 — phiếu thu khách hàng)
+            modelBuilder.Entity<CustomerPaymentReceipt>(e =>
+            {
+                e.ToTable("CustomerPaymentReceipts");
+                e.Property(x => x.ReceiptCode).HasMaxLength(50).IsRequired();
+                e.Property(x => x.TotalAmount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.PaymentMethod).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Reference).HasMaxLength(100);
+                e.Property(x => x.Description).HasMaxLength(500);
+                e.Property(x => x.IdempotencyKey).HasMaxLength(100).IsRequired();
+                e.Property(x => x.RequestFingerprint).HasMaxLength(64).IsRequired();
+                e.Property(x => x.VoidReason).HasMaxLength(500);
+
+                e.HasIndex(x => x.ReceiptCode).IsUnique();
+                e.HasIndex(x => x.IdempotencyKey).IsUnique();
+                e.HasIndex(x => new { x.CustomerId, x.CreatedAt });
+                e.HasIndex(x => x.Status);
+            });
+
+            // CustomerReceiptAllocations (G2.1)
+            modelBuilder.Entity<CustomerReceiptAllocation>(e =>
+            {
+                e.ToTable("CustomerReceiptAllocations");
+                e.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.AllocationKey).HasMaxLength(150).IsRequired();
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+                e.Property(x => x.ReversalReference).HasMaxLength(100);
+
+                e.HasIndex(x => x.AllocationKey).IsUnique();
+                e.HasIndex(x => x.ReceiptId);
+                e.HasIndex(x => x.CustomerDebtId);
+                e.HasIndex(x => x.DebtTransactionId);
+
+                e.HasOne(x => x.Receipt)
+                 .WithMany(x => x.Allocations)
+                 .HasForeignKey(x => x.ReceiptId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne(x => x.CustomerDebt)
+                 .WithMany()
+                 .HasForeignKey(x => x.CustomerDebtId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne(x => x.DebtTransaction)
+                 .WithMany()
+                 .HasForeignKey(x => x.DebtTransactionId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // FinancialRequests (G2 — idempotency cấp request)
+            modelBuilder.Entity<FinancialRequest>(e =>
+            {
+                e.ToTable("FinancialRequests");
+                e.Property(x => x.RequestKey).HasMaxLength(100).IsRequired();
+                e.Property(x => x.RequestType).HasMaxLength(50).IsRequired();
+                e.Property(x => x.RequestFingerprint).HasMaxLength(64).IsRequired();
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+
+                e.HasIndex(x => x.RequestKey).IsUnique();
+                e.HasIndex(x => new { x.RequestType, x.CreatedAt });
+            });
+
+            // CustomerCreditAccounts (G2.2 — số dư tín dụng cache)
+            modelBuilder.Entity<CustomerCreditAccount>(e =>
+            {
+                e.ToTable("CustomerCreditAccounts");
+                e.Property(x => x.Balance).HasPrecision(18, 2).IsRequired();
+
+                e.HasIndex(x => x.CustomerId).IsUnique();
+            });
+
+            // CustomerCreditTransactions (G2.2 — sổ tín dụng authoritative)
+            modelBuilder.Entity<CustomerCreditTransaction>(e =>
+            {
+                e.ToTable("CustomerCreditTransactions");
+                e.Property(x => x.TransactionType).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.BalanceAfter).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.Reference).HasMaxLength(150);
+                e.Property(x => x.Description).HasMaxLength(500);
+                e.Property(x => x.AllocationKey).HasMaxLength(150);
+
+                e.HasIndex(x => x.CustomerCreditAccountId);
+                e.HasIndex(x => x.CustomerId);
+                e.HasIndex(x => x.CustomerDebtId);
+                e.HasIndex(x => x.SourceCreditTransactionId);
+                e.HasIndex(x => x.TransactionDate);
+                e.HasIndex(x => x.Reference)
+                    .IsUnique()
+                    .HasDatabaseName("UX_CustomerCreditTransactions_Reference")
+                    .HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
+                e.HasIndex(x => x.AllocationKey)
+                    .IsUnique()
+                    .HasDatabaseName("UX_CustomerCreditTransactions_AllocationKey")
+                    .HasFilter("[AllocationKey] IS NOT NULL AND [IsDeleted] = 0");
+
+                e.HasOne<CustomerCreditAccount>()
+                 .WithMany()
+                 .HasForeignKey(x => x.CustomerCreditAccountId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // CustomerRefundObligations (G2.3.1 — nghĩa vụ hoàn tiền khi void phiếu thu)
+            modelBuilder.Entity<CustomerRefundObligation>(e =>
+            {
+                e.ToTable("CustomerRefundObligations");
+                e.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.RefundedAmount).HasPrecision(18, 2).IsRequired();
+                e.Property(x => x.PaymentMethod).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Source).HasMaxLength(20);
+                e.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+                e.Property(x => x.Reference).HasMaxLength(100);
+
+                // Một nghĩa vụ per (ReceiptId, OrderId): void dùng OrderId=NULL
+                // (SQL Server duy nhất coi NULL là giá trị → tối đa 1 row/phiếu).
+                e.HasIndex(x => new { x.ReceiptId, x.OrderId })
+                    .IsUnique()
+                    .HasDatabaseName("UX_CustomerRefundObligations_ReceiptOrder")
+                    .HasFilter("[IsDeleted] = 0");
+                e.HasIndex(x => x.OrderId);
+                e.HasIndex(x => x.Reference)
+                    .IsUnique()
+                    .HasDatabaseName("UX_CustomerRefundObligations_Reference")
+                    .HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
+                e.HasIndex(x => new { x.CustomerId, x.Status });
+
+                e.HasOne(x => x.Receipt)
+                 .WithMany()
+                 .HasForeignKey(x => x.ReceiptId)
                  .OnDelete(DeleteBehavior.Restrict);
             });
 

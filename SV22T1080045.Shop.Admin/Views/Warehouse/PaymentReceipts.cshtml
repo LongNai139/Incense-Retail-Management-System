@@ -1,0 +1,752 @@
+@{
+    Layout = "_AdminLayout";
+}
+
+@model SV22T1080045.Shop.Models.ViewModels.Warehouse.PaymentReceiptPageViewModel
+@using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
+
+@{
+    ViewData["Title"] = "Phiếu thu khách hàng";
+
+    string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string FormatDate(DateTime value) => value.ToString("dd/MM/yyyy HH:mm");
+    var customersJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.Customers.Select(c => new { id = c.Value, text = c.Text }));
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn" asp-controller="Warehouse" asp-action="CustomerDebts">@await Html.PartialAsync("Admin/_Icon", "file-invoice") Công nợ</a>
+        <a class="adm-btn adm-btn-primary" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Về tổng quan</a>
+    </div>;
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Công nợ",
+    Title = "Phiếu thu khách hàng",
+    Description = "Ghi nhận tiền khách hàng nộp và phân bổ vào công nợ.",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+    @if (Model.CanCollect)
+    {
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Tạo phiếu thu",
+            Icon = "banknote",
+            Description = "Tiền chưa phân bổ sẽ là tiền ứng trước của khách hàng.",
+            Body = @<form id="receiptForm" class="adm-form-grid">
+                <div class="adm-field">
+                    <label class="adm-label" for="rcCustomerSearch">Khách hàng</label>
+                    <input class="adm-input" type="search" id="rcCustomerSearch" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" />
+                    <select class="adm-select" id="rcCustomerSelect" required style="margin-top: 6px;">
+                        <option value="">— Chọn khách hàng —</option>
+                        @foreach (var c in Model.Customers)
+                        {
+                            <option value="@c.Value" selected="@c.Selected">@c.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="rcAmount">Số tiền thực thu (VND) <span class="adm-req">*</span></label>
+                    <input class="adm-input" id="rcAmount" type="number" min="1" step="1" required placeholder="VD: 1000000" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="rcMethod">Phương thức</label>
+                    <select class="adm-select" id="rcMethod">
+                        <option value="Cash">Tiền mặt</option>
+                        <option value="BankTransfer">Chuyển khoản</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="rcReference">Mã tham chiếu</label>
+                    <input class="adm-input" id="rcReference" placeholder="Số biên lai/CK (tùy chọn)" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="rcMode">Phân bổ</label>
+                    <select class="adm-select" id="rcMode">
+                        <option value="Fifo">Tự động — khoản nợ cũ nhất trước (FIFO)</option>
+                        <option value="Manual">Thủ công — chọn khoản nợ</option>
+                    </select>
+                </div>
+                <div class="adm-field adm-field-wide">
+                    <label class="adm-label">Mô tả</label>
+                    <input class="adm-input" id="rcDescription" placeholder="Ghi chú phiếu thu (tùy chọn)" />
+                </div>
+                <div class="adm-field adm-field-wide" style="display: none;" id="manualAllocWrap">
+                    <label class="adm-label">Công nợ của khách (nhập số tiền phân bổ, để trống = không phân bổ)</label>
+                    <div id="manualAllocList" class="adm-table-wrap" style="max-height: 260px; overflow-y: auto;"></div>
+                    <span class="adm-hint" id="manualAllocHint"></span>
+                </div>
+                <div class="adm-alert adm-alert-danger adm-field-wide" id="receiptError" style="display:none;"></div>
+                <div class="adm-field adm-field-wide">
+                    <button class="adm-btn adm-btn-primary" type="submit" id="submitReceipt">@await Html.PartialAsync("Admin/_Icon", "banknote") Lập phiếu thu</button>
+                </div>
+                <input type="hidden" id="rcRequestKey" />
+                @Html.AntiForgeryToken()
+            </form>
+        })
+    }
+
+    @if (Model.CanCollect)
+    {
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Tín dụng khách hàng",
+            Icon = "wallet",
+            Description = "Số dư ứng trước (tiền đã thu chưa phân bổ) và lịch sử biến động; dùng tín dụng để thanh toán công nợ.",
+            Body = @<div>
+                <div class="adm-form-grid">
+                    <div class="adm-field">
+                        <label class="adm-label" for="crCustomerSelect">Khách hàng</label>
+                        <select class="adm-select" id="crCustomerSelect">
+                            <option value="">— Chọn khách hàng —</option>
+                            @foreach (var c in Model.Customers)
+                            {
+                                <option value="@c.Value">@c.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label">Số dư tín dụng</label>
+                        <div class="adm-input" id="crBalance" style="background: var(--adm-bg-subtle); font-weight: 700;">—</div>
+                    </div>
+                    <div class="adm-field" style="justify-content:flex-end;">
+                        <button class="adm-btn adm-btn-sm" type="button" id="crHistoryBtn" disabled>@await Html.PartialAsync("Admin/_Icon", "clock") Lịch sử</button>
+                    </div>
+                </div>
+
+                <form id="creditForm" class="adm-form-grid" style="margin-top: 16px;">
+                    <div class="adm-field">
+                        <label class="adm-label" for="crAmount">Số tiền sử dụng (VND) <span class="adm-req">*</span></label>
+                        <input class="adm-input" id="crAmount" type="number" min="1" step="1" required placeholder="VD: 300000" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="crMode">Phân bổ</label>
+                        <select class="adm-select" id="crMode">
+                            <option value="Fifo">Tự động — khoản nợ cũ nhất trước (FIFO)</option>
+                            <option value="Manual">Thủ công — chọn khoản nợ</option>
+                        </select>
+                    </div>
+                    <div class="adm-field adm-field-wide" style="display: none;" id="crManualWrap">
+                        <label class="adm-label">Công nợ của khách (nhập số tiền sử dụng, để trống = không dùng)</label>
+                        <div id="crManualList" class="adm-table-wrap" style="max-height: 260px; overflow-y: auto;"></div>
+                        <span class="adm-hint" id="crManualHint"></span>
+                    </div>
+                    <div class="adm-alert adm-alert-danger adm-field-wide" id="creditError" style="display:none;"></div>
+                    <div class="adm-field adm-field-wide">
+                        <button class="adm-btn adm-btn-primary" type="submit" id="submitCredit" disabled>@await Html.PartialAsync("Admin/_Icon", "wallet") Dùng tín dụng thanh toán</button>
+                    </div>
+                    <input type="hidden" id="crRequestKey" />
+                    @Html.AntiForgeryToken()
+                </form>
+            </div>
+        })
+    }
+
+    <form method="get" asp-action="PaymentReceipts" class="adm-filter-bar">
+        <div class="adm-field">
+            <label class="adm-label" for="rcFilterCustomer">Khách hàng</label>
+            <select class="adm-select" id="rcFilterCustomer" name="customerId">
+                <option value="">Tất cả</option>
+                @foreach (var c in Model.Customers)
+                {
+                    <option value="@c.Value" selected="@(Model.CustomerId == int.Parse(c.Value))">@c.Text</option>
+                }
+            </select>
+        </div>
+        <div class="adm-filter-actions">
+            <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+            <a class="adm-btn adm-btn-ghost" asp-action="PaymentReceipts">Đặt lại</a>
+        </div>
+    </form>
+
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Danh sách phiếu thu",
+        Description = $"{Model.TotalCount} phiếu thu — mới nhất trước.",
+        FlushBody = true,
+        Body = @<div>
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Mã phiếu</th>
+                            <th>Khách hàng</th>
+                            <th class="adm-num">Thực thu</th>
+                            <th class="adm-num">Đã phân bổ</th>
+                            <th class="adm-num">Ứng trước</th>
+                            <th>Phương thức</th>
+                            <th>Thời gian</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Receipts.Any())
+                        {
+                            foreach (var r in Model.Receipts)
+                            {
+                                <tr>
+                                    <td class="adm-mono">@r.ReceiptCode</td>
+                                    <td>@(string.IsNullOrWhiteSpace(r.CustomerName) ? $"Khách ID: {r.CustomerId}" : r.CustomerName)</td>
+                                    <td class="adm-num">@FormatMoney(r.TotalAmount)</td>
+                                    <td class="adm-num">@FormatMoney(r.AllocatedAmount)</td>
+                                    <td class="adm-num"><strong>@FormatMoney(r.UnallocatedAmount)</strong></td>
+                                    <td>@r.PaymentMethod</td>
+                                    <td class="adm-text-muted adm-text-xs">@FormatDate(r.CreatedAt)</td>
+                                    <td><span class="adm-badge @(r.Status == "Voided" ? "adm-badge-danger" : "adm-badge-success")">@(r.Status == "Voided" ? "Đã hủy" : "Đang hiệu lực")</span></td>
+                                    <td>
+                                        <div class="adm-row" style="gap:6px;">
+                                            <button class="adm-btn adm-btn-sm" type="button" data-receipt-details data-receipt-id="@r.Id">
+                                                @await Html.PartialAsync("Admin/_Icon", "clipboard-list") Chi tiết
+                                            </button>
+                                            @if (Model.CanVoid && r.Status == "Active")
+                                            {
+                                                <button class="adm-btn adm-btn-sm adm-btn-danger-ghost" type="button" data-void-receipt data-receipt-id="@r.Id" data-receipt-code="@r.ReceiptCode" data-amount="@r.TotalAmount" title="Hủy phiếu thu">
+                                                    @await Html.PartialAsync("Admin/_Icon", "ban") Hủy
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="9">
+                                    @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                    {
+                                        Icon = "receipt",
+                                        Title = "Chưa có phiếu thu nào",
+                                        Message = "Phiếu thu sẽ hiển thị ở đây sau khi được lập."
+                                    })
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.TotalPages > 1)
+            {
+                <div class="adm-pagination">
+                    <span class="adm-text-muted">Trang @Model.Page / @Model.TotalPages (Tổng @Model.TotalCount phiếu)</span>
+                    <span>
+                        @if (Model.Page > 1)
+                        {
+                            <a asp-action="PaymentReceipts" asp-route-page="@(Model.Page - 1)" asp-route-customerId="@Model.CustomerId">‹ Trước</a>
+                        }
+                        @if (Model.Page < Model.TotalPages)
+                        {
+                            <a asp-action="PaymentReceipts" asp-route-page="@(Model.Page + 1)" asp-route-customerId="@Model.CustomerId">Sau ›</a>
+                        }
+                    </span>
+                </div>
+            }
+        </div>
+    })
+</div>
+
+<div class="adm-modal-overlay" id="creditHistoryModal" role="dialog" aria-modal="true">
+    <div class="adm-modal adm-modal-lg">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title">Lịch sử tín dụng khách hàng</h3>
+            <button class="adm-modal-close" type="button" id="closeCreditHistory" aria-label="Đóng">@await Html.PartialAsync("Admin/_Icon", "x")</button>
+        </div>
+        <div class="adm-modal-body">
+            <div class="adm-table-wrap" style="max-height: 380px; overflow-y: auto;">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Loại</th>
+                            <th class="adm-num">Biến động</th>
+                            <th class="adm-num">Số dư sau</th>
+                            <th>Diễn giải</th>
+                        </tr>
+                    </thead>
+                    <tbody id="creditHistoryBody">
+                        <tr><td colspan="5">Đang tải...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelCreditHistory">Đóng</button>
+        </div>
+    </div>
+</div>
+
+@if (Model.CanVoid)
+{
+<div class="adm-modal-overlay" id="voidReceiptModal" role="dialog" aria-modal="true">
+    <div class="adm-modal">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title">Hủy phiếu thu</h3>
+            <button class="adm-modal-close" type="button" id="closeVoidReceipt" aria-label="Đóng">@await Html.PartialAsync("Admin/_Icon", "x")</button>
+        </div>
+        <div class="adm-modal-body">
+            <div class="adm-alert adm-alert-info" id="voidReceiptInfo" style="margin-bottom: 12px;"></div>
+            <div class="adm-field">
+                <label class="adm-label" for="voidReason">Lý do hủy <span class="adm-req">*</span></label>
+                <input class="adm-input" id="voidReason" maxlength="500" placeholder="VD: Nhập sai số tiền / thu trùng" />
+            </div>
+            <div class="adm-alert adm-alert-danger" id="voidError" style="display:none; margin-top:8px;"></div>
+            <p class="adm-hint" style="margin-top: 8px;">
+                Hủy sẽ đảo toàn bộ phân bổ vào công nợ và thu hồi phần tiền ứng trước (nếu còn nguyên chưa dùng).
+                Nếu phần ứng trước đã bị sử dụng, hệ thống sẽ từ chối. Hủy phiếu thu không đồng nghĩa đã hoàn tiền mặt.
+            </p>
+        </div>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelVoidReceipt">Đóng</button>
+            <button class="adm-btn adm-btn-danger" type="button" id="confirmVoidReceipt">@await Html.PartialAsync("Admin/_Icon", "ban") Xác nhận hủy</button>
+        </div>
+        @Html.AntiForgeryToken()
+    </div>
+</div>
+}
+
+<div class="adm-modal-overlay" id="receiptDetailsModal" role="dialog" aria-modal="true">
+    <div class="adm-modal adm-modal-lg">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title">Chi tiết phiếu thu</h3>
+            <button class="adm-modal-close" type="button" id="closeReceiptDetails" aria-label="Đóng">@await Html.PartialAsync("Admin/_Icon", "x")</button>
+        </div>
+        <div class="adm-modal-body">
+            <div id="receiptDetailsInfo" class="adm-alert adm-alert-info" style="margin-bottom: 12px;"></div>
+            <div class="adm-table-wrap" style="max-height: 320px; overflow-y: auto;">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Khoản nợ</th>
+                            <th class="adm-num">Phân bổ</th>
+                            <th class="adm-num">Còn phải thu (sau)</th>
+                            <th>Trạng thái</th>
+                            <th>AllocationKey</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receiptDetailsBody">
+                        <tr><td colspan="5">Đang tải...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelReceiptDetails">Đóng</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var receiptCustomers = @Html.Raw(customersJson);
+    </script>
+    <script>
+        (function () {
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function newRequestKey() {
+                return 'RC-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+            }
+
+            var form = document.getElementById('receiptForm');
+            if (!form) return;
+
+            var customerSearch = document.getElementById('rcCustomerSearch');
+            var customerSelect = document.getElementById('rcCustomerSelect');
+            var modeSelect = document.getElementById('rcMode');
+            var manualWrap = document.getElementById('manualAllocWrap');
+            var manualList = document.getElementById('manualAllocList');
+            var manualHint = document.getElementById('manualAllocHint');
+            var errorBox = document.getElementById('receiptError');
+            var submitBtn = document.getElementById('submitReceipt');
+            var requestKeyInput = document.getElementById('rcRequestKey');
+            requestKeyInput.value = newRequestKey();
+
+            // Đổi bất kỳ dữ liệu nghiệp vụ nào → key mới (retry cùng payload vẫn giữ key cũ)
+            form.addEventListener('input', function () { requestKeyInput.value = newRequestKey(); });
+            form.addEventListener('change', function () { requestKeyInput.value = newRequestKey(); });
+
+            function renderCustomerOptions(keyword) {
+                var kw = (keyword || '').trim().toLowerCase();
+                var html = '<option value="">— Chọn khách hàng —</option>';
+                receiptCustomers.forEach(function (c) {
+                    if (!kw || c.text.toLowerCase().indexOf(kw) >= 0 || c.id.indexOf(kw) >= 0) {
+                        var selected = customerSelect.value === c.id ? ' selected' : '';
+                        html += '<option value="' + c.id + '"' + selected + '>' + c.text + '</option>';
+                    }
+                });
+                customerSelect.innerHTML = html;
+            }
+            customerSearch.addEventListener('input', function () { renderCustomerOptions(customerSearch.value); });
+
+            function loadOpenDebts(customerId) {
+                manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Đang tải...</div>';
+                if (!customerId) {
+                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Chọn khách hàng trước.</div>';
+                    manualHint.textContent = '';
+                    return;
+                }
+                fetch('/Warehouse/CustomerOpenDebts?customerId=' + encodeURIComponent(customerId), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (r) { return r.json(); }).then(function (debts) {
+                    if (!debts || debts.length === 0) {
+                        manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Khách hàng không có công nợ đang mở.</div>';
+                        manualHint.textContent = '';
+                        return;
+                    }
+                    var html = '<table class="adm-table"><thead><tr><th>Khoản nợ</th><th>Hạn</th><th class="adm-num">Còn phải thu</th><th class="adm-num">Phân bổ (VND)</th></tr></thead><tbody>';
+                    debts.forEach(function (d) {
+                        html += '<tr><td>' + d.orderCode + '</td><td>' + d.dueDate + '</td><td class="adm-num">' + fmtMoney(d.remaining) + '</td>' +
+                            '<td class="adm-num"><input class="adm-input alloc-amount" type="number" min="0" step="1" data-debt-id="' + d.debtId + '" data-remaining="' + d.remaining + '" placeholder="0" style="width:140px;" /></td></tr>';
+                    });
+                    html += '</tbody></table>';
+                    manualList.innerHTML = html;
+                    manualHint.textContent = 'Tổng phân bổ không vượt số tiền thực thu; phần dư là tiền ứng trước.';
+                }).catch(function () {
+                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Không tải được danh sách công nợ.</div>';
+                });
+            }
+
+            function refreshMode() {
+                var manual = modeSelect.value === 'Manual';
+                manualWrap.style.display = manual ? '' : 'none';
+                if (manual) loadOpenDebts(customerSelect.value);
+            }
+            modeSelect.addEventListener('change', refreshMode);
+            customerSelect.addEventListener('change', function () { if (modeSelect.value === 'Manual') loadOpenDebts(customerSelect.value); });
+            refreshMode();
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                errorBox.style.display = 'none';
+
+                var allocations = [];
+                if (modeSelect.value === 'Manual') {
+                    var inputs = manualList.querySelectorAll('.alloc-amount');
+                    var hasAny = false;
+                    inputs.forEach(function (inp) {
+                        var v = parseInt(inp.value, 10);
+                        if (!isNaN(v) && v > 0) {
+                            hasAny = true;
+                            allocations.push({ DebtId: parseInt(inp.getAttribute('data-debt-id'), 10), Amount: v });
+                        }
+                    });
+                    if (!hasAny) {
+                        errorBox.textContent = 'Chế độ thủ công cần ít nhất một khoản phân bổ.';
+                        errorBox.style.display = '';
+                        return;
+                    }
+                }
+
+                var payload = {
+                    CustomerId: parseInt(customerSelect.value, 10),
+                    TotalAmount: parseInt(document.getElementById('rcAmount').value, 10),
+                    PaymentMethod: document.getElementById('rcMethod').value,
+                    Reference: document.getElementById('rcReference').value || null,
+                    Description: document.getElementById('rcDescription').value || null,
+                    AllocationMode: modeSelect.value,
+                    RequestKey: requestKeyInput.value,
+                    Allocations: allocations
+                };
+
+                submitBtn.disabled = true;
+                fetch('/Warehouse/CreatePaymentReceipt', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || '',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify(payload)
+                }).then(function (r) { return r.json(); }).then(function (res) {
+                    if (res && res.success) {
+                        window.location.href = '/Warehouse/PaymentReceipts?customerId=' + payload.CustomerId;
+                    } else {
+                        errorBox.textContent = (res && res.message) || 'Không tạo được phiếu thu.';
+                        errorBox.style.display = '';
+                        submitBtn.disabled = false;
+                    }
+                }).catch(function () {
+                    errorBox.textContent = 'Lỗi kết nối, vui lòng thử lại.';
+                    errorBox.style.display = '';
+                    submitBtn.disabled = false;
+                });
+            });
+        })();
+
+        // ---- Modal chi tiết phiếu thu ----
+        (function () {
+            var modal = document.getElementById('receiptDetailsModal');
+            if (!modal) return;
+            var infoBox = document.getElementById('receiptDetailsInfo');
+            var body = document.getElementById('receiptDetailsBody');
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+
+            document.querySelectorAll('[data-receipt-details]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var id = btn.getAttribute('data-receipt-id');
+                    body.innerHTML = '<tr><td colspan="5">Đang tải...</td></tr>';
+                    modal.classList.add('active');
+                    fetch('/Warehouse/ReceiptDetails?receiptId=' + encodeURIComponent(id), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    }).then(function (r) { return r.json(); }).then(function (d) {
+                        infoBox.textContent = d.ReceiptCode + ' · ' + (d.CustomerName || '') + ' · Thực thu ' + fmtMoney(d.TotalAmount) + ' · ' + d.PaymentMethod + (d.Reference ? ' · Ref: ' + d.Reference : '') + ' · ' + (d.Status === 'Voided' ? 'Đã hủy' : 'Đang hiệu lực') +
+                            (d.VoidedAt ? ' · Hủy lúc ' + d.VoidedAt + (d.VoidReason ? ' · Lý do: ' + d.VoidReason : '') : '');
+                        var html = '';
+                        (d.allocations || []).forEach(function (a) {
+                            html += '<tr><td>' + a.orderCode + '</td><td class="adm-num">' + fmtMoney(a.Amount) + '</td><td class="adm-num">' + fmtMoney(a.debtRemaining) + '</td>' +
+                                '<td>' + (a.Status === 'Reversed' ? 'Đã đảo' : 'Đang hiệu lực') + '</td><td class="adm-text-muted adm-text-xs">' + (a.AllocationKey || '') + '</td></tr>';
+                        });
+                        body.innerHTML = html || '<tr><td colspan="5">Phiếu thu chưa phân bổ khoản nợ nào (tiền ứng trước).</td></tr>';
+                    }).catch(function () {
+                        body.innerHTML = '<tr><td colspan="5">Không tải được chi tiết.</td></tr>';
+                    });
+                });
+            });
+            function closeModal() { modal.classList.remove('active'); }
+            document.getElementById('closeReceiptDetails').addEventListener('click', closeModal);
+            document.getElementById('cancelReceiptDetails').addEventListener('click', closeModal);
+        })();
+
+        // ---- Tín dụng khách hàng (G2.2) ----
+        (function () {
+            var customerSelect = document.getElementById('crCustomerSelect');
+            if (!customerSelect) return;
+
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function newKey() { return 'CR-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
+
+            var creditForm = document.getElementById('creditForm');
+            var modeSelect = document.getElementById('crMode');
+            var manualWrap = document.getElementById('crManualWrap');
+            var manualList = document.getElementById('crManualList');
+            var manualHint = document.getElementById('crManualHint');
+            var errorBox = document.getElementById('creditError');
+            var submitBtn = document.getElementById('submitCredit');
+            var balanceBox = document.getElementById('crBalance');
+            var historyBtn = document.getElementById('crHistoryBtn');
+            var requestKeyInput = document.getElementById('crRequestKey');
+            requestKeyInput.value = newKey();
+            creditForm.addEventListener('input', function () { requestKeyInput.value = newKey(); });
+            creditForm.addEventListener('change', function () { requestKeyInput.value = newKey(); });
+
+            function loadBalance(customerId) {
+                balanceBox.textContent = '—';
+                submitBtn.disabled = true;
+                historyBtn.disabled = true;
+                if (!customerId) return;
+                fetch('/Warehouse/CustomerCreditInfo?customerId=' + encodeURIComponent(customerId), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (r) { return r.json(); }).then(function (d) {
+                    balanceBox.textContent = fmtMoney(d.Balance) + (d.IsConsistent ? '' : ' (lệch sổ cái)');
+                    submitBtn.disabled = !(d.Balance > 0 && d.IsConsistent);
+                    historyBtn.disabled = false;
+                }).catch(function () { balanceBox.textContent = 'Không tải được'; });
+            }
+
+            function loadDebts(customerId) {
+                manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Đang tải...</div>';
+                if (!customerId) {
+                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Chọn khách hàng trước.</div>';
+                    manualHint.textContent = '';
+                    return;
+                }
+                fetch('/Warehouse/CustomerOpenDebts?customerId=' + encodeURIComponent(customerId), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (r) { return r.json(); }).then(function (debts) {
+                    if (!debts || debts.length === 0) {
+                        manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Khách hàng không có công nợ đang mở.</div>';
+                        manualHint.textContent = '';
+                        return;
+                    }
+                    var html = '<table class="adm-table"><thead><tr><th>Khoản nợ</th><th>Hạn</th><th class="adm-num">Còn phải thu</th><th class="adm-num">Sử dụng (VND)</th></tr></thead><tbody>';
+                    debts.forEach(function (d) {
+                        html += '<tr><td>' + d.orderCode + '</td><td>' + d.dueDate + '</td><td class="adm-num">' + fmtMoney(d.remaining) + '</td>' +
+                            '<td class="adm-num"><input class="adm-input cr-alloc-amount" type="number" min="0" step="1" data-debt-id="' + d.debtId + '" data-remaining="' + d.remaining + '" placeholder="0" style="width:140px;" /></td></tr>';
+                    });
+                    html += '</tbody></table>';
+                    manualList.innerHTML = html;
+                    manualHint.textContent = 'Tổng phân bổ phải bằng số tiền sử dụng; không vượt số dư tín dụng và số dư từng khoản nợ.';
+                }).catch(function () {
+                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Không tải được danh sách công nợ.</div>';
+                });
+            }
+
+            function refreshMode() {
+                var manual = modeSelect.value === 'Manual';
+                manualWrap.style.display = manual ? '' : 'none';
+                if (manual) loadDebts(customerSelect.value);
+            }
+            modeSelect.addEventListener('change', refreshMode);
+            customerSelect.addEventListener('change', function () {
+                loadBalance(customerSelect.value);
+                if (modeSelect.value === 'Manual') loadDebts(customerSelect.value);
+            });
+            refreshMode();
+
+            creditForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                errorBox.style.display = 'none';
+                var customerId = parseInt(customerSelect.value, 10);
+                var amount = parseInt(document.getElementById('crAmount').value, 10);
+                if (!customerId || !amount || amount <= 0) {
+                    errorBox.textContent = 'Chọn khách hàng và nhập số tiền sử dụng hợp lệ.';
+                    errorBox.style.display = '';
+                    return;
+                }
+                var allocations = [];
+                if (modeSelect.value === 'Manual') {
+                    var inputs = manualList.querySelectorAll('.cr-alloc-amount');
+                    var hasAny = false;
+                    inputs.forEach(function (inp) {
+                        var v = parseInt(inp.value, 10);
+                        if (!isNaN(v) && v > 0) {
+                            hasAny = true;
+                            allocations.push({ DebtId: parseInt(inp.getAttribute('data-debt-id'), 10), Amount: v });
+                        }
+                    });
+                    if (!hasAny) {
+                        errorBox.textContent = 'Chế độ thủ công cần ít nhất một khoản phân bổ.';
+                        errorBox.style.display = '';
+                        return;
+                    }
+                }
+                var payload = {
+                    CustomerId: customerId,
+                    Amount: amount,
+                    AllocationMode: modeSelect.value,
+                    RequestKey: requestKeyInput.value,
+                    Allocations: allocations
+                };
+                submitBtn.disabled = true;
+                fetch('/Warehouse/ApplyCustomerCredit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('#creditForm input[name="__RequestVerificationToken"]')?.value || '',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify(payload)
+                }).then(function (r) { return r.json(); }).then(function (res) {
+                    if (res && res.success) {
+                        window.location.reload();
+                    } else {
+                        errorBox.textContent = (res && res.message) || 'Không dùng được tín dụng.';
+                        errorBox.style.display = '';
+                        submitBtn.disabled = false;
+                    }
+                }).catch(function () {
+                    errorBox.textContent = 'Lỗi kết nối, vui lòng thử lại.';
+                    errorBox.style.display = '';
+                    submitBtn.disabled = false;
+                });
+            });
+
+            // ---- Lịch sử tín dụng ----
+            var hModal = document.getElementById('creditHistoryModal');
+            var hBody = document.getElementById('creditHistoryBody');
+            var typeText = {
+                CreditReceived: 'Nạp từ phiếu thu',
+                CreditUsed: 'Dùng trả nợ',
+                CreditRestored: 'Hoàn tín dụng',
+                CreditAdjusted: 'Điều chỉnh'
+            };
+            historyBtn.addEventListener('click', function () {
+                var customerId = customerSelect.value;
+                if (!customerId) return;
+                hBody.innerHTML = '<tr><td colspan="5">Đang tải...</td></tr>';
+                hModal.classList.add('active');
+                fetch('/Warehouse/CustomerCreditHistory?customerId=' + encodeURIComponent(customerId), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (r) { return r.json(); }).then(function (d) {
+                    var items = d.items || [];
+                    if (!items.length) {
+                        hBody.innerHTML = '<tr><td colspan="5">Chưa có giao dịch tín dụng nào.</td></tr>';
+                        return;
+                    }
+                    hBody.innerHTML = items.map(function (t) {
+                        var isUsed = t.TransactionType === 'CreditUsed';
+                        var delta = (isUsed ? '-' : (t.TransactionType === 'CreditAdjusted' && t.Amount < 0 ? '' : '+')) + fmtMoney(Math.abs(t.Amount));
+                        var desc = t.Description || '';
+                        if (t.Reference) desc += (desc ? ' · ' : '') + t.Reference;
+                        return '<tr><td>' + t.TransactionDate + '</td>' +
+                            '<td>' + (typeText[t.TransactionType] || t.TransactionType) + '</td>' +
+                            '<td class="adm-num">' + delta + '</td>' +
+                            '<td class="adm-num">' + fmtMoney(t.BalanceAfter) + '</td>' +
+                            '<td>' + desc + '</td></tr>';
+                    }).join('');
+                }).catch(function () {
+                    hBody.innerHTML = '<tr><td colspan="5">Không tải được lịch sử.</td></tr>';
+                });
+            });
+            function closeHistory() { hModal.classList.remove('active'); }
+            document.getElementById('closeCreditHistory').addEventListener('click', closeHistory);
+            document.getElementById('cancelCreditHistory').addEventListener('click', closeHistory);
+        })();
+
+        // ---- Hủy phiếu thu (G2.3) ----
+        (function () {
+            var modal = document.getElementById('voidReceiptModal');
+            if (!modal) return;
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function newKey() { return 'VD-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
+
+            var infoBox = document.getElementById('voidReceiptInfo');
+            var reasonInput = document.getElementById('voidReason');
+            var errorBox = document.getElementById('voidError');
+            var confirmBtn = document.getElementById('confirmVoidReceipt');
+            var currentId = 0, requestKey = '';
+
+            document.querySelectorAll('[data-void-receipt]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    currentId = parseInt(btn.getAttribute('data-receipt-id'), 10);
+                    var code = btn.getAttribute('data-receipt-code');
+                    var amount = parseInt(btn.getAttribute('data-amount'), 10);
+                    infoBox.textContent = code + ' · Thực thu ' + fmtMoney(amount);
+                    reasonInput.value = '';
+                    errorBox.style.display = 'none';
+                    requestKey = newKey();
+                    modal.classList.add('active');
+                });
+            });
+
+            function closeModal() { modal.classList.remove('active'); currentId = 0; }
+            document.getElementById('closeVoidReceipt').addEventListener('click', closeModal);
+            document.getElementById('cancelVoidReceipt').addEventListener('click', closeModal);
+            modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+            confirmBtn.addEventListener('click', function () {
+                var reason = reasonInput.value.trim();
+                if (!reason) {
+                    errorBox.textContent = 'Vui lòng nhập lý do hủy.';
+                    errorBox.style.display = '';
+                    return;
+                }
+                confirmBtn.disabled = true;
+                fetch('/Warehouse/VoidPaymentReceipt', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('#voidReceiptModal input[name="__RequestVerificationToken"], input[name="__RequestVerificationToken"]')?.value || '',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ ReceiptId: currentId, Reason: reason, RequestKey: requestKey })
+                }).then(function (r) { return r.json(); }).then(function (res) {
+                    if (res && res.success) {
+                        window.location.reload();
+                    } else {
+                        errorBox.textContent = (res && res.message) || 'Không hủy được phiếu thu.';
+                        errorBox.style.display = '';
+                        confirmBtn.disabled = false;
+                    }
+                }).catch(function () {
+                    errorBox.textContent = 'Lỗi kết nối, vui lòng thử lại.';
+                    errorBox.style.display = '';
+                    confirmBtn.disabled = false;
+                });
+            });
+        })();
+    </script>
+}

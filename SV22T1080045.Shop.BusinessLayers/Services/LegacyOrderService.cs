@@ -117,11 +117,11 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 .Any(t => !t.IsDeleted && t.ReferenceNumber == $"ORDER-{order.Id}-RETURN" && t.TransactionType == nameof(StockTransactionType.Return));
             var debt = _context.CustomerDebts
                 .Where(d => !d.IsDeleted && d.OrderId == order.Id)
-                .Select(d => new { d.DebtAmount, d.PaidAmount })
+                .Select(d => new { d.DebtAmount, d.PaidAmount, d.ClosedAmount })
                 .ToList();
             var debtInfo = debt.Count == 0
                 ? "none"
-                : string.Join(";", debt.Select(d => $"{d.DebtAmount - d.PaidAmount}"));
+                : string.Join(";", debt.Select(d => $"{d.DebtAmount - d.PaidAmount - d.ClosedAmount}"));
             var codCount = _context.CODReceipts.Count(r => r.OrderId == order.Id);
 
             return $"PaymentMethod={order.PaymentMethod};PaymentStatus={order.PaymentStatus};" +
