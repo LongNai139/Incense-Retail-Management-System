@@ -13,6 +13,18 @@ namespace SV22T1080045.Shop.DomainModels
         // Trạng thái: 1 = Mới đặt, 2 = Đã duyệt, 3 = Đang giao, 4 = Hoàn thành, -1 = Hủy
         public int Status { get; set; } = 1;
 
+        // Xác nhận giao hàng — set đúng một lần khi đơn chuyển sang Hoàn thành
+        // qua luồng cập nhật trạng thái được phân quyền. DeliveredAtIsEstimated=1
+        // đánh dấu dữ liệu backfill lịch sử (chưa có bằng chứng giao thật).
+        public DateTime? DeliveredAt { get; set; }
+        public int? DeliveredBy { get; set; }
+        public bool DeliveredAtIsEstimated { get; set; } = false;
+
+        // Ngày xuất hóa đơn — doanh thu chỉ được ghi nhận từ thời điểm này.
+        // Hiện tại set cùng lúc với DeliveredAt khi đơn Hoàn thành; khi có phân hệ
+        // hóa đơn riêng có thể tách thời điểm. Null với dữ liệu cũ → báo cáo dùng DeliveredAt.
+        public DateTime? InvoicedAt { get; set; }
+
         // Thông tin giao hàng (có thể khác với địa chỉ mặc định của khách)
         public string ShippingName { get; set; } = "";
         public string ShippingPhone { get; set; } = "";
@@ -45,7 +57,7 @@ namespace SV22T1080045.Shop.DomainModels
         public decimal FinalAmount { get; set; } = 0;
         // ─────────────────────────────────────────────────────────────────────
 
-        /// <summary>Khóa idempotency của checkout — unique, null với đơn cũ/tạo ngoài luồng checkout.</summary>
+        /// <summary>Khóa idempotency của checkout — duy nhất, null với đơn cũ/tạo ngoài luồng checkout.</summary>
         public string? IdempotencyKey { get; set; }
 
         // Quan hệ 1-N: Một đơn hàng có nhiều chi tiết

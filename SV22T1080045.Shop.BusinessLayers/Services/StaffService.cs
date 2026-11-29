@@ -4,6 +4,7 @@ using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models.Staff;
 using SV22T1080045.Shop.Abstractions.Models.Warehouse;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
+using SV22T1080045.Shop.Common.Helpers;
 using SV22T1080045.Shop.DataLayers;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models;
@@ -142,6 +143,35 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
                 resultMessage = $"Đã cập nhật {FormatOrderCode(orderId)} sang trạng thái {StatusText(status)}.";
 
+                // Đơn chuyển Hoàn thành = xác nhận giao hàng + xuất hóa đơn:
+                // ghi DeliveredAt/InvoicedAt đúng một lần, cùng transaction với đổi status.
+                // Doanh thu neo theo InvoicedAt — bắt buộc có giá trị, không cho hoàn thành
+                // khi chưa xuất hóa đơn (guard bên dưới rollback nếu vẫn NULL).
+                if (status == OrderStatuses.Completed)
+                {
+                    var completedAt = BusinessTime.Now;
+                    _context.Orders
+                        .Where(o => o.Id == orderId && (o.DeliveredAt == null || o.InvoicedAt == null))
+                        .ExecuteUpdate(s => s
+                            .SetProperty(o => o.DeliveredAt, o => o.DeliveredAt ?? completedAt)
+                            .SetProperty(o => o.InvoicedAt, o => o.InvoicedAt ?? completedAt)
+                            .SetProperty(o => o.DeliveredBy, staffId)
+                            .SetProperty(o => o.DeliveredAtIsEstimated, false));
+
+                    var invoicedAt = _context.Orders
+                        .Where(o => o.Id == orderId)
+                        .Select(o => o.InvoicedAt)
+                        .FirstOrDefault();
+                    if (invoicedAt == null)
+                    {
+                        transaction.Rollback();
+                        return new StaffOperationResult
+                        {
+                            Success = false,
+                            Message = $"Không thể hoàn thành {FormatOrderCode(orderId)}: đơn chưa có ngày xuất hóa đơn (InvoicedAt)."
+                        };
+                    }
+                }
 
                 // Audit cho workflow legacy — ghi trong CÙNG transaction với đổi status
                 if (auditAction != null)
