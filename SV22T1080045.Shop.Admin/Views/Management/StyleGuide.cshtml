@@ -1,0 +1,321 @@
+@{
+    Layout = "_AdminLayout";
+}
+
+@using SV22T1080045.Shop.Admin.Ui
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Style Guide";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal v) => v.ToString("N0", culture) + "đ";
+
+    var demoOrders = new[]
+    {
+        new { Code = "#TH000123", Customer = "Nguyễn Văn An", Items = 3, Total = 1250000m, Status = 4, Date = "12/11/2026" },
+        new { Code = "#TH000124", Customer = "Trần Thị Bích", Items = 1, Total = 450000m, Status = 1, Date = "14/11/2026" },
+        new { Code = "#TH000125", Customer = "Khách vãng lai", Items = 2, Total = 890000m, Status = -1, Date = "15/11/2026" },
+    };
+    var demoSpark = new List<decimal> { 12, 18, 14, 22, 19, 28, 24, 31, 27, 35, 30, 38 };
+
+    var iconNames = new[]
+    {
+        "layout-dashboard", "chart-column", "chart-line", "wallet", "package", "shopping-bag",
+        "settings", "chevron-down", "chevron-right", "bell", "store", "contact", "log-out",
+        "banknote", "receipt", "user-plus", "ticket", "triangle-alert", "inbox", "filter",
+        "plus", "download", "check", "volume-2", "volume-x", "calendar-days", "arrow-up",
+        "arrow-down", "arrow-right", "search", "square-pen", "palette", "eye", "circle-alert",
+        "clipboard-list", "flame", "hourglass", "trending-up", "menu", "x"
+    };
+
+    Func<dynamic, object> guideActions = @<div class="adm-row">
+        <button class="adm-btn adm-btn-primary" type="button">@await Html.PartialAsync("Admin/_Icon", "plus") Nút chính</button>
+        <button class="adm-btn" type="button">Nút phụ</button>
+        <button class="adm-btn adm-btn-ghost" type="button">Nút ghost</button>
+        <button class="adm-btn adm-btn-danger" type="button">Nút nguy hiểm</button>
+        <button class="adm-btn adm-btn-sm" type="button">Nút nhỏ</button>
+        <button class="adm-btn adm-btn-primary" type="button" disabled>Nút khóa</button>
+    </div>;
+
+    Func<dynamic, object> tableRows = @<text>
+        @foreach (var o in demoOrders)
+        {
+            var badge = AdminBadge.OrderStatus(o.Status);
+            <tr>
+                <td class="adm-nowrap adm-fw-600">@o.Code</td>
+                <td>@o.Customer</td>
+                <td class="adm-num">@o.Items</td>
+                <td class="adm-num adm-money">@Money(o.Total)</td>
+                <td>@await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = badge.Label, Tone = badge.Tone })</td>
+                <td class="adm-nowrap adm-text-muted">@o.Date</td>
+                <td><a class="adm-link-pill" href="#">Xem @await Html.PartialAsync("Admin/_Icon", "chevron-right")</a></td>
+            </tr>
+        }
+    </text>;
+
+    Func<dynamic, object> emptyRows = @<tr><td colspan="7">@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel { Icon = "receipt", Title = "Chưa có đơn hàng", Message = "Đơn hàng sẽ xuất hiện ở đây khi được tạo." })</td></tr>;
+
+    Func<dynamic, object> cardBody = @<div class="adm-stack-sm">
+        <p>Nội dung card mẫu. Component <code>_Card</code> nhận Title, Icon, Description, Actions và Body dạng Razor template.</p>
+        <div class="adm-row">
+            @await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = "Thành công", Tone = "success" })
+            @await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = "Cảnh báo", Tone = "warning" })
+            @await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = "Lỗi", Tone = "danger" })
+            @await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = "Thông tin", Tone = "info" })
+            @await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = "Trung tính", Tone = "neutral" })
+            @await Html.PartialAsync("Admin/_StatusBadge", new AdminBadgeModel { Label = "Nhấn", Tone = "accent" })
+        </div>
+    </div>;
+
+    Func<dynamic, object> filterFields = @<div class="adm-row">
+        <div class="adm-field">
+            <label class="adm-label" for="sg-status">Trạng thái</label>
+            <select class="adm-select" id="sg-status"><option>Tất cả</option><option>Hoàn thành</option></select>
+        </div>
+        <div class="adm-field">
+            <label class="adm-label" for="sg-from">Từ ngày</label>
+            <input class="adm-input adm-w-140" id="sg-from" type="text" inputmode="numeric" placeholder="dd/MM/yyyy" data-adm-date-text value="01/11/2026" />
+            <input type="hidden" data-adm-date-value value="2026-11-01" />
+        </div>
+        <div class="adm-field">
+            <label class="adm-label" for="sg-q">Tìm kiếm</label>
+            <input class="adm-input" id="sg-q" type="text" placeholder="Nhập từ khóa…" />
+        </div>
+    </div>;
+
+    Func<dynamic, object> tasksBody = @<div class="adm-task-list">
+        <div class="adm-task-item">
+            <span class="adm-task-icon">@await Html.PartialAsync("Admin/_Icon", "receipt")</span>
+            <div class="adm-task-body">
+                <div class="adm-task-title">3 đơn chờ xử lý</div>
+                <div class="adm-task-sub">Đơn mới và đang chuẩn bị hàng</div>
+            </div>
+            <span class="adm-task-count">3</span>
+            <a class="adm-link-underline" href="#">Xem đơn hàng @await Html.PartialAsync("Admin/_Icon", "arrow-right")</a>
+        </div>
+        <div class="adm-task-item">
+            <span class="adm-task-icon">@await Html.PartialAsync("Admin/_Icon", "package")</span>
+            <div class="adm-task-body">
+                <div class="adm-task-title">5 sản phẩm sắp hết hàng</div>
+                <div class="adm-task-sub">Nhang xông, Trầm hương, Nụ hoa</div>
+            </div>
+            <span class="adm-task-count">5</span>
+            <a class="adm-link-underline" href="#">Xem kho @await Html.PartialAsync("Admin/_Icon", "arrow-right")</a>
+        </div>
+        <div class="adm-task-item">
+            <span class="adm-task-icon">@await Html.PartialAsync("Admin/_Icon", "wallet")</span>
+            <div class="adm-task-body">
+                <div class="adm-task-title">2 phiếu thu chờ xác minh</div>
+                <div class="adm-task-sub">Cần người thứ hai xác nhận</div>
+            </div>
+            <span class="adm-task-count">2</span>
+            <a class="adm-link-underline" href="#">Xem phiếu thu @await Html.PartialAsync("Admin/_Icon", "arrow-right")</a>
+        </div>
+    </div>;
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Nội bộ",
+    Title = "Style Guide — component admin",
+    Description = "Trang tham chiếu nội bộ (chỉ Development). Mọi component dùng chung của khu admin hiển thị tại đây.",
+    Breadcrumbs = new List<AdminCrumb>
+    {
+        new() { Title = "Tổng quan", Url = Url.Action("Index", "Management") },
+        new() { Title = "Style Guide" }
+    },
+    Actions = guideActions
+})
+
+<div class="adm-stack">
+    <div class="adm-stack-sm">
+        <h2 class="adm-section-title">Chữ (typography)</h2>
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Thang chữ",
+            Icon = "palette",
+            Body = @<div class="adm-stack-sm">
+                <div>
+                    <div class="adm-eyebrow">Eyebrow — Trầm Hương Shop · Tổng quan</div>
+                    <h1 class="adm-page-title">Tiêu đề trang (serif)</h1>
+                </div>
+                <div>
+                    <div class="adm-card-title">Tiêu đề card (serif)</div>
+                    <div class="adm-text-muted adm-text-sm">Chữ thân bài Be Vietnam Pro 14px — dùng cho bảng, form, mô tả. Menu và nhãn dùng weight 500.</div>
+                </div>
+                <div class="adm-row adm-items-baseline">
+                    <span class="adm-kpi-value">850.000.000đ</span>
+                    <span class="adm-mono adm-text-muted">Số lớn: sans đậm + tabular-nums (không serif) — 9.791.000đ · 1.398.714đ · 13 · 280.630.604đ</span>
+                </div>
+            </div>
+        })
+    </div>
+
+    <div class="adm-stack-sm">
+        <h2 class="adm-section-title">Icon (Lucide, nét mảnh)</h2>
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Bộ icon",
+            Icon = "eye",
+            Body = @<div class="adm-icon-grid">
+                @foreach (var name in iconNames)
+                {
+                    <span class="adm-icon-item" title="@name">
+                        @await Html.PartialAsync("Admin/_Icon", name) @name
+                    </span>
+                }
+            </div>
+        })
+    </div>
+
+    <div class="adm-stack-sm">
+        <h2 class="adm-section-title">Thẻ KPI (_KpiCard)</h2>
+        <div class="adm-kpi-grid">
+            @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Doanh thu kỳ này", Value = Money(850000000m), TrendText = "+12.5%", TrendDirection = "up", Spark = demoSpark, Url = "#", UrlText = "Xem chi tiết" })
+            @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng đơn hàng", Value = "1.284", Note = "312 đơn hoàn thành", Url = "#", UrlText = "Xem đơn hàng" })
+            @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Giá trị đơn TB", Value = Money(662400m), Note = "Trung bình mỗi đơn" })
+            @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Khách hàng mới", Value = "96", Note = "18 đơn của khách vãng lai", Url = "#", UrlText = "Xem khách hàng" })
+        </div>
+    </div>
+
+    <div class="adm-grid-2">
+        <div class="adm-stack-sm">
+            <h2 class="adm-section-title">Bảng dữ liệu (_DataTable)</h2>
+            @await Html.PartialAsync("Admin/_DataTable", new AdminTableModel
+            {
+                Headers = new List<string> { "Mã đơn", "Khách hàng", "Số món", "Tổng tiền", "Trạng thái", "Ngày đặt", "" },
+                NumericColumns = new List<bool> { false, false, true, true, false, false, false },
+                Rows = tableRows
+            })
+        </div>
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Card + badge",
+            Icon = "palette",
+            Body = cardBody
+        })
+    </div>
+
+    <div class="adm-grid-2">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Trạng thái rỗng",
+            Icon = "inbox",
+            FlushBody = true,
+            Body = emptyRows
+        })
+        <div class="adm-stack-sm">
+            <div class="adm-flash adm-flash-success">Thao tác thành công. <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-adm-dismiss>@await Html.PartialAsync("Admin/_Icon", "x")</button></div>
+            <div class="adm-flash adm-flash-warning">Cảnh báo: dữ liệu có thể chưa đầy đủ.</div>
+            <div class="adm-flash adm-flash-danger">Lỗi: không lưu được dữ liệu.</div>
+            <div class="adm-flash adm-flash-info">Thông tin: phiếu thu đang chờ xác minh.</div>
+            <div class="adm-alert adm-alert-warning">
+                @await Html.PartialAsync("Admin/_Icon", "triangle-alert")
+                <div><span class="adm-alert-title">Cảnh báo tồn kho</span>5 sản phẩm sắp hết hàng.</div>
+            </div>
+            <button class="adm-btn" type="button" onclick="adminConfirm('Bạn có chắc muốn xóa bản ghi này?').then(ok => { if (ok) console.log('confirmed'); })">Mở modal xác nhận</button>
+        </div>
+    </div>
+
+    <div class="adm-stack-sm">
+        <h2 class="adm-section-title">Cần xử lý (task list)</h2>
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Việc cần xử lý",
+            Icon = "clipboard-list",
+            Body = tasksBody
+        })
+    </div>
+
+    <div class="adm-stack-sm">
+        <h2 class="adm-section-title">Biểu mẫu</h2>
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Form controls",
+            Icon = "square-pen",
+            Body = @<div class="adm-stack-sm">
+                <div class="adm-grid-2">
+                    <div class="adm-field">
+                        <label class="adm-label" for="sg-name">Tên sản phẩm</label>
+                        <input class="adm-input" id="sg-name" type="text" placeholder="Nhập tên…" />
+                        <span class="adm-hint">Gợi ý hiển thị dưới ô nhập.</span>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="sg-cat">Danh mục</label>
+                        <select class="adm-select" id="sg-cat"><option>Hương trầm</option><option>Nhang xông</option></select>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="sg-price">Giá bán (đ)</label>
+                        <input class="adm-input" id="sg-price" type="number" />
+                        <span class="field-validation-error">Giá bán phải lớn hơn 0.</span>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="sg-date">Ngày (dd/MM/yyyy)</label>
+                        <input class="adm-input" id="sg-date" type="text" inputmode="numeric" placeholder="dd/MM/yyyy" data-adm-date-text value="16/11/2026" />
+                        <input type="hidden" data-adm-date-value value="2026-11-16" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="sg-note">Ghi chú</label>
+                        <textarea class="adm-textarea" id="sg-note" placeholder="Nội dung…"></textarea>
+                    </div>
+                </div>
+                <label class="adm-check"><input type="checkbox" checked /> Đang kinh doanh</label>
+                <div class="adm-row">
+                    <button class="adm-btn adm-btn-primary" type="button">Lưu</button>
+                    <button class="adm-btn" type="button">Hủy</button>
+                </div>
+            </div>
+        })
+    </div>
+
+    @await Html.PartialAsync("Admin/_FilterBar", new AdminFilterBarModel
+    {
+        Action = Url.Action("StyleGuide", "Management")!,
+        Fields = filterFields,
+        SubmitText = "Lọc",
+        ResetUrl = Url.Action("StyleGuide", "Management")
+    })
+
+    <div class="adm-stack-sm">
+        <h2 class="adm-section-title">Bộ chọn kỳ (_PeriodSwitcher)</h2>
+        <p class="adm-text-muted adm-text-sm">Cùng một partial cho mọi trang lọc kỳ. Bản compact (một hàng, lưới gập) dùng trên Tổng quan; bản card đầy đủ dùng cho trang báo cáo.</p>
+        @foreach (var (v, lbl) in new[] { ("year", "Năm"), ("quarter", "Quý"), ("month", "Tháng"), ("day", "Ngày") })
+        {
+            <div class="adm-stack-sm">
+                <div class="adm-eyebrow">Compact — @lbl</div>
+                @await Html.PartialAsync("Admin/_PeriodSwitcher", new AdminPeriodModel
+                {
+                    Controller = "Management",
+                    Action = "RevenueHierarchy",
+                    Year = 2026,
+                    Quarter = v is "quarter" or "month" or "day" ? 2 : (int?)null,
+                    Month = v is "month" or "day" ? 5 : (int?)null,
+                    Day = v == "day" ? 12 : (int?)null,
+                    View = v,
+                    AvailableYears = new List<int> { 2024, 2025, 2026 },
+                    Compact = true
+                })
+            </div>
+        }
+        <div class="adm-stack-sm">
+            <div class="adm-eyebrow">Bản card đầy đủ</div>
+            @await Html.PartialAsync("Admin/_PeriodSwitcher", new AdminPeriodModel
+            {
+                Controller = "Management",
+                Action = "RevenueHierarchy",
+                Year = 2026,
+                Quarter = 2,
+                Month = 5,
+                AvailableYears = new List<int> { 2024, 2025, 2026 }
+            })
+        </div>
+    </div>
+
+    <nav class="adm-pagination" aria-label="Phân trang">
+        <span class="is-disabled">‹ Trước</span>
+        <span class="is-current">1</span>
+        <a href="#">2</a>
+        <a href="#">3</a>
+        <a href="#">Sau ›</a>
+    </nav>
+</div>

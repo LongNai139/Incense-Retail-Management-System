@@ -8,6 +8,8 @@ namespace SV22T1080045.Shop.DomainModels
     {
         public const int Pending = 1;
         public const int Preparing = 2;
+        /// <summary>Bộ lọc gộp "Chờ xử lý" = Pending + Preparing. KHÔNG phải trạng thái lưu trong DB — chỉ dùng cho tham số lọc.</summary>
+        public const int NeedsProcessing = -2;
         public const int Delivering = 3;
         public const int Completed = 4;
         public const int Cancelled = -1;

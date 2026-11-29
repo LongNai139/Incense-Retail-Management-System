@@ -1,8 +1,8 @@
 /* ============================================================
-   ADMIN REDESIGN v2 — handoff mockups (DebtReport, CODReceipt,
-   DebtException, Catalog). Scoped under .admin-v2 to avoid
-   clashing with existing management/Bootstrap styles.
-   Palette matches site.css handoff tokens.
+   ADMIN REDESIGN v2 — mockup bàn giao (DebtReport, CODReceipt,
+   DebtException, Catalog). Giới hạn trong .admin-v2 để tránh
+   xung đột với style management/Bootstrap hiện có.
+   Bảng màu theo token bàn giao của site.css.
 ============================================================ */
 
 .admin-v2 {
@@ -49,7 +49,7 @@
     font-size: 14px;
 }
 
-/* ---------- Card ---------- */
+/* ---------- Thẻ ---------- */
 .admin-v2 .card {
     background: #2a1b0e;
     border: 1px solid #3d2a16;
@@ -68,7 +68,7 @@
     color: #f6ead4;
 }
 
-/* ---------- Filter row ---------- */
+/* ---------- Hàng bộ lọc ---------- */
 .admin-v2 .f {
     display: flex;
     gap: 14px;
@@ -109,7 +109,7 @@
     appearance: auto;
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Nút bấm ---------- */
 .admin-v2 .btn {
     background: #c9a45c;
     color: #2a1a0c;
@@ -154,7 +154,7 @@
     cursor: not-allowed;
 }
 
-/* ---------- Table ---------- */
+/* ---------- Bảng ---------- */
 .admin-v2 .tbl-scroll {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -200,7 +200,7 @@
     white-space: nowrap;
 }
 
-/* ---------- Badges & amounts ---------- */
+/* ---------- Badge & số tiền ---------- */
 .admin-v2 .bd {
     display: inline-block;
     padding: 3px 10px;
@@ -221,7 +221,7 @@
 .admin-v2 .mu  { color: #cdb99a; }
 .admin-v2 .cd  { font-family: monospace; color: #e8c98a; font-size: 12px; }
 
-/* ---------- KPI grid ---------- */
+/* ---------- Lưới KPI ---------- */
 .admin-v2 .g3 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -258,7 +258,7 @@
     min-height: 1em;
 }
 
-/* ---------- Alert banner ---------- */
+/* ---------- Banner cảnh báo ---------- */
 .admin-v2 .al {
     margin-top: 16px;
     border: 1px solid #6b2f25;
@@ -275,7 +275,7 @@
     margin-bottom: 2px;
 }
 
-/* ---------- Empty state ---------- */
+/* ---------- Trạng thái rỗng ---------- */
 .admin-v2 .em {
     text-align: center;
     padding: 40px 0 24px;
@@ -291,7 +291,7 @@
     margin-bottom: 6px;
 }
 
-/* ---------- Two-column layout (form + list) ---------- */
+/* ---------- Layout hai cột (form + danh sách) ---------- */
 .admin-v2 .two {
     display: grid;
     grid-template-columns: 340px minmax(0, 1fr);
@@ -314,7 +314,7 @@
     color: #e8d8bd;
 }
 
-/* ---------- Row actions ---------- */
+/* ---------- Hành động theo dòng ---------- */
 .admin-v2 .ac {
     display: flex;
     gap: 14px;

@@ -1,77 +1,94 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
     ViewData["Title"] = "Quản lý danh mục";
+}
+@using SV22T1080045.Shop.Admin.Ui
 
+@{
     var categories = ViewBag.Categories as List<SV22T1080045.Shop.DomainModels.Category> ?? new();
     var editing = ViewBag.EditingCategory as SV22T1080045.Shop.DomainModels.Category;
 }
 
-<div class="admin-v2">
-    <div class="hero">
-        <div>
-            <div class="ey">TRẦM HƯƠNG SHOP · DANH MỤC</div>
-            <h1>Danh mục sản phẩm</h1>
-            <p class="sub">Nhóm sản phẩm hiển thị trên cửa hàng.</p>
-        </div>
-    </div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Danh mục",
+    Title = "Danh mục sản phẩm",
+    Description = "Nhóm sản phẩm hiển thị trên cửa hàng."
+})
 
-    <div class="two">
-        <div class="card">
-            <h2>@(editing == null ? "Thêm danh mục" : $"Sửa danh mục #{editing.Id}")</h2>
-            <form asp-action="SaveCategory" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@(editing?.Id ?? 0)" />
-                <label class="lb" for="categoryName">Tên danh mục <span class="neg">*</span></label>
-                <input type="text" id="categoryName" name="categoryName" class="in" maxlength="100" required
-                       value="@editing?.CategoryName" style="margin-bottom:14px;" />
-                <label class="lb" for="description">Mô tả</label>
-                <textarea id="description" name="description" class="in" rows="3" maxlength="500"
-                          style="margin-bottom:16px;resize:vertical;">@editing?.Description</textarea>
-                <button type="submit" class="btn">
-                    <i class="fa-solid fa-check"></i> @(editing == null ? "Thêm" : "Lưu thay đổi")
-                </button>
-                @if (editing != null)
-                {
-                    <a asp-action="Categories" class="btn gh" style="margin-left:8px;">Hủy</a>
-                }
-            </form>
-        </div>
-
-        <div class="card">
-            <h2>Danh sách danh mục<span class="cnt">@categories.Count</span></h2>
-            <div class="tbl-scroll">
-                <table>
-                    <thead>
-                        <tr><th>ID</th><th>Tên danh mục</th><th>Mô tả</th><th>Ngày tạo</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        @if (!categories.Any())
-                        {
-                            <tr><td colspan="5"><div class="em"><b>Chưa có danh mục nào</b>Thêm danh mục đầu tiên bằng form bên trái.</div></td></tr>
-                        }
-                        @foreach (var c in categories)
-                        {
-                            <tr>
-                                <td>@c.Id</td>
-                                <td>@c.CategoryName</td>
-                                <td class="mu">@(c.Description ?? "—")</td>
-                                <td class="mu">@c.CreatedTime.ToString("dd/MM/yyyy")</td>
-                                <td>
-                                    <div class="ac">
-                                        <a asp-action="EditCategory" asp-route-id="@c.Id">Sửa</a>
-                                        <form asp-action="DeleteCategory" method="post"
-                                              onsubmit="return confirm('Xóa danh mục @c.CategoryName? Sản phẩm thuộc danh mục này vẫn giữ nguyên.');">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@c.Id" />
-                                            <button type="submit" class="act neg">Xóa</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+<div class="adm-grid-2">
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = editing == null ? "Thêm danh mục" : $"Sửa danh mục #{editing.Id}",
+        Body = @<form asp-action="SaveCategory" method="post" class="adm-form-grid">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@(editing?.Id ?? 0)" />
+            <div class="adm-field adm-field-wide">
+                <label class="adm-label" for="categoryName">Tên danh mục <span class="adm-req">*</span></label>
+                <input type="text" id="categoryName" name="categoryName" class="adm-input" maxlength="100" required
+                       value="@editing?.CategoryName" />
             </div>
+            <div class="adm-field adm-field-wide">
+                <label class="adm-label" for="description">Mô tả</label>
+                <textarea id="description" name="description" class="adm-input" rows="3" maxlength="500"
+                          style="resize:vertical;">@editing?.Description</textarea>
+            </div>
+            <div class="adm-field">
+                <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") @(editing == null ? "Thêm" : "Lưu thay đổi")</button>
+            </div>
+            @if (editing != null)
+            {
+                <div class="adm-field">
+                    <a asp-action="Categories" class="adm-btn adm-btn-ghost">Hủy</a>
+                </div>
+            }
+        </form>
+    })
+
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Danh sách danh mục",
+        Description = $"{categories.Count} danh mục",
+        FlushBody = true,
+        Body = @<div class="adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th class="adm-num">ID</th><th>Tên danh mục</th><th>Mô tả</th><th>Ngày tạo</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @if (!categories.Any())
+                    {
+                        <tr><td colspan="5">
+                            @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                            {
+                                Icon = "package",
+                                Title = "Chưa có danh mục nào",
+                                Message = "Thêm danh mục đầu tiên bằng form bên trái."
+                            })
+                        </td></tr>
+                    }
+                    @foreach (var c in categories)
+                    {
+                        <tr>
+                            <td class="adm-num">@c.Id</td>
+                            <td>@c.CategoryName</td>
+                            <td class="adm-text-muted adm-text-xs">@(c.Description ?? "—")</td>
+                            <td class="adm-text-muted adm-text-xs">@c.CreatedTime.ToString("dd/MM/yyyy")</td>
+                            <td>
+                                <div class="adm-row" style="gap:8px;">
+                                    <a asp-action="EditCategory" asp-route-id="@c.Id" class="adm-link-underline">Sửa</a>
+                                    <form asp-action="DeleteCategory" method="post"
+                                          data-confirm="Xóa danh mục @c.CategoryName? Sản phẩm thuộc danh mục này vẫn giữ nguyên.">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <button type="submit" class="adm-btn adm-btn-danger adm-btn-sm">Xóa</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
-    </div>
+    })
 </div>

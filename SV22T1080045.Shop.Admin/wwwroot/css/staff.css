@@ -4,9 +4,9 @@
    Đồng bộ với unified design tokens
 ═══════════════════════════════════════════════════════ */
 
-/* Staff uses unified tokens from base.css, with specific overrides where needed */
+/* Staff dùng token thống nhất từ base.css, override riêng khi cần */
 
-/* ── SHELL ── */
+/* ──KHUNG TRANG ── */
 .staff-shell {
     /* Layout 2 cột (sidebar + main) do .management-wrap bên trong đảm nhận;
        staff-shell chỉ làm nền. Trước đây grid 268px/1fr ở đây ép
@@ -29,7 +29,7 @@
         z-index: 0;
     }
 
-/* ── SIDEBAR ── */
+/* ──THANH BÊN ── */
 .staff-sidebar {
     position: sticky;
     top: 84px;
@@ -77,7 +77,7 @@
         margin-top: 3px;
     }
 
-/* Avatar */
+/* Ảnh đại diện */
 .staff-avatar {
     display: grid;
     place-items: center;
@@ -99,7 +99,7 @@
         font-size: var(--font-3xl);
     }
 
-/* Nav links */
+/* Link điều hướng */
 .staff-nav {
     display: grid;
     gap: 4px;
@@ -155,7 +155,7 @@
                 border-radius: 0 3px 3px 0;
             }
 
-/* ── MAIN CONTENT ── */
+/* ──NỘI DUNG CHÍNH ── */
 .staff-main {
     min-width: 0;
     padding: 32px 32px 64px;
@@ -163,7 +163,7 @@
     z-index: 1;
 }
 
-/* ── TOPBAR ── */
+/* ──TOPBAR ── */
 .staff-topbar {
     display: flex;
     align-items: center;
@@ -193,7 +193,7 @@
     letter-spacing: -0.01em;
 }
 
-/* ── BUTTONS ── */
+/* ── NÚT BẤM ── */
 .staff-quick-tools,
 .staff-filter,
 .staff-stock-form {
@@ -267,7 +267,7 @@
     padding: 0;
 }
 
-/* ── TOAST ── */
+/* ──TOAST ── */
 .staff-toast {
     margin-bottom: var(--space-xl);
     padding: var(--space-md) var(--space-lg);
@@ -281,7 +281,7 @@
     border-left: 4px solid var(--gold-primary);
 }
 
-/* ── SECTION ── */
+/* ──SECTION ── */
 .staff-section {
     margin-bottom: var(--space-2xl);
 }
@@ -321,7 +321,7 @@
         color: #b8d0e4;
     }
 
-/* ── KPI GRID ── */
+/* ──LƯỚI KPI ── */
 .staff-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -388,14 +388,14 @@
         letter-spacing: -0.02em;
     }
 
-/* ── TWO-COLUMN GRID ── */
+/* ──LƯỚI HAI CỘT ── */
 .staff-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.5fr);
     gap: 18px;
 }
 
-/* ── PANEL ── */
+/* ──PANEL ── */
 .staff-panel {
     border: 1px solid var(--border-wood);
     border-radius: 14px;
@@ -436,7 +436,7 @@
             color: var(--gold);
         }
 
-/* ── TABLE ── */
+/* ──BẢNG ── */
 .staff-table-wrap {
     overflow-x: auto;
 }
@@ -500,7 +500,7 @@
         margin-top: 3px;
     }
 
-/* ── STATUS BADGES ── */
+/* ──BADGE TRẠNG THÁI ── */
 .staff-status {
     display: inline-flex;
     align-items: center;
@@ -549,7 +549,7 @@
     border: 1px solid var(--border-wood);
 }
 
-/* ── ALERTS ── */
+/* ──CẢNH BÁO ── */
 .staff-alert-list,
 .staff-notification-list,
 .staff-order-list {
@@ -643,7 +643,7 @@
             border-color: rgba(74, 107, 138, 0.4);
         }
 
-/* ── FILTER BAR ── */
+/* ── THANH BỘ LỌC ── */
 .staff-filter {
     margin-bottom: 18px;
     padding: 14px 16px;
@@ -695,7 +695,7 @@
             flex: 1;
         }
 
-/* ── ORDER CARDS ── */
+/* ──THẺ ĐƠN HÀNG ── */
 .staff-order-card {
     border: 1px solid var(--border-wood);
     border-radius: 14px;
@@ -802,7 +802,7 @@
         flex-wrap: wrap;
     }
 
-/* ── ORDER DETAIL ── */
+/* ──CHI TIẾT ĐƠN HÀNG ── */
 .staff-order-detail {
     margin-top: 14px;
     padding-top: 14px;
@@ -854,18 +854,18 @@
         line-height: 1.5;
     }
 
-/* ── PRINT (hidden) ── */
+/* ──IN (ẩn) ── */
 .staff-print {
     display: none;
 }
 
-/* ── STOCK FORM ── */
+/* ──FORM KHO ── */
 .staff-stock-form input {
     width: 80px;
     text-align: center;
 }
 
-/* ── PAGINATION ── */
+/* ──PHÂN TRANG ── */
 .staff-pagination {
     display: flex;
     align-items: center;
@@ -886,7 +886,7 @@
         font-size: 13px;
     }
 
-/* ── Responsive ── */
+/* ──Responsive ── */
 @media (max-width: 1200px) {
     .staff-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1025,7 +1025,7 @@
     background: rgba(45, 31, 20, 0.4);
 }
 
-/* ── PAYMENT FORMS & HISTORY (order detail) ── */
+/* ──FORM THANH TOÁN & LỊCH SỬ (chi tiết đơn) ── */
 .staff-payment-form {
     display: grid;
     gap: 10px;
@@ -1090,7 +1090,7 @@
     color: var(--cream-dim);
 }
 
-/* ── CUSTOMER RECENT PRODUCTS ── */
+/* ──SẢN PHẨM GẦN ĐÂY CỦA KHÁCH ── */
 .staff-customer-products {
     display: flex;
     flex-wrap: wrap;

@@ -65,7 +65,7 @@
                         </form>
                         @if (order.Status >= OrderStatuses.Pending && order.Status <= OrderStatuses.Delivering)
                         {
-                            <form asp-controller="Staff" asp-action="CancelOrder" method="post" onsubmit="return confirm('Hủy đơn @order.OrderCode? Hàng đã trừ sẽ được hoàn kho.');">
+                            <form asp-controller="Staff" asp-action="CancelOrder" method="post" data-confirm="Hủy đơn @order.OrderCode? Hàng đã trừ sẽ được hoàn kho.">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="orderId" value="@order.Id" />
                                 <button class="staff-btn" type="submit"><i class="fa-solid fa-ban"></i> Hủy đơn</button>

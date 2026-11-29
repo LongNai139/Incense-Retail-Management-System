@@ -1,292 +1,193 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Management.OrderManagementViewModel
 @using System.Globalization
 @using SV22T1080045.Shop.Models.ViewModels.Management
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
-    ViewData["Title"] = "Quản lý đơn hàng";
-
-    string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    ViewData["Title"] = "Đơn hàng";
+    string Money(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
-    string StatusClass(int status) => status switch { OrderStatuses.Pending => "status-pending", OrderStatuses.Preparing => "status-ready", OrderStatuses.Delivering => "status-shipped", OrderStatuses.Completed => "status-done", OrderStatuses.Cancelled => "status-cancel", _ => "status-ready" };
+    string BadgeClass(int status) => status switch
+    {
+        OrderStatuses.Pending => "adm-badge-warning",
+        OrderStatuses.Preparing => "adm-badge-info",
+        OrderStatuses.Delivering => "adm-badge-accent",
+        OrderStatuses.Completed => "adm-badge-success",
+        OrderStatuses.Cancelled => "adm-badge-danger",
+        _ => "adm-badge-neutral"
+    };
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <button class="adm-btn" disabled title="Tính năng đang phát triển">In hóa đơn</button>
+        <button class="adm-btn" disabled title="Tính năng đang phát triển">Phiếu giao GHN</button>
+    </div>;
 }
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Quản lý đơn hàng</h1>
-        <p>@($"{Model.OrderTotalCount} đơn hàng • Trạng thái: {(Model.CurrentStatus.HasValue ? StatusText(Model.CurrentStatus.Value) : "Tất cả")}")</p>
-    </div>
-    <div class="management-actions">
-        <button class="admin-btn" disabled title="Tính năng đang phát triển">In hóa đơn</button>
-        <button class="admin-btn" disabled title="Tính năng đang phát triển">Phiếu giao GHN</button>
-    </div>
-</section>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Vận hành",
+    Title = "Đơn hàng",
+    Description = $"{Model.OrderTotalCount} đơn hàng · Trạng thái: {(Model.CurrentStatus.HasValue ? StatusText(Model.CurrentStatus.Value) : "Tất cả")}",
+    Actions = headerActions
+})
 
-<section class="admin-section">
-    <div class="admin-section-head">
-        <div>
-            <h2>Quản lý đơn hàng</h2>
-            <p class="admin-section-desc">Xử lý và theo dõi trạng thái đơn hàng từ khi đặt đến khi giao.</p>
-        </div>
-        <div class="order-filters">
-            <a class="admin-btn status-filter @(Model.CurrentStatus == null ? "active" : "")" asp-action="Orders" asp-route-status="">Tất cả</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Pending ? "active" : "")" asp-action="Orders" asp-route-status="1">Chờ xử lý</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Preparing ? "active" : "")" asp-action="Orders" asp-route-status="2">Đang chuẩn bị</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Delivering ? "active" : "")" asp-action="Orders" asp-route-status="3">Đang giao</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Completed ? "active" : "")" asp-action="Orders" asp-route-status="4">Hoàn thành</a>
-            <a class="admin-btn status-filter @(Model.CurrentStatus == OrderStatuses.Cancelled ? "active" : "")" asp-action="Orders" asp-route-status="-1">Đã hủy</a>
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body adm-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span class="adm-text-muted">Lọc theo trạng thái — click vào dòng đơn để xem chi tiết bên dưới</span>
+            <div class="adm-row" style="flex-wrap:wrap;">
+                <a class="adm-btn adm-btn-sm @(Model.CurrentStatus == null ? "adm-btn-primary" : "")" asp-action="Orders" asp-route-status="">Tất cả</a>
+                <a class="adm-btn adm-btn-sm @(Model.CurrentStatus == OrderStatuses.NeedsProcessing ? "adm-btn-primary" : "")" asp-action="Orders" asp-route-status="-2">Chờ xử lý</a>
+                <a class="adm-btn adm-btn-sm @(Model.CurrentStatus == OrderStatuses.Preparing ? "adm-btn-primary" : "")" asp-action="Orders" asp-route-status="2">Đang chuẩn bị</a>
+                <a class="adm-btn adm-btn-sm @(Model.CurrentStatus == OrderStatuses.Delivering ? "adm-btn-primary" : "")" asp-action="Orders" asp-route-status="3">Đang giao</a>
+                <a class="adm-btn adm-btn-sm @(Model.CurrentStatus == OrderStatuses.Completed ? "adm-btn-primary" : "")" asp-action="Orders" asp-route-status="4">Hoàn thành</a>
+                <a class="adm-btn adm-btn-sm @(Model.CurrentStatus == OrderStatuses.Cancelled ? "adm-btn-primary" : "")" asp-action="Orders" asp-route-status="-1">Đã hủy</a>
+            </div>
         </div>
     </div>
 
-    <div class="orders-layout">
-        <div class="orders-main">
-            <div class="admin-table-wrap">
-                <table class="admin-table">
-                    <thead>
-                        <tr>
-                            <th>Mã đơn hàng</th>
-                            <th>Khách hàng</th>
-                            <th>Sản phẩm</th>
-                            <th>Số lượng</th>
-                            <th class="adm-num">Tổng tiền</th>
-                            <th>Trạng thái</th>
-                            <th>Ngày đặt</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.RecentOrders.Any())
-                        {
-                            @foreach (var order in Model.RecentOrders)
-                            {
-                                <tr data-order-row="@order.Id" data-order-click class="@(Model.SelectedOrderId == order.Id ? "selected-row" : "")" style="cursor: pointer;">
-                                    <td>@order.OrderCode</td>
-                                    <td>@(order.IsGuest ? "Khách vãng lai" : order.CustomerName)</td>
-                                    <td>@order.ProductTypeCount món</td>
-                                    <td class="adm-num">@order.ItemCount</td>
-                                    <td class="adm-num">@FormatMoney(order.TotalAmount)</td>
-                                    <td><span class="status-badge @StatusClass(order.Status)">@StatusText(order.Status)</span></td>
-                                    <td>@order.OrderDate.ToString("dd/MM/yyyy")</td>
-                                </tr>
-                            }
-                        }
-                        else
-                        {
+    <div class="adm-grid-orders">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            FlushBody = true,
+            Body = @<div>
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
                             <tr>
-                                <td colspan="7">
-                                    <div class="empty-state">
-                                        <div class="empty-state-icon"><i class="fa-solid fa-receipt"></i></div>
-                                        <div class="empty-state-title">Chưa có đơn hàng</div>
-                                        <div class="empty-state-sub">Các đơn hàng của khách hàng sẽ hiển thị ở đây khi được tạo.</div>
-                                    </div>
-                                </td>
+                                <th>Mã đơn hàng</th>
+                                <th>Khách hàng</th>
+                                <th>Sản phẩm</th>
+                                <th class="adm-num">SL</th>
+                                <th class="adm-num">Tổng tiền</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày đặt</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @if (Model.RecentOrders.Any())
+                            {
+                                @foreach (var order in Model.RecentOrders)
+                                {
+                                    <tr data-order-row="@order.Id" data-order-click class="@(Model.SelectedOrderId == order.Id ? "is-selected" : "")" style="cursor:pointer;">
+                                        <td><strong>@order.OrderCode</strong></td>
+                                        <td>@(order.IsGuest ? "Khách vãng lai" : order.CustomerName)</td>
+                                        <td>@order.ProductTypeCount món</td>
+                                        <td class="adm-num">@order.ItemCount</td>
+                                        <td class="adm-num">@Money(order.TotalAmount)</td>
+                                        <td><span class="adm-badge @BadgeClass(order.Status)">@StatusText(order.Status)</span></td>
+                                        <td>@order.OrderDate.ToString("dd/MM/yyyy")</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr><td colspan="7" class="adm-empty">Chưa có đơn hàng trong bộ lọc này.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Model.OrderTotalPages > 1)
+                {
+                    <div class="adm-pagination" style="padding:12px 16px;">
+                        <span class="adm-text-muted">Trang @Model.OrderPage / @Model.OrderTotalPages (@Model.OrderTotalCount đơn)</span>
+                        <span>
+                            @if (Model.OrderPage > 1)
+                            {
+                                <a asp-action="Orders" asp-route-orderPage="@(Model.OrderPage - 1)" asp-route-selectedOrderId="@Model.SelectedOrderId" asp-route-status="@Model.CurrentStatus">‹ Trước</a>
+                            }
+                            @for (int i = 1; i <= Model.OrderTotalPages; i++)
+                            {
+                                if (i == 1 || i == Model.OrderTotalPages || (i >= Model.OrderPage - 1 && i <= Model.OrderPage + 1))
+                                {
+                                    <a class="@(i == Model.OrderPage ? "is-current" : "")" asp-action="Orders" asp-route-orderPage="@i" asp-route-selectedOrderId="@Model.SelectedOrderId" asp-route-status="@Model.CurrentStatus">@i</a>
+                                }
+                                else if (i == Model.OrderPage - 2 || i == Model.OrderPage + 2)
+                                {
+                                    <span>…</span>
+                                }
+                            }
+                            @if (Model.OrderPage < Model.OrderTotalPages)
+                            {
+                                <a asp-action="Orders" asp-route-orderPage="@(Model.OrderPage + 1)" asp-route-selectedOrderId="@Model.SelectedOrderId" asp-route-status="@Model.CurrentStatus">Sau ›</a>
+                            }
+                        </span>
+                    </div>
+                }
             </div>
-            
-            @if (Model.OrderTotalPages > 1)
+        })
+
+        <div style="display:grid;gap:16px;align-content:start;">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
             {
-                <div class="pagination-container">
-                    <div class="pagination-info">
-                        Trang @Model.OrderPage / @Model.OrderTotalPages (Tổng @Model.OrderTotalCount đơn hàng)
-                    </div>
-                    <div class="pagination-controls">
-                        @if (Model.OrderPage > 1)
-                        {
-                            <a class="admin-btn" asp-action="Orders" asp-route-orderPage="@(Model.OrderPage - 1)" asp-route-selectedOrderId="@Model.SelectedOrderId" asp-route-status="@Model.CurrentStatus">
-                                <i class="fa-solid fa-chevron-left"></i> Trang trước
-                            </a>
-                        }
-
-                        @for (int i = 1; i <= Model.OrderTotalPages; i++)
-                        {
-                            if (i == 1 || i == Model.OrderTotalPages || (i >= Model.OrderPage - 1 && i <= Model.OrderPage + 1))
-                            {
-                                <a class="admin-btn @(i == Model.OrderPage ? "active" : "")" asp-action="Orders" asp-route-orderPage="@i" asp-route-selectedOrderId="@Model.SelectedOrderId" asp-route-status="@Model.CurrentStatus">
-                                    @i
-                                </a>
-                            }
-                            else if (i == Model.OrderPage - 2 || i == Model.OrderPage + 2)
-                            {
-                                <span class="pagination-ellipsis">...</span>
-                            }
-                        }
-
-                        @if (Model.OrderPage < Model.OrderTotalPages)
-                        {
-                            <a class="admin-btn" asp-action="Orders" asp-route-orderPage="@(Model.OrderPage + 1)" asp-route-selectedOrderId="@Model.SelectedOrderId" asp-route-status="@Model.CurrentStatus">
-                                Trang sau <i class="fa-solid fa-chevron-right"></i>
-                            </a>
-                        }
-                    </div>
-                </div>
-            }
-
-            <div class="admin-workflow-note" style="margin-top: 20px; padding: 15px; background: var(--wood-darker); border-left: 4px solid var(--gold-primary); border-radius: 4px;">
-                <div style="font-weight: 600; color: var(--cream-warm); margin-bottom: 8px;"><i class="fa-solid fa-info-circle"></i> Phân chia trách nhiệm</div>
-                <div style="color: var(--cream-dim); font-size: 0.9em; line-height: 1.5;">
-                    <strong>Admin:</strong> Xem và kiểm tra thông tin đơn hàng.<br>
-                    <strong>Staff:</strong> Xử lý xác nhận/hủy đơn hàng trong trang <a asp-controller="Staff" asp-action="Index" style="color: var(--gold-bright); text-decoration: underline;">Staff Dashboard</a>.
-                </div>
-            </div>
-        </div>
-
-        <div class="orders-sidebar">
-            <div class="admin-panel customer-detail-panel" id="customerDetailPanel">
-                <div class="panel-title">Chi tiết khách hàng</div>
-                <div id="customerDetailContent">
-                    <div class="item-meta">Chọn một đơn hàng để xem chi tiết khách hàng.</div>
-                </div>
-            </div>
-
-            <div class="admin-panel product-detail-panel" id="productDetailPanel">
-                <div class="panel-title">Danh sách sản phẩm</div>
-                <div id="productDetailContent">
-                    <div class="item-meta">Chọn một đơn hàng để xem danh sách sản phẩm.</div>
-                </div>
-            </div>
+                Title = "Chi tiết khách hàng",
+                Body = @<div id="customerDetailContent"><span class="adm-text-muted">Chọn một đơn hàng để xem chi tiết khách hàng.</span></div>
+            })
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Danh sách sản phẩm",
+                Body = @<div id="productDetailContent"><span class="adm-text-muted">Chọn một đơn hàng để xem danh sách sản phẩm.</span></div>
+            })
         </div>
     </div>
-</section>
+</div>
 
 @section Scripts {
     <script>
-        function formatMoneyVnd(value) {
-            return new Intl.NumberFormat('vi-VN').format(value || 0) + 'đ';
-        }
-
+        function formatMoneyVnd(value) { return new Intl.NumberFormat('vi-VN').format(value || 0) + 'đ'; }
         function escapeHtml(value) {
-            return String(value || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
+            return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
         }
-
-        // Auto-load order details if selectedOrderId is provided
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
             var selectedOrderId = @Html.Raw(Model.SelectedOrderId?.ToString() ?? "null");
-            if (selectedOrderId) {
-                loadOrderDetails(selectedOrderId);
-            }
+            if (selectedOrderId) loadOrderDetails(selectedOrderId);
         });
 
         function renderOrderDetails(data) {
-            var customerPanel = document.getElementById('customerDetailPanel');
-            var productPanel = document.getElementById('productDetailPanel');
+            if (!data || !data.order) return;
             var customerContent = document.getElementById('customerDetailContent');
             var productContent = document.getElementById('productDetailContent');
-
-            if (!data || !data.order) {
-                return;
-            }
-
-            // Update customer detail
             if (customerContent) {
                 customerContent.innerHTML =
-                    '<div class="customer-info">' +
-                    '<div class="customer-name">' + escapeHtml(data.order.customerName) + '</div>' +
-                    '<div class="customer-contact">' +
-                    '<div><i class="fa-solid fa-envelope"></i> ' + escapeHtml(data.order.customerEmail || 'Chưa có email') + '</div>' +
-                    '<div><i class="fa-solid fa-phone"></i> ' + escapeHtml(data.order.customerPhone) + '</div>' +
-                    '<div><i class="fa-solid fa-location-dot"></i> ' + escapeHtml(data.order.shippingAddress) + '</div>' +
-                    '</div>' +
-                    '</div>';
+                    '<div style="font-weight:700;font-size:15px;">' + escapeHtml(data.order.customerName) + '</div>' +
+                    '<div class="adm-text-muted" style="font-size:13px;margin-top:6px;line-height:1.8;">' +
+                    '✉ ' + escapeHtml(data.order.customerEmail || 'Chưa có email') + '<br>' +
+                    '☎ ' + escapeHtml(data.order.customerPhone) + '<br>' +
+                    '📍 ' + escapeHtml(data.order.shippingAddress) + '</div>';
             }
-
-            // Update product detail
             if (productContent && data.details) {
-                var productRows = data.details.map(function (item) {
-                    return '<div class="order-product-item">' +
-                        '<div class="product-name">' + escapeHtml(item.productName) + '</div>' +
-                        '<div class="product-price">' + formatMoneyVnd(item.unitPrice) + '/sp</div>' +
-                        '</div>';   
+                var rows = data.details.map(function (item) {
+                    return '<div class="adm-row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--adm-border);">' +
+                        '<span>' + escapeHtml(item.productName) + '</span>' +
+                        '<span class="adm-text-muted">' + formatMoneyVnd(item.unitPrice) + '/sp</span></div>';
                 }).join('');
-
-                productContent.innerHTML =
-                    '<div class="order-products">' + productRows + '</div>' +
-                    '<div class="order-summary">' +
-                    '<div class="summary-row"><span>Tạm tính:</span><span>' + formatMoneyVnd(data.order.totalAmount) + '</span></div>' +
-                    '<div class="summary-row"><span>Giao hàng:</span><span>Miễn phí</span></div>' +
-                    '<div class="summary-row"><span>Giảm giá (KH mới):</span><span>0đ</span></div>' +
-                    '<div class="summary-row total"><span>Tổng thanh toán:</span><span>' + formatMoneyVnd(data.order.totalAmount) + '</span></div>' +
-                    '</div>' +
-                    '<div class="order-actions">' +
-                    '<div class="admin-note" style="color: var(--cream-dim); font-size: 0.9em; font-style: italic; padding: 8px 0;">Các tác vụ xác nhận/hủy đơn được thực hiện bởi nhân viên (Staff)</div>' +
-                    '</div>';
+                productContent.innerHTML = rows +
+                    '<div class="adm-row" style="justify-content:space-between;margin-top:10px;"><span class="adm-text-muted">Tổng thanh toán</span><strong>' + formatMoneyVnd(data.order.totalAmount) + '</strong></div>' +
+                    '<div class="adm-text-muted" style="font-size:12px;font-style:italic;margin-top:8px;">Xác nhận/hủy đơn do nhân viên (Staff) thực hiện.</div>';
             }
-
-            // Highlight selected row
             document.querySelectorAll('[data-order-row]').forEach(function (row) {
-                row.classList.toggle('selected-row', row.getAttribute('data-order-row') === String(data.order.id));
+                row.classList.toggle('is-selected', row.getAttribute('data-order-row') === String(data.order.id));
             });
-
-            if (customerPanel) {
-                customerPanel.classList.remove('is-loading');
-            }
-            if (productPanel) {
-                productPanel.classList.remove('is-loading');
-            }
         }
 
         function loadOrderDetails(orderId) {
-            var customerPanel = document.getElementById('customerDetailPanel');
-            var productPanel = document.getElementById('productDetailPanel');
-
-            if (customerPanel) {
-                customerPanel.classList.add('is-loading');
-            }
-            if (productPanel) {
-                productPanel.classList.add('is-loading');
-            }
-
-            fetch('/Management/OrderDetails?orderId=' + encodeURIComponent(orderId), {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            })
-                .then(function (response) {
-                    if (!response.ok) {
-                        throw new Error('Không tải được chi tiết đơn hàng.');
-                    }
-                    return response.json();
-                })
+            fetch('/Management/OrderDetails?orderId=' + encodeURIComponent(orderId), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
                 .then(renderOrderDetails)
                 .catch(function () {
-                    var customerContent = document.getElementById('customerDetailContent');
-                    var productContent = document.getElementById('productDetailContent');
-                    if (customerContent) {
-                        customerContent.innerHTML = '<div class="item-meta">Không tải được chi tiết đơn hàng. Vui lòng thử lại.</div>';
-                    }
-                    if (productContent) {
-                        productContent.innerHTML = '<div class="item-meta">Không tải được chi tiết đơn hàng. Vui lòng thử lại.</div>';
-                    }
-                })
-                .finally(function () {
-                    if (customerPanel) {
-                        customerPanel.classList.remove('is-loading');
-                    }
-                    if (productPanel) {
-                        productPanel.classList.remove('is-loading');
-                    }
+                    var msg = '<span class="adm-text-muted">Không tải được chi tiết đơn hàng. Vui lòng thử lại.</span>';
+                    document.getElementById('customerDetailContent').innerHTML = msg;
+                    document.getElementById('productDetailContent').innerHTML = msg;
                 });
         }
 
         document.addEventListener('click', function (event) {
-            // Handle order row click
             var orderRow = event.target.closest('[data-order-click]');
-            if (orderRow) {
-                event.preventDefault();
-                var orderId = orderRow.getAttribute('data-order-row');
-                loadOrderDetails(orderId);
-                return;
-            }
-
-            // Status filtering now handled server-side - no need for client-side filter logic
+            if (orderRow) { event.preventDefault(); loadOrderDetails(orderRow.getAttribute('data-order-row')); }
         });
     </script>
 }

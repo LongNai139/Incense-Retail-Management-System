@@ -1,9 +1,10 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model List<SV22T1080045.Shop.Abstractions.Models.CustomerDebtAgingModel>
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Báo cáo tuổi nợ";
@@ -11,43 +12,52 @@
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string MoneyOrZero(decimal value, string cssClass = "") =>
         value == 0 ? "0đ" : $"<span class='{cssClass}'>{FormatMoney(value)}</span>";
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Quay lại tổng quan</a>
+    </div>;
 }
 
-<div class="admin-v2">
-    <div class="hero">
-        <div>
-            <div class="ey">TRẦM HƯƠNG SHOP · BÁO CÁO</div>
-            <h1>Báo cáo tuổi nợ</h1>
-            <p class="sub">Phân loại công nợ theo số ngày quá hạn.</p>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Báo cáo",
+    Title = "Báo cáo tuổi nợ",
+    Description = "Phân loại công nợ theo số ngày quá hạn.",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Aging" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="asOfDate">Tính đến ngày</label>
+                    <input type="date" id="asOfDate" name="asOfDate" class="adm-input" value="@ViewBag.AsOfDate" />
+                </div>
+                @await Html.PartialAsync("_CustomerFilter")
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a asp-action="Aging" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
         </div>
-        <a asp-action="Index" class="btn gh">← Quay lại tổng quan</a>
     </div>
 
-    <div class="card">
-        <form asp-action="Aging" method="get" class="f">
-            <div>
-                <label class="lb" for="asOfDate">Tính đến ngày</label>
-                <input type="date" id="asOfDate" name="asOfDate" class="in" value="@ViewBag.AsOfDate" />
-            </div>
-            @await Html.PartialAsync("_CustomerFilter")
-            <button type="submit" class="btn">Lọc</button>
-            <a asp-action="Aging" class="btn gh">Đặt lại</a>
-        </form>
-    </div>
-
-    <div class="card">
-        <div class="tbl-scroll">
-            <table>
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        FlushBody = true,
+        Body = @<div class="adm-table-wrap">
+            <table class="adm-table">
                 <thead>
                     <tr>
                         <th>Mã KH</th>
                         <th>Tên khách hàng</th>
                         <th>Số điện thoại</th>
-                        <th class="r">Tổng nợ hiện tại</th>
-                        <th class="r">Chưa đến hạn</th>
-                        <th class="r">Quá hạn 1–30 ngày</th>
-                        <th class="r">Quá hạn 31–60 ngày</th>
-                        <th class="r">Quá hạn &gt;60 ngày</th>
+                        <th class="adm-num">Tổng nợ hiện tại</th>
+                        <th class="adm-num">Chưa đến hạn</th>
+                        <th class="adm-num">Quá hạn 1–30 ngày</th>
+                        <th class="adm-num">Quá hạn 31–60 ngày</th>
+                        <th class="adm-num">Quá hạn &gt;60 ngày</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -58,12 +68,12 @@
                             <tr>
                                 <td>@item.CustomerId</td>
                                 <td>@item.CustomerName</td>
-                                <td class="mu">@item.CustomerPhone</td>
-                                <td class="r"><b>@FormatMoney(item.CurrentBalance)</b></td>
-                                <td class="r">@Html.Raw(MoneyOrZero(item.NotDue, "pos"))</td>
-                                <td class="r">@Html.Raw(MoneyOrZero(item.Overdue1To30, "wn"))</td>
-                                <td class="r">@Html.Raw(MoneyOrZero(item.Overdue31To60, "neg"))</td>
-                                <td class="r">@Html.Raw(MoneyOrZero(item.OverdueOver60, "neg"))</td>
+                                <td class="adm-text-muted adm-text-xs">@item.CustomerPhone</td>
+                                <td class="adm-num"><strong>@FormatMoney(item.CurrentBalance)</strong></td>
+                                <td class="adm-num">@Html.Raw(MoneyOrZero(item.NotDue, "adm-text-success"))</td>
+                                <td class="adm-num">@Html.Raw(MoneyOrZero(item.Overdue1To30, "adm-text-warning"))</td>
+                                <td class="adm-num">@Html.Raw(MoneyOrZero(item.Overdue31To60, "adm-text-danger"))</td>
+                                <td class="adm-num">@Html.Raw(MoneyOrZero(item.OverdueOver60, "adm-text-danger"))</td>
                             </tr>
                         }
                     }
@@ -71,12 +81,17 @@
                     {
                         <tr>
                             <td colspan="8">
-                                <div class="em"><b>Không có dữ liệu</b>Chưa có công nợ nào trong kỳ báo cáo.</div>
+                                @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                {
+                                    Icon = "hourglass",
+                                    Title = "Không có dữ liệu",
+                                    Message = "Chưa có công nợ nào trong kỳ báo cáo."
+                                })
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    })
 </div>

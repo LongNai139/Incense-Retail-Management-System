@@ -1,6 +1,4 @@
-/* ═══════════════════════════════════════════════════════
-   HERO
-═══════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════ HERO ═══════════════════════════════════════════════════════ */
 .hero {
         min-height: calc(100vh - 68px);
         display: grid; grid-template-columns: 1fr 1fr;
@@ -69,7 +67,7 @@
         display: flex; align-items: center; justify-content: center;
         overflow: hidden;
       }
-      /* Decorative illustration */
+      /* Hình minh họa trang trí */
       .incense-art {
         position: relative; width: 320px; height: 480px;
         display: flex; align-items: flex-end; justify-content: center;
@@ -130,9 +128,7 @@
       .hero-float-card-title { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
       .hero-float-card-sub { font-size: 11px; opacity: .6; }
       
-      /* ═══════════════════════════════════════════════════════
-         MARQUEE
-      ═══════════════════════════════════════════════════════ */
+      /* ═══════════════════════════════════════════════════════ MARQUEE ═══════════════════════════════════════════════════════ */
       .marquee-wrap {
         background: var(--ink); overflow: hidden;
         padding: 14px 0; border-top: 1px solid rgba(255,255,255,.06);
@@ -149,7 +145,7 @@
       }
       .marquee-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
 /* ═══════════════════════════════════════════════════════
-   CATEGORIES
+DANH MỤC
 ═══════════════════════════════════════════════════════ */
 .cat-grid {
         display: grid;
@@ -178,7 +174,7 @@
       .cat-count { font-size: 11px; color: var(--ink-4); }
       
       /* ═══════════════════════════════════════════════════════
-         PRODUCT CARDS
+THẺ SẢN PHẨM
       ═══════════════════════════════════════════════════════ */
       .product-grid {
         display: grid;
@@ -250,9 +246,7 @@
       .btn-detail:hover { background: var(--warm-100); }
       .section-more { text-align: center; margin-top: 48px; }
       
-      /* ═══════════════════════════════════════════════════════
-         FLASH SALE
-      ═══════════════════════════════════════════════════════ */
+      /* ═══════════════════════════════════════════════════════ FLASH SALE ═══════════════════════════════════════════════════════ */
       .flash-section {
         background: var(--ink);
         padding: 72px 0;
@@ -304,7 +298,7 @@
       .btn-flash:hover { background: var(--gold-lt); }
       
       /* ═══════════════════════════════════════════════════════
-         TRUST STRIP
+DẢI CAM KẾT
       ═══════════════════════════════════════════════════════ */
       .trust-strip {
         background: var(--cream); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
@@ -317,7 +311,7 @@
       .trust-desc { font-size: 12px; color: var(--ink-4); }
       
       /* ═══════════════════════════════════════════════════════
-         ABOUT BANNER
+BANNER GIỚI THIỆU
       ═══════════════════════════════════════════════════════ */
       .about-section {
         display: grid; grid-template-columns: 1fr 1fr; min-height: 480px;
@@ -351,7 +345,7 @@
       }
       
       /* ═══════════════════════════════════════════════════════
-         REVIEWS
+ĐÁNH GIÁ
       ═══════════════════════════════════════════════════════ */
       .reviews-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
       .review-card {
@@ -373,7 +367,7 @@
       .review-product { margin-top: 4px; font-size: 11px; color: var(--ink-4); font-style: italic; }
       
       /* ═══════════════════════════════════════════════════════
-         BLOG / TIPS
+BLOG / MẸO HAY
       ═══════════════════════════════════════════════════════ */
       .blog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
       .blog-card {
@@ -390,9 +384,7 @@
       .blog-title { font-family: var(--serif); font-size: 18px; font-weight: 400; color: var(--ink); line-height: 1.4; margin-bottom: 8px; }
       .blog-date { font-size: 12px; color: var(--ink-4); }
       
-      /* ═══════════════════════════════════════════════════════
-         NEWSLETTER
-      ═══════════════════════════════════════════════════════ */
+      /* ═══════════════════════════════════════════════════════ NEWSLETTER ═══════════════════════════════════════════════════════ */
       .newsletter-section {
         background: linear-gradient(135deg, #2C1810 0%, #1C1209 100%);
         padding: 80px 0; text-align: center;
@@ -415,9 +407,7 @@
       }
       .newsletter-btn:hover { background: var(--gold-lt); }
       .newsletter-note { margin-top: 14px; font-size: 12px; color: rgba(255,255,255,.4); }
-/* ═══════════════════════════════════════════════════════
-   ANIMATIONS
-═══════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════ ANIMATION ═══════════════════════════════════════════════════════ */
 .fade-up {
         opacity: 0; transform: translateY(24px);
         transition: opacity .6s ease, transform .6s ease;

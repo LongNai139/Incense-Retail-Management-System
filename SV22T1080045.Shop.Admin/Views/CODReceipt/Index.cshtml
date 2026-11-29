@@ -1,16 +1,19 @@
 @model List<SV22T1080045.Shop.Abstractions.Models.Warehouse.CODReceiptListItem>
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
     ViewData["Title"] = "Phiếu thu COD";
+}
+@using SV22T1080045.Shop.Admin.Ui
 
+@{
     string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
-    string StatusBadge(string status) => status switch
+    string StatusBadgeClass(string status) => status switch
     {
-        CODReceiptStatuses.Pending => "<span class='bd wn'>Chờ xác minh</span>",
-        CODReceiptStatuses.Verified => "<span class='bd ok'>Đã xác minh</span>",
-        CODReceiptStatuses.Rejected => "<span class='bd er'>Bị từ chối</span>",
-        CODReceiptStatuses.Voided => "<span class='bd mu'>Đã vô hiệu</span>",
-        _ => $"<span class='bd mu'>{status}</span>"
+        CODReceiptStatuses.Pending => "adm-badge-warning",
+        CODReceiptStatuses.Verified => "adm-badge-success",
+        CODReceiptStatuses.Rejected => "adm-badge-danger",
+        CODReceiptStatuses.Voided => "adm-badge-neutral",
+        _ => "adm-badge-neutral"
     };
     string StatusLabel(string status) => status switch
     {
@@ -23,44 +26,53 @@
     string OrderStatusText(int status) => OrderStatusLabels.GetStatusText(status);
     string ShortCode(string code) =>
         code.Length > 20 ? $"{code[..10]}…{code[^8..]}" : code;
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn adm-btn-primary" asp-action="Create">@await Html.PartialAsync("Admin/_Icon", "plus") Ghi nhận phiếu thu</a>
+    </div>;
 }
 
-<div class="admin-v2">
-    <div class="hero">
-        <div>
-            <div class="ey">TRẦM HƯƠNG SHOP · THU HỘ</div>
-            <h1>Phiếu thu COD</h1>
-            <p class="sub">Đối soát tiền thu hộ từ đơn vị giao hàng.</p>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Thu hộ",
+    Title = "Phiếu thu COD",
+    Description = "Đối soát tiền thu hộ từ đơn vị giao hàng.",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Index" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var s in ViewBag.Statuses)
+                        {
+                            <option value="@s" selected="@(ViewBag.SelectedStatus == s ? "selected" : null)">@StatusLabel(s)</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a asp-action="Index" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
         </div>
-        <a class="btn" asp-action="Create"><i class="fa-solid fa-plus"></i> Ghi nhận phiếu thu</a>
     </div>
 
-    <div class="card">
-        <form asp-action="Index" method="get" class="f">
-            <div>
-                <label class="lb" for="status">Trạng thái</label>
-                <select id="status" name="status" class="in">
-                    <option value="">Tất cả</option>
-                    @foreach (var s in ViewBag.Statuses)
-                    {
-                        <option value="@s" selected="@(ViewBag.SelectedStatus == s ? "selected" : null)">@StatusLabel(s)</option>
-                    }
-                </select>
-            </div>
-            <button type="submit" class="btn">Lọc</button>
-            <a asp-action="Index" class="btn gh">Đặt lại</a>
-        </form>
-    </div>
-
-    <div class="card">
-        <div class="tbl-scroll">
-            <table>
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        FlushBody = true,
+        Body = @<div class="adm-table-wrap">
+            <table class="adm-table">
                 <thead>
                     <tr>
                         <th>Mã phiếu</th>
                         <th>Đơn hàng</th>
                         <th>Khách hàng</th>
-                        <th class="r">Số tiền</th>
+                        <th class="adm-num">Số tiền</th>
                         <th>Phương thức</th>
                         <th>Trạng thái</th>
                         <th>Người thu</th>
@@ -74,21 +86,21 @@
                         foreach (var r in Model)
                         {
                             <tr>
-                                <td><span class="cd" title="@r.ReceiptCode">@ShortCode(r.ReceiptCode)</span></td>
+                                <td><span title="@r.ReceiptCode">@ShortCode(r.ReceiptCode)</span></td>
                                 <td>
                                     @(r.OrderCode ?? $"#{r.OrderId}")
-                                    <br /><span class="mu">@OrderStatusText(r.OrderStatus) · Phải thu @Money(r.OrderFinalAmount)</span>
+                                    <br /><span class="adm-text-muted adm-text-xs">@OrderStatusText(r.OrderStatus) · Phải thu @Money(r.OrderFinalAmount)</span>
                                 </td>
                                 <td>
                                     @(r.ShippingName ?? "—")
-                                    <br /><span class="mu">@(r.ShippingPhone ?? "")</span>
+                                    <br /><span class="adm-text-muted adm-text-xs">@(r.ShippingPhone ?? "")</span>
                                 </td>
-                                <td class="r">@Money(r.Amount)</td>
+                                <td class="adm-num">@Money(r.Amount)</td>
                                 <td>@r.PaymentMethod</td>
-                                <td>@Html.Raw(StatusBadge(r.Status))</td>
+                                <td><span class="adm-badge @StatusBadgeClass(r.Status)">@StatusLabel(r.Status)</span></td>
                                 <td>@(r.CollectedByName ?? $"#{r.CollectedBy}")</td>
-                                <td class="mu">@r.CollectedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td><a asp-action="Details" asp-route-id="@r.Id" class="mu" style="text-decoration:none;">Chi tiết</a></td>
+                                <td class="adm-text-muted adm-text-xs">@r.CollectedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td><a asp-action="Details" asp-route-id="@r.Id" class="adm-link-underline adm-text-xs">Chi tiết</a></td>
                             </tr>
                         }
                     }
@@ -96,12 +108,17 @@
                     {
                         <tr>
                             <td colspan="9">
-                                <div class="em"><b>Chưa có phiếu thu COD nào</b>Nhấn “Ghi nhận phiếu thu” để tạo phiếu đầu tiên.</div>
+                                @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                {
+                                    Icon = "receipt",
+                                    Title = "Chưa có phiếu thu COD nào",
+                                    Message = "Nhấn “Ghi nhận phiếu thu” để tạo phiếu đầu tiên."
+                                })
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    })
 </div>

@@ -69,6 +69,13 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .ToList();
         }
 
+        public int CountOrdersCreatedOn(DateTime date)
+        {
+            var day = date.Date;
+            return _context.Orders
+                .Count(o => !o.IsDeleted && o.OrderDate >= day && o.OrderDate < day.AddDays(1));
+        }
+
         public List<ManagementOrderData> ListRecentOrders(int take)
         {
             // TỐI ƯU: Tối ưu query bằng cách lấy orders trước, sau đó tính counts trong memory
@@ -124,7 +131,11 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 .AsNoTracking()
                 .Where(o => !o.IsDeleted);
 
-            if (status.HasValue)
+            if (status == OrderStatuses.NeedsProcessing)
+            {
+                ordersQuery = ordersQuery.Where(o => o.Status == OrderStatuses.Pending || o.Status == OrderStatuses.Preparing);
+            }
+            else if (status.HasValue)
             {
                 ordersQuery = ordersQuery.Where(o => o.Status == status.Value);
             }

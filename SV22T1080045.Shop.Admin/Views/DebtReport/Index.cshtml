@@ -1,9 +1,10 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Abstractions.Models.DebtOverviewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Tổng quan công nợ";
@@ -12,59 +13,41 @@
     bool hasOverdue = Model.TotalOverdue > Model.TotalCurrentBalance && Model.TotalOverdue > 0;
 }
 
-<div class="admin-v2">
-    <div class="hero">
-        <div>
-            <div class="ey">TRẦM HƯƠNG SHOP · CÔNG NỢ</div>
-            <h1>Tổng quan công nợ</h1>
-            <p class="sub">Toàn cảnh công nợ khách hàng tại thời điểm hiện tại.</p>
-        </div>
-    </div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Công nợ",
+    Title = "Tổng quan công nợ",
+    Description = "Toàn cảnh công nợ khách hàng tại thời điểm hiện tại."
+})
 
-    <div class="g3">
-        <div class="k">
-            <span>TỔNG KHÁCH HÀNG</span>
-            <b>@Model.TotalCustomers</b>
-            <small class="mu"></small>
-        </div>
-        <div class="k">
-            <span>KHÁCH CÓ NỢ</span>
-            <b>@Model.CustomersWithDebt</b>
-            <small class="mu"></small>
-        </div>
-        <div class="k">
-            <span>TỔNG NỢ PHÁT SINH</span>
-            <b>@FormatMoney(Model.TotalDebt)</b>
-            <small class="mu"></small>
-        </div>
-        <div class="k">
-            <span>ĐÃ THANH TOÁN</span>
-            <b>@FormatMoney(Model.TotalPaid)</b>
-            <small class="mu"></small>
-        </div>
-        <div class="k">
-            <span>DƯ NỢ HIỆN TẠI</span>
-            <b>@FormatMoney(Model.TotalCurrentBalance)</b>
-            <small class="mu"></small>
-        </div>
-        <div class="k">
-            <span>NỢ QUÁ HẠN</span>
-            <b class="@(Model.TotalOverdue > 0 ? "neg" : "")">@FormatMoney(Model.TotalOverdue)</b>
-            <small class="mu">@(Model.TotalOverdue > 0 ? "Cần theo dõi" : "")</small>
-        </div>
+<div class="adm-stack">
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng khách hàng", Value = Model.TotalCustomers.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Khách có nợ", Value = Model.CustomersWithDebt.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng nợ phát sinh", Value = FormatMoney(Model.TotalDebt) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Đã thanh toán", Value = FormatMoney(Model.TotalPaid) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Dư nợ hiện tại", Value = FormatMoney(Model.TotalCurrentBalance) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Nợ quá hạn",
+            Value = FormatMoney(Model.TotalOverdue),
+            Note = Model.TotalOverdue > 0 ? "Cần theo dõi" : null
+        })
     </div>
 
     @if (hasOverdue)
     {
-        <div class="al">
-            <b>Có nợ quá hạn</b>
-            Nợ quá hạn đang cao hơn dư nợ hiện tại. Hãy kiểm tra lại số liệu trong báo cáo tuổi nợ.
+        <div class="adm-alert adm-alert-warning">
+            @await Html.PartialAsync("Admin/_Icon", "triangle-alert")
+            <span><strong>Có nợ quá hạn</strong> — Nợ quá hạn đang cao hơn dư nợ hiện tại. Hãy kiểm tra lại số liệu trong báo cáo tuổi nợ.</span>
         </div>
     }
 
-    <div class="card f">
-        <a asp-action="Summary" class="btn">Báo cáo tổng hợp</a>
-        <a asp-action="Aging" class="btn gh">Báo cáo tuổi nợ</a>
-        <a asp-controller="Warehouse" asp-action="CustomerDebts" class="btn gh">Quản lý công nợ</a>
+    <div class="adm-card">
+        <div class="adm-card-body adm-row" style="gap:8px;flex-wrap:wrap;">
+            <a class="adm-btn adm-btn-primary" asp-action="Summary">Báo cáo tổng hợp</a>
+            <a class="adm-btn" asp-action="Aging">Báo cáo tuổi nợ</a>
+            <a class="adm-btn adm-btn-ghost" asp-controller="Warehouse" asp-action="CustomerDebts">Quản lý công nợ</a>
+        </div>
     </div>
 </div>

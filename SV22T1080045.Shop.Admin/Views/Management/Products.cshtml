@@ -1,11 +1,12 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Management.ProductManagementViewModel
 @using System.Globalization
 @using SV22T1080045.Shop.Models.ViewModels.Management
 @using SV22T1080045.Shop.Models.ViewModels.Product
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Quản lý sản phẩm";
@@ -18,160 +19,172 @@
     var unitMap = units.ToDictionary(u => u.Id, u => u.UnitName);
     string CategoryName(int categoryId) => categoryMap.TryGetValue(categoryId, out var name) ? name : "Chưa phân loại";
     string UnitName(int unitId) => unitMap.TryGetValue(unitId, out var name) ? name : $"ID {unitId}";
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <button class="adm-btn adm-btn-primary" type="button" id="openProductModalBtn">Thêm sản phẩm mới</button>
+        <button class="adm-btn" disabled title="Tính năng đang phát triển">Import Excel</button>
+    </div>;
 }
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Quản lý sản phẩm</h1>
-        <p>@products.Count / @Model.ProductTotalCount sản phẩm • @Model.ProductPage / @Model.ProductTotalPages trang</p>
-    </div>
-    <div class="management-actions">
-        <button class="admin-btn primary" type="button" id="openProductModalBtn">Thêm sản phẩm mới</button>
-        <button class="admin-btn ghost" disabled title="Tính năng đang phát triển">Import Excel</button>
-    </div>
-</section>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Bán hàng",
+    Title = "Quản lý sản phẩm",
+    Description = $"{products.Count} / {Model.ProductTotalCount} sản phẩm · Trang {Model.ProductPage} / {Model.ProductTotalPages}",
+    Actions = headerActions
+})
 
-<section class="admin-section">
-    <div class="admin-section-head">
-        <div>
-            <h2>Quản lý sản phẩm</h2>
-            <p class="admin-section-desc">Danh sách có lọc, tìm kiếm, phân trang, thao tác tồn kho nhanh, form thêm/sửa với nhiều ảnh và thông tin đặc thù trầm hương.</p>
+<div class="adm-stack">
+    <div class="adm-flash-host" id="productFlashHost"></div>
+
+    <form class="adm-filter-bar" method="get" asp-controller="Management" asp-action="Products">
+        <div class="adm-field">
+            <input class="adm-input" type="search" name="searchValue" value="@Model.SearchValue" placeholder="Tìm theo tên, danh mục, xuất xứ..." />
         </div>
-    </div>
-
-    <form class="product-tools" asp-controller="Management" asp-action="Products" method="get">
-        <input class="admin-input" type="search" name="searchValue" value="@Model.SearchValue" placeholder="Tìm theo tên, danh mục, xuất xứ..." />
-        <select class="admin-select" name="categoryId">
-            <option value="">Tất cả danh mục</option>
-            @foreach (var category in categories)
-            {
-                <option value="@category.Id" selected="@(Model.CategoryId == category.Id ? "selected" : null)">@category.CategoryName</option>
-            }
-        </select>
-        <select class="admin-select" name="productStatus">
-            <option value="">Tất cả trạng thái</option>
-            <option value="selling" selected="@(Model.ProductStatus == "selling" ? "selected" : null)">Đang bán</option>
-            <option value="low-stock" selected="@(Model.ProductStatus == "low-stock" ? "selected" : null)">Sắp hết</option>
-            <option value="out-of-stock" selected="@(Model.ProductStatus == "out-of-stock" ? "selected" : null)">Hết hàng</option>
-        </select>
-        <button class="admin-btn" type="submit">Lọc</button>
-        <a class="admin-btn" asp-controller="Management" asp-action="Products">Xóa lọc</a>
+        <div class="adm-field">
+            <select class="adm-select" name="categoryId">
+                <option value="">Tất cả danh mục</option>
+                @foreach (var category in categories)
+                {
+                    <option value="@category.Id" selected="@(Model.CategoryId == category.Id ? "selected" : null)">@category.CategoryName</option>
+                }
+            </select>
+        </div>
+        <div class="adm-field">
+            <select class="adm-select" name="productStatus">
+                <option value="">Tất cả trạng thái</option>
+                <option value="selling" selected="@(Model.ProductStatus == "selling" ? "selected" : null)">Đang bán</option>
+                <option value="low-stock" selected="@(Model.ProductStatus == "low-stock" ? "selected" : null)">Sắp hết</option>
+                <option value="out-of-stock" selected="@(Model.ProductStatus == "out-of-stock" ? "selected" : null)">Hết hàng</option>
+            </select>
+        </div>
+        <div class="adm-filter-actions">
+            <button class="adm-btn adm-btn-primary" type="submit">@await Html.PartialAsync("Admin/_Icon", "filter") Lọc</button>
+            <a class="adm-btn adm-btn-ghost" asp-controller="Management" asp-action="Products">Xóa lọc</a>
+        </div>
     </form>
 
-    <div class="admin-table-wrap">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th>Hình ảnh</th>
-                    <th class="adm-num">Mã SP</th>
-                    <th>Tên sản phẩm</th>
-                    <th>Danh mục</th>
-                    <th class="adm-num">Tồn kho</th>
-                    <th>Đơn vị tính</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (products.Any())
-                {
-                    foreach (var item in products)
-                    {
-                        var quantity = item.Quantity ?? 0;
-                        var statusClass = quantity <= 0 ? "status-cancel" : quantity <= item.LowStockThreshold ? "status-pending" : "status-ready";
-                        var statusText = quantity <= 0 ? "Hết hàng" : quantity <= item.LowStockThreshold ? "Sắp hết hàng" : "Đang bán";
-                        var isLastSaved = Model.LastSavedProductId == item.Id;
-                        var savedText = Model.LastSavedAction == "created" ? "Vừa thêm" : "Vừa sửa";
-                        <tr class="@(isLastSaved ? "product-row-highlight" : null)">
-                            <td>
-                                @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
-                                {
-                                    <img src="@item.ImageUrl" alt="@item.ProductName" class="product-thumb" loading="lazy"
-                                         onerror="this.onerror=null;this.outerHTML='<div class=\'product-thumb-placeholder\'><i class=\'fa-solid fa-image\'></i></div>';" />
-                                }
-                                else
-                                {
-                                    <div class="product-thumb-placeholder"><i class="fa-solid fa-image"></i></div>
-                                }
-                            </td>
-                            <td class="adm-num">@item.Id</td>
-                            <td>
-                                <strong>@item.ProductName</strong>
-                                <div class="item-meta">@item.Origin</div>
-                                @if (isLastSaved)
-                                {
-                                    <span class="status-badge status-highlight">@savedText</span>
-                                }
-                            </td>
-                            <td>@CategoryName(item.CategoryId)</td>
-                            <td class="adm-num">@quantity</td>
-                            <td>@UnitName(item.UnitId)</td>
-                            <td><span class="status-badge @statusClass">@statusText</span></td>
-                            <td>
-                                <button class="action-btn" type="button" data-action="edit" data-product-id="@item.Id" title="Chỉnh sửa sản phẩm"><i class="fa-solid fa-pen"></i></button>
-                                <button class="action-btn delete-btn" type="button" data-action="delete" data-product-id="@item.Id" title="Xóa sản phẩm"><i class="fa-solid fa-trash"></i></button>
-                                <button class="action-btn" type="button" data-action="view" data-product-id="@item.Id" title="Xem chi tiết"><i class="fa-solid fa-eye"></i></button>
-                            </td>
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        FlushBody = true,
+        Body = @<div>
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Hình ảnh</th>
+                            <th class="adm-num">Mã SP</th>
+                            <th>Tên sản phẩm</th>
+                            <th>Danh mục</th>
+                            <th class="adm-num">Tồn kho</th>
+                            <th>Đơn vị tính</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
                         </tr>
-                    }
-                }
-                else
-                {
-                    <tr>
-                        <td colspan="8">
-                            <div class="empty-state">
-                                <div class="empty-state-icon"><i class="fa-solid fa-box-open"></i></div>
-                                <div class="empty-state-title">Chưa có sản phẩm</div>
-                                <div class="empty-state-sub">Hãy thêm sản phẩm mới để bắt đầu quản lý kho hàng.</div>
-                                <a class="empty-state-action" id="openProductModalBtn">
-                                    <i class="fa-solid fa-plus"></i> Thêm sản phẩm mới
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                    </thead>
+                    <tbody>
+                        @if (products.Any())
+                        {
+                            foreach (var item in products)
+                            {
+                                var quantity = item.Quantity ?? 0;
+                                var statusBadge = quantity <= 0 ? "adm-badge-danger" : quantity <= item.LowStockThreshold ? "adm-badge-warning" : "adm-badge-success";
+                                var statusText = quantity <= 0 ? "Hết hàng" : quantity <= item.LowStockThreshold ? "Sắp hết hàng" : "Đang bán";
+                                var isLastSaved = Model.LastSavedProductId == item.Id;
+                                var savedText = Model.LastSavedAction == "created" ? "Vừa thêm" : "Vừa sửa";
+                                <tr class="@(isLastSaved ? "adm-row-flash" : null)">
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                        {
+                                            <img src="@item.ImageUrl" alt="@item.ProductName" class="adm-thumb" loading="lazy"
+                                                 onerror="this.onerror=null;this.outerHTML='<span class=\'adm-thumb-ph\'></span>';" />
+                                        }
+                                        else
+                                        {
+                                            <span class="adm-thumb-ph">@await Html.PartialAsync("Admin/_Icon", "package")</span>
+                                        }
+                                    </td>
+                                    <td class="adm-num">@item.Id</td>
+                                    <td>
+                                        <strong>@item.ProductName</strong>
+                                        <div class="adm-text-muted adm-text-xs">@item.Origin</div>
+                                        @if (isLastSaved)
+                                        {
+                                            <span class="adm-badge adm-badge-accent">@savedText</span>
+                                        }
+                                    </td>
+                                    <td>@CategoryName(item.CategoryId)</td>
+                                    <td class="adm-num">@quantity</td>
+                                    <td>@UnitName(item.UnitId)</td>
+                                    <td><span class="adm-badge @statusBadge">@statusText</span></td>
+                                    <td>
+                                        <div class="adm-row" style="gap:6px;">
+                                            <button class="adm-icon-btn adm-icon-btn-sm" type="button" data-action="edit" data-product-id="@item.Id" title="Chỉnh sửa sản phẩm" aria-label="Chỉnh sửa sản phẩm">@await Html.PartialAsync("Admin/_Icon", "square-pen")</button>
+                                            <button class="adm-icon-btn adm-icon-btn-sm" type="button" data-action="delete" data-product-id="@item.Id" title="Xóa sản phẩm" aria-label="Xóa sản phẩm">@await Html.PartialAsync("Admin/_Icon", "trash-2")</button>
+                                            <button class="adm-icon-btn adm-icon-btn-sm" type="button" data-action="view" data-product-id="@item.Id" title="Xem chi tiết" aria-label="Xem chi tiết">@await Html.PartialAsync("Admin/_Icon", "eye")</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="8">
+                                    @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                    {
+                                        Icon = "package",
+                                        Title = "Chưa có sản phẩm",
+                                        Message = "Hãy thêm sản phẩm mới để bắt đầu quản lý kho hàng."
+                                    })
+                                    <div style="display:flex;justify-content:center;padding-bottom:24px;">
+                                        <button class="adm-btn adm-btn-primary adm-btn-sm" type="button" id="openProductModalBtnEmpty">Thêm sản phẩm mới</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
-    <div class="pagination-compact pagination-with-summary">
-        <span class="item-meta">
-            Hiển thị @products.Count / @Model.ProductTotalCount sản phẩm, trang @Model.ProductPage / @Model.ProductTotalPages.
-        </span>
-        <div class="page-list">
-            @if (Model.ProductPage > 1)
+            @if (Model.ProductTotalPages > 1)
             {
-                <a class="page-dot" asp-controller="Management" asp-action="Products" asp-route-searchValue="@Model.SearchValue" asp-route-categoryId="@Model.CategoryId" asp-route-productStatus="@Model.ProductStatus" asp-route-productPage="@(Model.ProductPage - 1)"><i class="fa-solid fa-chevron-left"></i></a>
-            }
-
-            @{
-                var firstPage = Math.Max(1, Model.ProductPage - 2);
-                var lastPage = Math.Min(Model.ProductTotalPages, Model.ProductPage + 2);
-            }
-            @for (var pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
-            {
-                <a class="page-dot @(pageNumber == Model.ProductPage ? "active" : null)" asp-controller="Management" asp-action="Products" asp-route-searchValue="@Model.SearchValue" asp-route-categoryId="@Model.CategoryId" asp-route-productStatus="@Model.ProductStatus" asp-route-productPage="@pageNumber">@pageNumber</a>
-            }
-
-            @if (Model.ProductPage < Model.ProductTotalPages)
-            {
-                <a class="page-dot" asp-controller="Management" asp-action="Products" asp-route-searchValue="@Model.SearchValue" asp-route-categoryId="@Model.CategoryId" asp-route-productStatus="@Model.ProductStatus" asp-route-productPage="@(Model.ProductPage + 1)"><i class="fa-solid fa-chevron-right"></i></a>
+                <div class="adm-pagination" style="padding:12px 16px;">
+                    <span class="adm-text-muted">Hiển thị @products.Count / @Model.ProductTotalCount sản phẩm</span>
+                    <span>
+                        @if (Model.ProductPage > 1)
+                        {
+                            <a asp-controller="Management" asp-action="Products" asp-route-searchValue="@Model.SearchValue" asp-route-categoryId="@Model.CategoryId" asp-route-productStatus="@Model.ProductStatus" asp-route-productPage="@(Model.ProductPage - 1)">‹ Trước</a>
+                        }
+                        @{
+                            var firstPage = Math.Max(1, Model.ProductPage - 2);
+                            var lastPage = Math.Min(Model.ProductTotalPages, Model.ProductPage + 2);
+                        }
+                        @for (var pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
+                        {
+                            <a class="@(pageNumber == Model.ProductPage ? "is-current" : null)" asp-controller="Management" asp-action="Products" asp-route-searchValue="@Model.SearchValue" asp-route-categoryId="@Model.CategoryId" asp-route-productStatus="@Model.ProductStatus" asp-route-productPage="@pageNumber">@pageNumber</a>
+                        }
+                        @if (Model.ProductPage < Model.ProductTotalPages)
+                        {
+                            <a asp-controller="Management" asp-action="Products" asp-route-searchValue="@Model.SearchValue" asp-route-categoryId="@Model.CategoryId" asp-route-productStatus="@Model.ProductStatus" asp-route-productPage="@(Model.ProductPage + 1)">Sau ›</a>
+                        }
+                    </span>
+                </div>
             }
         </div>
-    </div>
-</section>
+    })
+</div>
 
 <!-- Modal tạo/sửa sản phẩm -->
-<div class="modal-overlay" id="productModal">
-    <div class="modal-content modal-large">
-        <div class="modal-header">
-            <h3 id="productModalTitle">Thêm sản phẩm mới</h3>
-            <button class="modal-close" type="button" id="closeProductModalBtn">
-                <i class="fa-solid fa-xmark"></i>
+<div class="adm-modal-overlay" id="productModal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <div class="adm-modal adm-modal-lg">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title" id="productModalTitle">Thêm sản phẩm mới</h3>
+            <button class="adm-modal-close" type="button" id="closeProductModalBtn" aria-label="Đóng">
+                @await Html.PartialAsync("Admin/_Icon", "x")
             </button>
         </div>
-        <div class="modal-body">
+        <div class="adm-modal-body">
             @if (!ViewData.ModelState.IsValid)
             {
                 @Html.ValidationSummary(false, "", new { @class = "validation-summary" })
@@ -187,14 +200,14 @@
 
                 <input type="hidden" name="OriginalPrice" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" />
 
-                <div class="pdg-groups">
-                    <fieldset class="pdg-group">
+                <div class="adm-stack-sm">
+                    <fieldset class="adm-fieldset">
                         <legend>Thông tin chung</legend>
-                        <div class="form-grid">
-                            <div class="field"><label>Tên sản phẩm <span class="pdg-required">*</span></label><input class="admin-input" name="ProductName" value="@productForm.ProductName" required /></div>
-                            <div class="field">
-                                <label>Danh mục <span class="pdg-required">*</span></label>
-                                <select class="admin-select" name="CategoryId" required>
+                        <div class="adm-form-grid">
+                            <div class="adm-field"><label class="adm-label">Tên sản phẩm <span class="adm-req">*</span></label><input class="adm-input" name="ProductName" value="@productForm.ProductName" required /></div>
+                            <div class="adm-field">
+                                <label class="adm-label">Danh mục <span class="adm-req">*</span></label>
+                                <select class="adm-select" name="CategoryId" required>
                                     <option value="">-- Chọn --</option>
                                     @foreach (var category in categories)
                                     {
@@ -202,9 +215,9 @@
                                     }
                                 </select>
                             </div>
-                            <div class="field">
-                                <label>Đơn vị tính <span class="pdg-required">*</span></label>
-                                <select class="admin-select" name="UnitId" required>
+                            <div class="adm-field">
+                                <label class="adm-label">Đơn vị tính <span class="adm-req">*</span></label>
+                                <select class="adm-select" name="UnitId" required>
                                     <option value="">-- Chọn --</option>
                                     @foreach (var unit in units)
                                     {
@@ -212,104 +225,102 @@
                                     }
                                 </select>
                             </div>
-                            <div class="field"><label>Xuất xứ</label><input class="admin-input" name="Origin" value="@productForm.Origin" /></div>
+                            <div class="adm-field"><label class="adm-label">Xuất xứ</label><input class="adm-input" name="Origin" value="@productForm.Origin" /></div>
                         </div>
                     </fieldset>
 
-                    <fieldset class="pdg-group">
+                    <fieldset class="adm-fieldset">
                         <legend>Giá bán</legend>
-                        <div class="form-grid">
-                            <div class="field"><label>Giá nhập <span class="pdg-unit">đ</span></label><input class="admin-input js-price-field" type="number" name="ImportPrice" min="0" step="1000" value="@productForm.ImportPrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                            <div class="field"><label>Giá bán <span class="pdg-unit">đ</span></label><input class="admin-input js-price-field" type="number" name="SalePrice" min="0" step="1000" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                            <div class="field"><label>Giảm giá <span class="pdg-unit">%</span></label><input class="admin-input js-price-field" type="number" name="DiscountPercent" min="0" max="100" step="0.01" value="@productForm.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                            <div class="field"><label>Giá sau giảm <span class="pdg-unit">đ</span> <span class="pdg-hint">Tự động tính</span></label><input class="admin-input" type="number" name="PriceAfterDiscount" min="0" step="1000" value="@productForm.PriceAfterDiscount.ToString("0.##", CultureInfo.InvariantCulture)" readonly /></div>
+                        <div class="adm-form-grid">
+                            <div class="adm-field"><label class="adm-label">Giá nhập <span class="adm-label-hint">đ</span></label><input class="adm-input js-price-field" type="number" name="ImportPrice" min="0" step="1000" value="@productForm.ImportPrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                            <div class="adm-field"><label class="adm-label">Giá bán <span class="adm-label-hint">đ</span></label><input class="adm-input js-price-field" type="number" name="SalePrice" min="0" step="1000" value="@productForm.SalePrice.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                            <div class="adm-field"><label class="adm-label">Giảm giá <span class="adm-label-hint">%</span></label><input class="adm-input js-price-field" type="number" name="DiscountPercent" min="0" max="100" step="0.01" value="@productForm.DiscountPercent.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                            <div class="adm-field"><label class="adm-label">Giá sau giảm <span class="adm-label-hint">đ · Tự động tính</span></label><input class="adm-input" type="number" name="PriceAfterDiscount" min="0" step="1000" value="@productForm.PriceAfterDiscount.ToString("0.##", CultureInfo.InvariantCulture)" readonly /></div>
                         </div>
                     </fieldset>
 
-                    <fieldset class="pdg-group">
+                    <fieldset class="adm-fieldset">
                         <legend>Kho</legend>
-                        <div class="form-grid">
-                            <div class="field"><label>Tồn kho</label><input class="admin-input" type="number" name="Quantity" min="0" value="@productForm.Quantity" /></div>
-                            <div class="field"><label>Ngưỡng sắp hết</label><input class="admin-input" type="number" name="LowStockThreshold" min="1" value="@(productForm.LowStockThreshold ?? 5)" /></div>
+                        <div class="adm-form-grid">
+                            <div class="adm-field"><label class="adm-label">Tồn kho</label><input class="adm-input" type="number" name="Quantity" min="0" value="@productForm.Quantity" /></div>
+                            <div class="adm-field"><label class="adm-label">Ngưỡng sắp hết</label><input class="adm-input" type="number" name="LowStockThreshold" min="1" value="@(productForm.LowStockThreshold ?? 5)" /></div>
                         </div>
-                        <div class="pdg-edit-only" hidden>
-                            <div class="form-grid pdg-edit-grid">
-                                <div class="field"><label>Đã bán</label><input class="admin-input" type="number" name="SoldCount" min="0" value="@productForm.SoldCount" /></div>
-                                <div class="field"><label>Đánh giá</label><input class="admin-input" type="number" name="Rating" min="0" max="5" value="@productForm.Rating" /></div>
-                                <div class="field"><label>Số đánh giá</label><input class="admin-input" type="number" name="ReviewCount" min="0" value="@productForm.ReviewCount" /></div>
+                        <div class="adm-pdg-edit-only" hidden>
+                            <div class="adm-form-grid">
+                                <div class="adm-field"><label class="adm-label">Đã bán</label><input class="adm-input" type="number" name="SoldCount" min="0" value="@productForm.SoldCount" /></div>
+                                <div class="adm-field"><label class="adm-label">Đánh giá</label><input class="adm-input" type="number" name="Rating" min="0" max="5" value="@productForm.Rating" /></div>
+                                <div class="adm-field"><label class="adm-label">Số đánh giá</label><input class="adm-input" type="number" name="ReviewCount" min="0" value="@productForm.ReviewCount" /></div>
                             </div>
                         </div>
                     </fieldset>
 
-                    <fieldset class="pdg-group">
+                    <fieldset class="adm-fieldset">
                         <legend>Thông số trầm hương</legend>
-                        <div class="form-grid">
-                            <div class="field"><label>Độ tuổi trầm</label><input class="admin-input" name="AgeYear" value="@productForm.AgeYear" /></div>
-                            <div class="field"><label>Hàm lượng tinh dầu</label><input class="admin-input" name="OilContent" value="@productForm.OilContent" /></div>
-                            <div class="field"><label>Thời gian cháy</label><input class="admin-input" name="BurningTime" value="@productForm.BurningTime" /></div>
-                            <div class="field"><label>Kích thước</label><input class="admin-input" name="Length" value="@productForm.Length" /></div>
-                            <div class="field"><label>Trọng lượng</label><input class="admin-input" name="Weight" value="@productForm.Weight" /></div>
-                            <div class="field"><label>Thẻ sử dụng</label><input class="admin-input" name="UsageTags" value="@productForm.UsageTags" /></div>
+                        <div class="adm-form-grid">
+                            <div class="adm-field"><label class="adm-label">Độ tuổi trầm</label><input class="adm-input" name="AgeYear" value="@productForm.AgeYear" /></div>
+                            <div class="adm-field"><label class="adm-label">Hàm lượng tinh dầu</label><input class="adm-input" name="OilContent" value="@productForm.OilContent" /></div>
+                            <div class="adm-field"><label class="adm-label">Thời gian cháy</label><input class="adm-input" name="BurningTime" value="@productForm.BurningTime" /></div>
+                            <div class="adm-field"><label class="adm-label">Kích thước</label><input class="adm-input" name="Length" value="@productForm.Length" /></div>
+                            <div class="adm-field"><label class="adm-label">Trọng lượng</label><input class="adm-input" name="Weight" value="@productForm.Weight" /></div>
+                            <div class="adm-field"><label class="adm-label">Thẻ sử dụng</label><input class="adm-input" name="UsageTags" value="@productForm.UsageTags" /></div>
                         </div>
                     </fieldset>
 
-                    <fieldset class="pdg-group">
+                    <fieldset class="adm-fieldset">
                         <legend>Mô tả</legend>
-                        <div class="field pdg-textarea-field">
-                            <label>Thành phần</label>
-                            <textarea class="admin-textarea" name="Ingredient" rows="2">@productForm.Ingredient</textarea>
+                        <div class="adm-field">
+                            <label class="adm-label">Thành phần</label>
+                            <textarea class="adm-textarea" name="Ingredient" rows="2">@productForm.Ingredient</textarea>
                         </div>
-                        <div class="field pdg-textarea-field">
-                            <label>Mô tả sản phẩm</label>
-                            <textarea class="admin-textarea" name="Description" rows="5">@productForm.Description</textarea>
+                        <div class="adm-field">
+                            <label class="adm-label">Mô tả sản phẩm</label>
+                            <textarea class="adm-textarea" name="Description" rows="5">@productForm.Description</textarea>
                         </div>
                     </fieldset>
 
-                    <fieldset class="pdg-group">
+                    <fieldset class="adm-fieldset">
                         <legend>Hình ảnh</legend>
-                        <div class="image-upload-grid">
-                            <div class="upload-field">
-                                <label>Ảnh chính</label>
-                                <input class="admin-input" type="file" name="UploadPhoto" accept="image/*" />
-                            </div>
-                            <div class="upload-field">
-                                <label>Ảnh phụ 2</label>
-                                <input class="admin-input" type="file" name="UploadPhoto2" accept="image/*" />
-                            </div>
-                            <div class="upload-field">
-                                <label>Ảnh phụ 3</label>
-                                <input class="admin-input" type="file" name="UploadPhoto3" accept="image/*" />
-                            </div>
-                            <div class="upload-field">
-                                <label>Ảnh phụ 4</label>
-                                <input class="admin-input" type="file" name="UploadPhoto4" accept="image/*" />
-                            </div>
+                        <div class="adm-upload-grid">
+                            <div class="adm-field"><label class="adm-label">Ảnh chính</label><input class="adm-input" type="file" name="UploadPhoto" accept="image/*" /></div>
+                            <div class="adm-field"><label class="adm-label">Ảnh phụ 2</label><input class="adm-input" type="file" name="UploadPhoto2" accept="image/*" /></div>
+                            <div class="adm-field"><label class="adm-label">Ảnh phụ 3</label><input class="adm-input" type="file" name="UploadPhoto3" accept="image/*" /></div>
+                            <div class="adm-field"><label class="adm-label">Ảnh phụ 4</label><input class="adm-input" type="file" name="UploadPhoto4" accept="image/*" /></div>
                         </div>
-                        <div class="image-preview-row">
+                        <div class="adm-img-preview-row">
                             @foreach (var imageUrl in new[] { productForm.ImageUrl, productForm.ImageUrl2, productForm.ImageUrl3, productForm.ImageUrl4 }.Where(url => !string.IsNullOrWhiteSpace(url)))
                             {
-                                <img class="image-preview image-preview-img" src="@imageUrl" alt="@productForm.ProductName" />
+                                <img class="adm-img-preview" src="@imageUrl" alt="@productForm.ProductName" />
                             }
                         </div>
                     </fieldset>
                 </div>
             </form>
         </div>
-        <div class="modal-footer">
-            <button class="admin-btn" type="button" id="cancelProductModalBtn">Hủy</button>
-            <button class="admin-btn primary" type="submit" form="productModalForm"><i class="fa-solid fa-floppy-disk"></i> Lưu sản phẩm</button>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelProductModalBtn">Hủy</button>
+            <button class="adm-btn adm-btn-primary" type="submit" form="productModalForm">@await Html.PartialAsync("Admin/_Icon", "save") Lưu sản phẩm</button>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        // Product modal functionality
+        // Chức năng modal sản phẩm
         var productModal = document.getElementById('productModal');
         var closeProductModalBtn = document.getElementById('closeProductModalBtn');
         var cancelProductModalBtn = document.getElementById('cancelProductModalBtn');
         var productModalForm = document.getElementById('productModalForm');
         var productModalTitle = document.getElementById('productModalTitle');
+        var flashHost = document.getElementById('productFlashHost');
+
+        function showPageFlash(kind, text) {
+            if (!flashHost) return;
+            var el = document.createElement('div');
+            el.className = 'adm-flash adm-flash-' + kind;
+            el.setAttribute('role', 'alert');
+            el.textContent = text;
+            flashHost.appendChild(el);
+        }
 
         function openProductModal(isEdit = false) {
             if (productModal) {
@@ -318,7 +329,7 @@
                     productModalTitle.textContent = isEdit ? 'Sửa sản phẩm' : 'Thêm sản phẩm mới';
                 }
                 // Các trường do hệ thống quản lý (Đã bán, Đánh giá, Số đánh giá) chỉ hiển thị khi sửa
-                productModal.querySelectorAll('.pdg-edit-only').forEach(function (el) {
+                productModal.querySelectorAll('.adm-pdg-edit-only').forEach(function (el) {
                     el.hidden = !isEdit;
                 });
             }
@@ -352,73 +363,75 @@
             }
         });
 
-        // Open modal when clicking create button in hero
-        var openProductModalBtn = document.getElementById('openProductModalBtn');
-        if (openProductModalBtn) {
-            openProductModalBtn.addEventListener('click', function () {
-                // Reset form
-                if (productModalForm) {
-                    productModalForm.querySelectorAll('input[type="hidden"]').forEach(function (input) {
-                        if (input.name === 'Id') {
-                            input.value = '0';
-                        } else if (input.name.indexOf('ImageUrl') === 0) {
+        // Mở modal khi click nút tạo ở header / trạng thái rỗng
+        ['openProductModalBtn', 'openProductModalBtnEmpty'].forEach(function (btnId) {
+            var btn = document.getElementById(btnId);
+            if (btn) {
+                btn.addEventListener('click', function () {
+                    // Đặt lại form
+                    if (productModalForm) {
+                        productModalForm.querySelectorAll('input[type="hidden"]').forEach(function (input) {
+                            if (input.name === 'Id') {
+                                input.value = '0';
+                            } else if (input.name.indexOf('ImageUrl') === 0) {
+                                input.value = '';
+                            }
+                        });
+                        productModalForm.querySelectorAll('input:not([type="hidden"]):not([type="file"]), textarea').forEach(function (input) {
                             input.value = '';
-                        }
-                    });
-                    productModalForm.querySelectorAll('input:not([type="hidden"]):not([type="file"]), textarea').forEach(function (input) {
-                        input.value = '';
-                    });
-                    productModalForm.querySelectorAll('input[type="file"]').forEach(function (input) {
-                        input.value = '';
-                    });
-                    var defaultValues = {
-                        ImportPrice: '0',
-                        SalePrice: '0',
-                        DiscountPercent: '0',
-                        PriceAfterDiscount: '0',
-                        OriginalPrice: '0',
-                        Quantity: '0',
-                        SoldCount: '0',
-                        ReviewCount: '0',
-                        LowStockThreshold: '5',
-                        Rating: '5'
-                    };
-                    Object.keys(defaultValues).forEach(function (name) {
-                        var el = productModalForm.querySelector('[name="' + name + '"]');
-                        if (el) {
-                            el.value = defaultValues[name];
-                        }
-                    });
-                    productModalForm.querySelectorAll('select').forEach(function (select) {
-                        select.selectedIndex = 0;
-                    });
-                    productModalForm.querySelectorAll('.image-preview-img').forEach(function (image) {
-                        image.remove();
-                    });
-                }
-                openProductModal(false);
-            });
-        }
+                        });
+                        productModalForm.querySelectorAll('input[type="file"]').forEach(function (input) {
+                            input.value = '';
+                        });
+                        var defaultValues = {
+                            ImportPrice: '0',
+                            SalePrice: '0',
+                            DiscountPercent: '0',
+                            PriceAfterDiscount: '0',
+                            OriginalPrice: '0',
+                            Quantity: '0',
+                            SoldCount: '0',
+                            ReviewCount: '0',
+                            LowStockThreshold: '5',
+                            Rating: '5'
+                        };
+                        Object.keys(defaultValues).forEach(function (name) {
+                            var el = productModalForm.querySelector('[name="' + name + '"]');
+                            if (el) {
+                                el.value = defaultValues[name];
+                            }
+                        });
+                        productModalForm.querySelectorAll('select').forEach(function (select) {
+                            select.selectedIndex = 0;
+                        });
+                        productModalForm.querySelectorAll('.adm-img-preview').forEach(function (image) {
+                            image.remove();
+                        });
+                    }
+                    openProductModal(false);
+                });
+            }
+        });
 
-        // Auto-open modal when editProductId is in URL
+        // Tự mở modal khi editProductId có trong URL
         var urlParams = new URLSearchParams(window.location.search);
         var editProductId = urlParams.get('editProductId');
         if (editProductId && editProductId !== '0') {
             loadProductAndOpenModal(editProductId);
         }
 
-        // Show success/error messages
+        // Hiện thông báo thành công/lỗi
         var savedProductId = urlParams.get('savedProductId');
         var savedAction = urlParams.get('savedAction');
         if (savedProductId && savedAction) {
             var message = savedAction === 'created' ? 'Đã thêm sản phẩm mới thành công!' : 'Đã cập nhật sản phẩm thành công!';
-            alert(message);
-            // Remove the parameters from URL
+            showPageFlash('success', message);
+            // Xóa tham số khỏi URL
             var newUrl = window.location.pathname + window.location.search.replace(/[?&]savedProductId=[^&]+/, '').replace(/[?&]savedAction=[^&]+/, '').replace(/^&/, '?');
             window.history.replaceState({}, '', newUrl);
         }
 
-        // Product action buttons
+        // Nút hành động sản phẩm
         document.addEventListener('click', function (event) {
             var actionBtn = event.target.closest('[data-action]');
             if (!actionBtn) {
@@ -470,18 +483,18 @@
                         fillProductForm(data.product);
                         openProductModal(true);
                     } else {
-                        alert('Không thể tải thông tin sản phẩm: ' + data.message);
+                        showPageFlash('danger', 'Không thể tải thông tin sản phẩm: ' + data.message);
                     }
                 })
                 .catch(error => {
                     console.error('Error loading product:', error);
-                    alert('Có lỗi xảy ra khi tải thông tin sản phẩm.');
+                    showPageFlash('danger', 'Có lỗi xảy ra khi tải thông tin sản phẩm.');
                 });
         }
 
         function fillProductForm(product) {
             if (!productModalForm) return;
-            
+
             // Điền các trường form
             productModalForm.querySelector('input[name="Id"]').value = product.id || 0;
             productModalForm.querySelector('input[name="ProductName"]').value = product.productName || '';
@@ -505,21 +518,21 @@
             productModalForm.querySelector('input[name="UsageTags"]').value = product.usageTags || '';
             productModalForm.querySelector('textarea[name="Ingredient"]').value = product.ingredient || '';
             productModalForm.querySelector('textarea[name="Description"]').value = product.description || '';
-            
+
             // Điền ảnh hiện có
             productModalForm.querySelector('input[name="ImageUrl"]').value = product.imageUrl || '';
             productModalForm.querySelector('input[name="ImageUrl2"]').value = product.imageUrl2 || '';
             productModalForm.querySelector('input[name="ImageUrl3"]').value = product.imageUrl3 || '';
             productModalForm.querySelector('input[name="ImageUrl4"]').value = product.imageUrl4 || '';
-            
+
             // Hiển thị ảnh preview
-            var previewContainer = productModalForm.querySelector('.image-preview-row');
+            var previewContainer = productModalForm.querySelector('.adm-img-preview-row');
             if (previewContainer) {
                 previewContainer.innerHTML = '';
                 [product.imageUrl, product.imageUrl2, product.imageUrl3, product.imageUrl4].forEach(function(url) {
                     if (url && url.trim() !== '') {
                         var img = document.createElement('img');
-                        img.className = 'image-preview image-preview-img';
+                        img.className = 'adm-img-preview';
                         img.src = url;
                         img.alt = product.productName || 'Product image';
                         previewContainer.appendChild(img);

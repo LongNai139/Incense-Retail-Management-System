@@ -1,18 +1,22 @@
 @model SV22T1080045.Shop.Abstractions.Models.Warehouse.DebtExceptionListItem
 @using SV22T1080045.Shop.DomainModels.Warehouse
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
     ViewData["Title"] = "Chi tiết ngoại lệ công nợ";
+}
+@using SV22T1080045.Shop.Admin.Ui
 
+@{
     string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string DateTimeText(DateTime? value) => value?.ToString("dd/MM/yyyy HH:mm") ?? "—";
-    string StatusBadge(string status) => status switch
+    string StatusBadgeClass(string status) => status switch
     {
-        DebtExceptionStatuses.Pending => "<span class='badge bg-warning text-dark'>Chờ xử lý</span>",
-        DebtExceptionStatuses.Reviewed => "<span class='badge bg-info text-dark'>Đã xem xét</span>",
-        DebtExceptionStatuses.Resolved => "<span class='badge bg-success'>Đã giải quyết</span>",
-        _ => $"<span class='badge bg-light text-dark'>{status}</span>"
+        DebtExceptionStatuses.Pending => "adm-badge-warning",
+        DebtExceptionStatuses.Reviewed => "adm-badge-info",
+        DebtExceptionStatuses.Resolved => "adm-badge-success",
+        _ => "adm-badge-neutral"
     };
+    string StatusLabel(string status) => DebtExceptionLabels.StatusLabel(status);
     var orderStatusText = OrderStatusLabels.GetStatusText(Model.OrderStatus);
     var paymentStatusText = Model.OrderPaymentStatus switch
     {
@@ -23,109 +27,128 @@
         OrderPaymentStatuses.PendingVerification => "Chờ xác minh",
         _ => "Khác"
     };
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Danh sách ngoại lệ</a>
+    </div>;
 }
 
-<div class="page-header d-flex justify-content-between align-items-center">
-    <h2 class="page-title">Ngoại lệ #@Model.Id — @DebtExceptionLabels.TypeLabel(Model.ExceptionType)</h2>
-    <a class="btn btn-outline-secondary" asp-action="Index">← Danh sách ngoại lệ</a>
-</div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Công nợ",
+    Title = $"Ngoại lệ #{Model.Id} — {DebtExceptionLabels.TypeLabel(Model.ExceptionType)}",
+    Actions = headerActions
+})
 
-<div class="row">
-    <div class="col-md-6">
-        <div class="card mb-3">
-            <div class="card-header"><strong>Thông tin ngoại lệ</strong></div>
-            <table class="table table-sm mb-0">
-                <tbody>
-                    <tr><th style="width:40%">Loại</th><td>@DebtExceptionLabels.TypeLabel(Model.ExceptionType) <code class="small">@Model.ExceptionType</code></td></tr>
-                    <tr><th>Trạng thái</th><td>@Html.Raw(StatusBadge(Model.Status))</td></tr>
-                    <tr><th>Mô tả</th><td>@Model.Description</td></tr>
-                    <tr><th>Phát hiện lúc</th><td>@DateTimeText(Model.DetectedAt)</td></tr>
-                    @if (!string.IsNullOrWhiteSpace(Model.VoucherCode))
-                    {
-                        <tr><th>Voucher liên quan</th><td>@Model.VoucherCode</td></tr>
-                    }
-                    @if (Model.ReviewedBy.HasValue)
-                    {
-                        <tr><th>Người xử lý</th><td>@(Model.ReviewedByName ?? $"#{Model.ReviewedBy}")</td></tr>
-                        <tr><th>Thời gian xử lý</th><td>@DateTimeText(Model.ReviewedAt)</td></tr>
-                        <tr><th>Ghi chú giải quyết</th><td>@Model.ResolutionNotes</td></tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="col-md-6">
-        <div class="card mb-3">
-            <div class="card-header"><strong>Snapshot tiền đơn @Model.OrderCode</strong></div>
-            <table class="table table-sm mb-0">
-                <tbody>
-                    <tr><th style="width:40%">Tổng tiền</th><td>@Money(Model.TotalAmount)</td></tr>
-                    <tr><th>Chiết khấu</th><td>@Money(Model.DiscountAmount)</td></tr>
-                    <tr><th>Phải thu (FinalAmount)</th><td><strong>@Money(Model.FinalAmount)</strong></td></tr>
-                </tbody>
-            </table>
+<div class="adm-stack">
+    <div class="adm-grid-2">
+        <div>
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Thông tin ngoại lệ",
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <tbody>
+                            <tr><th style="width:40%">Loại</th><td>@DebtExceptionLabels.TypeLabel(Model.ExceptionType) <code class="adm-text-xs">@Model.ExceptionType</code></td></tr>
+                            <tr><th>Trạng thái</th><td><span class="adm-badge @StatusBadgeClass(Model.Status)">@StatusLabel(Model.Status)</span></td></tr>
+                            <tr><th>Mô tả</th><td>@Model.Description</td></tr>
+                            <tr><th>Phát hiện lúc</th><td>@DateTimeText(Model.DetectedAt)</td></tr>
+                            @if (!string.IsNullOrWhiteSpace(Model.VoucherCode))
+                            {
+                                <tr><th>Voucher liên quan</th><td>@Model.VoucherCode</td></tr>
+                            }
+                            @if (Model.ReviewedBy.HasValue)
+                            {
+                                <tr><th>Người xử lý</th><td>@(Model.ReviewedByName ?? $"#{Model.ReviewedBy}")</td></tr>
+                                <tr><th>Thời gian xử lý</th><td>@DateTimeText(Model.ReviewedAt)</td></tr>
+                                <tr><th>Ghi chú giải quyết</th><td>@Model.ResolutionNotes</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            })
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><strong>Đơn hàng liên quan</strong></div>
-            <table class="table table-sm mb-0">
-                <tbody>
-                    <tr><th style="width:40%">Mã đơn</th><td><code>@Model.OrderCode</code></td></tr>
-                    <tr><th>Khách hàng</th><td>@(Model.ShippingName ?? "—") (@(Model.ShippingPhone ?? "—"))</td></tr>
-                    <tr><th>Trạng thái đơn</th><td>@orderStatusText</td></tr>
-                    <tr><th>Trạng thái thanh toán</th><td>@paymentStatusText</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <div>
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = $"Snapshot tiền đơn {Model.OrderCode}",
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <tbody>
+                            <tr><th style="width:40%">Tổng tiền</th><td>@Money(Model.TotalAmount)</td></tr>
+                            <tr><th>Chiết khấu</th><td>@Money(Model.DiscountAmount)</td></tr>
+                            <tr><th>Phải thu (FinalAmount)</th><td><strong>@Money(Model.FinalAmount)</strong></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            })
 
-        @if (Model.Status != "Resolved" && ViewBag.CanResolve == true)
-        {
-            <div class="card mb-3 border-warning">
-                <div class="card-header"><strong>Giải quyết ngoại lệ</strong></div>
-                <div class="card-body">
-                    <p class="text-muted small">
-                        Ghi chú cách xử lý (ví dụ: đã liên hệ khách xác nhận, đã điều chỉnh công nợ thủ công,
-                        hoặc xác nhận dữ liệu đúng). Ngoại lệ sẽ chuyển sang <strong>Đã giải quyết</strong>.
-                    </p>
-                    <form asp-action="Resolve" method="post">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Đơn hàng liên quan",
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <tbody>
+                            <tr><th style="width:40%">Mã đơn</th><td><code>@Model.OrderCode</code></td></tr>
+                            <tr><th>Khách hàng</th><td>@(Model.ShippingName ?? "—") (@(Model.ShippingPhone ?? "—"))</td></tr>
+                            <tr><th>Trạng thái đơn</th><td>@orderStatusText</td></tr>
+                            <tr><th>Trạng thái thanh toán</th><td>@paymentStatusText</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            })
+
+            @if (Model.Status != "Resolved" && ViewBag.CanResolve == true)
+            {
+                @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                {
+                    Title = "Giải quyết ngoại lệ",
+                    Description = "Ghi chú cách xử lý (ví dụ: đã liên hệ khách xác nhận, đã điều chỉnh công nợ thủ công, hoặc xác nhận dữ liệu đúng). Ngoại lệ sẽ chuyển sang Đã giải quyết.",
+                    Body = @<form asp-action="Resolve" method="post" class="adm-form-grid" data-confirm="Xác nhận giải quyết ngoại lệ #@Model.Id?">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
-                        <div class="form-group">
-                            <label>Ghi chú giải quyết <span class="text-danger">*</span> <small class="text-muted">(tối thiểu 10 ký tự)</small></label>
-                            <textarea name="resolutionNotes" class="form-control" rows="3" minlength="10" maxlength="1000" required
+                        <div class="adm-field adm-field-wide">
+                            <label class="adm-label">Ghi chú giải quyết <span class="adm-req">*</span> <span class="adm-text-muted adm-text-xs">(tối thiểu 10 ký tự)</span></label>
+                            <textarea name="resolutionNotes" class="adm-input" rows="3" minlength="10" maxlength="1000" required
                                       placeholder="Mô tả cách đã xử lý sai lệch này"></textarea>
                         </div>
-                        <button type="submit" class="btn btn-warning" onclick="return confirm('Xác nhận giải quyết ngoại lệ #@Model.Id?');">
-                            <i class="fa-solid fa-check"></i> Đánh dấu đã giải quyết
-                        </button>
+                        <div class="adm-field">
+                            <button type="submit" class="adm-btn adm-btn-primary">
+                                @await Html.PartialAsync("Admin/_Icon", "check") Đánh dấu đã giải quyết
+                            </button>
+                        </div>
                     </form>
-                </div>
-            </div>
-        }
+                })
+            }
+        </div>
     </div>
-</div>
 
-@if (ViewBag.SiblingExceptions is List<SV22T1080045.Shop.DomainModels.Warehouse.DebtException> siblings && siblings.Count > 1)
-{
-    <div class="card mt-3">
-        <div class="card-header"><strong>Ngoại lệ khác của đơn @Model.OrderCode</strong></div>
-        <table class="table table-sm mb-0">
-            <thead>
-                <tr><th>ID</th><th>Loại</th><th>Trạng thái</th><th>Phát hiện</th><th></th></tr>
-            </thead>
-            <tbody>
-                @foreach (var s in siblings)
-                {
-                    <tr>
-                        <td>#@s.Id</td>
-                        <td>@DebtExceptionLabels.TypeLabel(s.ExceptionType)</td>
-                        <td>@Html.Raw(StatusBadge(s.Status))</td>
-                        <td>@s.DetectedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                        <td><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@s.Id">Xem</a></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-}
+    @if (ViewBag.SiblingExceptions is List<SV22T1080045.Shop.DomainModels.Warehouse.DebtException> siblings && siblings.Count > 1)
+    {
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = $"Ngoại lệ khác của đơn {Model.OrderCode}",
+            FlushBody = true,
+            Body = @<div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr><th>ID</th><th>Loại</th><th>Trạng thái</th><th>Phát hiện</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in siblings)
+                        {
+                            <tr>
+                                <td class="adm-num">#@s.Id</td>
+                                <td>@DebtExceptionLabels.TypeLabel(s.ExceptionType)</td>
+                                <td><span class="adm-badge @StatusBadgeClass(s.Status)">@StatusLabel(s.Status)</span></td>
+                                <td class="adm-text-muted adm-text-xs">@s.DetectedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td><a class="adm-btn adm-btn-sm" asp-action="Details" asp-route-id="@s.Id">Xem</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        })
+    }
+</div>

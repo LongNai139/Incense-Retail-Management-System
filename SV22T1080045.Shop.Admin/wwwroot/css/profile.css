@@ -226,7 +226,7 @@
     margin-bottom: 16px;
 }
 
-/* FORM FIELDS GRID */
+/* GRID Ô NHẬP LIỆU */
 .form-fields-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -296,7 +296,7 @@
     font-size: 12px;
 }
 
-/* FOOTER BUTTONS */
+/* NÚT FOOTER */
 .form-actions-footer {
     display: flex;
     justify-content: flex-end;

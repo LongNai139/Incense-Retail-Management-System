@@ -5,10 +5,10 @@
         ?? new List<SV22T1080045.Shop.DomainModels.Customer>();
     var selectedCustomerId = ViewBag.SelectedCustomerId as int?;
 }
-<div>
-    <label class="lb" for="customerSearch">Khách hàng</label>
-    <input type="search" id="customerSearch" class="in" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" style="margin-bottom: 6px;" />
-    <select id="customerId" name="customerId" class="in">
+<div class="adm-field">
+    <label class="adm-label" for="customerSearch">Khách hàng</label>
+    <input type="search" id="customerSearch" class="adm-input" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" style="margin-bottom: 6px;" />
+    <select id="customerId" name="customerId" class="adm-select">
         <option value="">Tất cả</option>
         @foreach (var customer in customers)
         {

@@ -49,7 +49,7 @@
     background: none;
 }
 
-/* HEADER */
+/* ĐẦU TRANG */
 .login-page .site-header {
     background: rgba(250,246,239,.95);
     backdrop-filter: blur(16px);
@@ -110,7 +110,7 @@
             color: var(--ink);
         }
 
-/* PAGE LAYOUT */
+/* BỐ CỤC TRANG */
 .page {
     flex: 1;
     display: grid;
@@ -118,7 +118,7 @@
     min-height: calc(100vh - 68px);
 }
 
-/* LEFT PANEL */
+/* PANEL TRÁI */
 .left-panel {
     background: linear-gradient(145deg,#2C1810 0%,#1C1209 60%,#3D2B1A 100%);
     display: flex;
@@ -215,7 +215,7 @@
     margin-bottom: 2px;
 }
 
-/* RIGHT PANEL */
+/* PANEL PHẢI */
 .right-panel {
     display: flex;
     align-items: center;
@@ -281,7 +281,7 @@
     line-height: 1.6;
 }
 
-/* Steps */
+/* Các bước */
 .steps {
     display: flex;
     align-items: center;
@@ -345,7 +345,7 @@
         background: var(--green);
     }
 
-/* Form fields */
+/* Ô nhập liệu */
 .field {
     margin-bottom: 18px;
 }
@@ -440,7 +440,7 @@
     line-height: 1.5;
 }
 
-/* OTP input */
+/* Ô nhập OTP */
 .otp-wrap {
     display: flex;
     gap: 10px;
@@ -472,7 +472,7 @@
         background: var(--warm-50);
     }
 
-/* OTP timer */
+/* Đếm ngược OTP */
 .otp-timer-row {
     display: flex;
     align-items: center;
@@ -508,7 +508,7 @@
         pointer-events: none;
     }
 
-/* Buttons */
+/* Nút bấm */
 .login-page .btn-primary {
     width: 100%;
     height: 50px;
@@ -555,7 +555,7 @@
         background: var(--warm-100);
     }
 
-/* Divider */
+/* Đường phân cách */
 .divider {
     display: flex;
     align-items: center;
@@ -572,7 +572,7 @@
         background: var(--warm-200);
     }
 
-/* Social login */
+/* Đăng nhập mạng xã hội */
 .social-btns {
     display: flex;
     gap: 10px;
@@ -597,7 +597,7 @@
         background: var(--warm-100);
     }
 
-/* Success state */
+/* Trạng thái thành công */
 .success-box {
     text-align: center;
     padding: 20px 0;
@@ -633,7 +633,7 @@
     margin-bottom: 24px;
 }
 
-/* Helper text */
+/* Chữ gợi ý */
 .helper-row {
     text-align: center;
     margin-top: 20px;
@@ -650,7 +650,7 @@
             color: var(--ink);
         }
 
-/* Password strength */
+/* Độ mạnh mật khẩu */
 .pw-strength {
     margin-top: 8px;
 }

@@ -158,7 +158,7 @@
                     : '<i class="fa-solid fa-fingerprint"></i> Check-in';
             }
             if (checkState) {
-                checkState.textContent = checkedIn ? '휂ang trong ca l횪m vi沼놻' : 'Ch튼a check-in';
+                checkState.textContent = checkedIn ? 'Đang trong ca làm việc' : 'Chưa check-in';
             }
         }
         if (checkButton) {
@@ -184,9 +184,9 @@
                     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     target.classList.add('pulse');
                     window.setTimeout(function () { target.classList.remove('pulse'); }, 1400);
-                    if (result) result.textContent = '휂찾 t챙m th梳쪅 ' + code;
+                    if (result) result.textContent = 'Đã tìm thấy ' + code;
                 } else if (result) {
-                    result.textContent = 'Kh척ng t챙m th梳쪅 m찾 휃퉤n trong danh s찼ch hi沼뇆 t梳죍.';
+                    result.textContent = 'Không tìm thấy mã đơn trong danh sách hiển thị.';
                 }
             });
         }

@@ -1,10 +1,11 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Management.CustomerManagementViewModel
 @using System.Globalization
 @using SV22T1080045.Shop.Models.ViewModels.Management
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Quản lý khách hàng";
@@ -12,224 +13,226 @@
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string MaskPhone(string? phone) => string.IsNullOrWhiteSpace(phone) || phone.Length < 4 ? "***" : "***" + phone[^4..];
     string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
-}
+    string RankBadgeClass(decimal totalSpent) => totalSpent >= 10000000 ? "adm-badge-accent" : totalSpent >= 5000000 ? "adm-badge-warning" : totalSpent >= 2000000 ? "adm-badge-info" : "adm-badge-neutral";
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Quản lý khách hàng</h1>
-        <p>Quản lý thông tin khách hàng, lịch sử mua hàng và phân loại thành viên.</p>
-    </div>
-    <div class="management-actions">
+    Func<dynamic, object> headerActions = @<text>
         @if (Model.CanAddCustomer)
         {
-            <a class="admin-btn" asp-action="Customers" asp-route-editCustomerId="0"><i class="fa-solid fa-user-plus"></i> Thêm khách hàng</a>
+            <a class="adm-btn adm-btn-primary" asp-action="Customers" asp-route-editCustomerId="0">@await Html.PartialAsync("Admin/_Icon", "user-plus") Thêm khách hàng</a>
         }
-    </div>
-</section>
+    </text>;
+}
 
-<section class="admin-section">
-    <div class="admin-section-head">
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Bán hàng",
+    Title = "Quản lý khách hàng",
+    Description = "Quản lý thông tin khách hàng, lịch sử mua hàng và phân loại thành viên.",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+    <div class="adm-grid-list-side">
         <div>
-            <h2>Quản lý khách hàng</h2>
-            <p class="admin-section-desc">Quản lý thông tin khách hàng, lịch sử mua hàng và phân loại thành viên.</p>
-        </div>
-    </div>
-
-    <div class="customers-layout">
-        <div class="customers-main">
-            <div class="customer-search">
-                <div class="input-group">
-                    <input class="admin-input" type="search" id="customerSearchInput" placeholder="Tìm khách theo tên, SĐT, email..." autocomplete="off" />
-                    <button class="admin-btn" type="button" aria-label="Tìm kiếm"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <div class="adm-card">
+                <div class="adm-card-body">
+                    <div class="adm-search-inline">
+                        <input class="adm-input" type="search" id="customerSearchInput" placeholder="Tìm khách theo tên, SĐT, email..." autocomplete="off" />
+                        <button class="adm-icon-btn" type="button" aria-label="Tìm kiếm">@await Html.PartialAsync("Admin/_Icon", "search")</button>
+                    </div>
                 </div>
             </div>
-            <div class="admin-table-wrap">
-                <table class="admin-table">
-                    <thead>
-                        <tr>
-                            <th class="adm-num">Mã KH</th>
-                            <th>Họ tên</th>
-                            <th>Số điện thoại</th>
-                            <th>Email</th>
-                            <th class="adm-num">Tổng chi tiêu</th>
-                            <th>Hạng thành viên</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.Customers.Any())
-                        {
-                            foreach (var customer in Model.Customers)
-                            {
-                                var customerSearchText = $"{customer.CustomerName} {customer.Phone} {customer.Email} {customer.Address}".ToLowerInvariant();
-                                <tr class="@(Model.SelectedCustomer?.Id == customer.Id ? "selected-row" : null)" data-customer-row="@customer.Id" data-customer-search="@customerSearchText">
-                                    <td class="adm-num">@customer.Id</td>
-                                    <td><button class="link-button" type="button" data-customer-link data-customer-id="@customer.Id">@customer.CustomerName</button></td>
-                                    <td>@MaskPhone(customer.Phone)</td>
-                                    <td>@(customer.Email ?? "Chưa có email")</td>
-                                    <td class="adm-num">@FormatMoney(customer.TotalSpent)</td>
-                                    <td><span class="status-badge status-ready">@GetMembershipRank(customer.TotalSpent)</span></td>
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                FlushBody = true,
+                Body = @<div>
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead>
+                                <tr>
+                                    <th class="adm-num">Mã KH</th>
+                                    <th>Họ tên</th>
+                                    <th>Số điện thoại</th>
+                                    <th>Email</th>
+                                    <th class="adm-num">Tổng chi tiêu</th>
+                                    <th>Hạng thành viên</th>
                                 </tr>
-                            }
-                        }
-                        else
-                        {
-                            <tr>
-                                <td colspan="6">
-                                    <div class="empty-state">
-                                        <div class="empty-state-icon"><i class="fa-solid fa-users"></i></div>
-                                        <div class="empty-state-title">Chưa có khách hàng</div>
-                                        <div class="empty-state-sub">Thông tin khách hàng sẽ hiển thị ở đây khi có đơn hàng được tạo.</div>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                            </thead>
+                            <tbody>
+                                @if (Model.Customers.Any())
+                                {
+                                    foreach (var customer in Model.Customers)
+                                    {
+                                        var customerSearchText = $"{customer.CustomerName} {customer.Phone} {customer.Email} {customer.Address}".ToLowerInvariant();
+                                        <tr class="@(Model.SelectedCustomer?.Id == customer.Id ? "is-selected" : null)" data-customer-row="@customer.Id" data-customer-search="@customerSearchText">
+                                            <td class="adm-num">@customer.Id</td>
+                                            <td><button class="adm-link-btn" type="button" data-customer-link data-customer-id="@customer.Id">@customer.CustomerName</button></td>
+                                            <td>@MaskPhone(customer.Phone)</td>
+                                            <td>@(customer.Email ?? "Chưa có email")</td>
+                                            <td class="adm-num">@FormatMoney(customer.TotalSpent)</td>
+                                            <td><span class="adm-badge @RankBadgeClass(customer.TotalSpent)">@GetMembershipRank(customer.TotalSpent)</span></td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="6">
+                                            @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                            {
+                                                Icon = "users",
+                                                Title = "Chưa có khách hàng",
+                                                Message = "Thông tin khách hàng sẽ hiển thị ở đây khi có đơn hàng được tạo."
+                                            })
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            })
         </div>
 
-        <div class="customers-sidebar">
-            <div class="admin-panel customer-detail-panel" id="customerDetailPanel">
-                <div class="panel-title">@(Model.CustomerForm != null ? (Model.CustomerForm.Id > 0 ? "Chỉnh sửa khách hàng" : "Thêm khách hàng") : "Chi tiết khách hàng")</div>
-                <div id="customerDetailContent">
+        <div>
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = Model.CustomerForm != null ? (Model.CustomerForm.Id > 0 ? "Chỉnh sửa khách hàng" : "Thêm khách hàng") : "Chi tiết khách hàng",
+                Body = @<div id="customerDetailContent">
                     @if (Model.CustomerForm != null)
                     {
                         var form = Model.CustomerForm;
-                        <form asp-action="SaveCustomer" method="post" class="customer-form">
+                        <form asp-action="SaveCustomer" method="post" class="adm-stack-sm">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="Id" value="@form.Id" />
-                            <div class="form-group">
-                                <label>Họ tên <span class="text-danger">*</span></label>
-                                <input type="text" name="CustomerName" class="admin-input" maxlength="100" required value="@form.CustomerName" />
+                            <div class="adm-field">
+                                <label class="adm-label">Họ tên <span class="adm-req">*</span></label>
+                                <input type="text" name="CustomerName" class="adm-input" maxlength="100" required value="@form.CustomerName" />
                             </div>
-                            <div class="form-group">
-                                <label>Số điện thoại <span class="text-danger">*</span></label>
-                                <input type="tel" name="Phone" class="admin-input" maxlength="15" required value="@form.Phone" placeholder="VD: 0901234567" />
+                            <div class="adm-field">
+                                <label class="adm-label">Số điện thoại <span class="adm-req">*</span></label>
+                                <input type="tel" name="Phone" class="adm-input" maxlength="15" required value="@form.Phone" placeholder="VD: 0901234567" />
                             </div>
-                            <div class="form-group">
-                                <label>Email</label>
-                                <input type="email" name="Email" class="admin-input" maxlength="100" value="@form.Email" />
+                            <div class="adm-field">
+                                <label class="adm-label">Email</label>
+                                <input type="email" name="Email" class="adm-input" maxlength="100" value="@form.Email" />
                             </div>
-                            <div class="form-group">
-                                <label>Địa chỉ</label>
-                                <input type="text" name="Address" class="admin-input" maxlength="200" value="@form.Address" />
+                            <div class="adm-field">
+                                <label class="adm-label">Địa chỉ</label>
+                                <input type="text" name="Address" class="adm-input" maxlength="200" value="@form.Address" />
                             </div>
-                            <div class="form-group">
-                                <label>Mật khẩu @(form.Id > 0 ? "(để trống nếu không đổi)" : "(tùy chọn)")</label>
-                                <input type="password" name="Password" class="admin-input" maxlength="100" autocomplete="new-password" />
+                            <div class="adm-field">
+                                <label class="adm-label">Mật khẩu <span class="adm-label-hint">@(form.Id > 0 ? "(để trống nếu không đổi)" : "(tùy chọn)")</span></label>
+                                <input type="password" name="Password" class="adm-input" maxlength="100" autocomplete="new-password" />
                             </div>
-                            <div class="form-group">
-                                <label>Nhập lại mật khẩu</label>
-                                <input type="password" name="ConfirmPassword" class="admin-input" maxlength="100" autocomplete="new-password" />
+                            <div class="adm-field">
+                                <label class="adm-label">Nhập lại mật khẩu</label>
+                                <input type="password" name="ConfirmPassword" class="adm-input" maxlength="100" autocomplete="new-password" />
                             </div>
-                            <div class="form-actions" style="display:flex; gap:8px; margin-top:12px;">
-                                <button type="submit" class="admin-btn"><i class="fa-solid fa-check"></i> @(form.Id > 0 ? "Lưu thay đổi" : "Thêm khách hàng")</button>
-                                <a class="admin-btn" asp-action="Customers" asp-route-selectedCustomerId="@(form.Id > 0 ? form.Id : null)">Hủy</a>
+                            <div class="adm-row" style="margin-top:4px;">
+                                <button type="submit" class="adm-btn adm-btn-primary adm-btn-sm">@await Html.PartialAsync("Admin/_Icon", "check") @(form.Id > 0 ? "Lưu thay đổi" : "Thêm khách hàng")</button>
+                                <a class="adm-btn adm-btn-sm" asp-action="Customers" asp-route-selectedCustomerId="@(form.Id > 0 ? form.Id : null)">Hủy</a>
                             </div>
                             @if (form.Id > 0 && Model.CanDeleteCustomer)
                             {
-                                <form asp-action="DeleteCustomer" method="post" class="mt-2"
-                                      onsubmit="return confirm('Xóa khách hàng @form.CustomerName? Dữ liệu đơn hàng lịch sử vẫn được giữ.');">
+                                <form asp-action="DeleteCustomer" method="post" id="deleteCustomerForm">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@form.Id" />
-                                    <button type="submit" class="admin-btn" style="color:#a75f4d;"><i class="fa-solid fa-trash"></i> Xóa khách hàng</button>
+                                    <button type="submit" class="adm-btn adm-btn-sm adm-btn-danger-ghost">@await Html.PartialAsync("Admin/_Icon", "trash-2") Xóa khách hàng</button>
                                 </form>
                             }
                         </form>
                     }
                     else if (Model.SelectedCustomer != null)
                     {
-                        <div class="customer-info">
-                            <div class="customer-name">@Model.SelectedCustomer.CustomerName</div>
-                            <div class="customer-meta">
-                                <div class="customer-meta-item">
-                                    <i class="fa-solid fa-phone customer-meta-icon"></i>
-                                    <div class="customer-meta-content">
-                                        <strong>SĐT:</strong> @Model.SelectedCustomer.Phone
-                                    </div>
+                        <div>
+                            <div class="adm-detail-title" style="font-size:18px;">@Model.SelectedCustomer.CustomerName</div>
+                            <div class="adm-kv" style="margin-top:12px;">
+                                <div class="adm-kv-row">
+                                    <span class="adm-kv-label">SĐT</span>
+                                    <span class="adm-kv-value">@Model.SelectedCustomer.Phone</span>
                                 </div>
-                                <div class="customer-meta-item">
-                                    <i class="fa-solid fa-envelope customer-meta-icon"></i>
-                                    <div class="customer-meta-content">
-                                        <strong>Email:</strong> @(Model.SelectedCustomer.Email ?? "Chưa có email")
-                                    </div>
+                                <div class="adm-kv-row">
+                                    <span class="adm-kv-label">Email</span>
+                                    <span class="adm-kv-value">@(Model.SelectedCustomer.Email ?? "Chưa có email")</span>
                                 </div>
-                                <div class="customer-meta-item">
-                                    <i class="fa-solid fa-location-dot customer-meta-icon"></i>
-                                    <div class="customer-meta-content">
-                                        <strong>Địa chỉ:</strong> @Model.SelectedCustomer.Address
-                                    </div>
+                                <div class="adm-kv-row">
+                                    <span class="adm-kv-label">Địa chỉ</span>
+                                    <span class="adm-kv-value">@Model.SelectedCustomer.Address</span>
                                 </div>
-                                <div class="customer-meta-item">
-                                    <i class="fa-solid fa-crown customer-meta-icon"></i>
-                                    <div class="customer-meta-content">
-                                        <strong>Hạng thành viên:</strong> <span class="status-badge status-ready" style="margin-left: 8px;">@GetMembershipRank(Model.SelectedCustomer.TotalSpent)</span>
-                                    </div>
+                                <div class="adm-kv-row">
+                                    <span class="adm-kv-label">Hạng thành viên</span>
+                                    <span class="adm-kv-value"><span class="adm-badge @RankBadgeClass(Model.SelectedCustomer.TotalSpent)" style="margin-left:8px;">@GetMembershipRank(Model.SelectedCustomer.TotalSpent)</span></span>
                                 </div>
                             </div>
-                            <div class="customer-contact-actions" 
+                            <div class="adm-contact-row"
                                  data-customer-phone="@Model.SelectedCustomer.Phone"
                                  data-customer-email="@(Model.SelectedCustomer.Email ?? "")"
                                  data-customer-address="@Model.SelectedCustomer.Address">
-                                <div class="contact-action-btn" title="Gọi điện" data-contact-action="phone"><i class="fa-solid fa-phone"></i></div>
-                                <div class="contact-action-btn" title="Gửi email" data-contact-action="email"><i class="fa-solid fa-envelope"></i></div>
-                                <div class="contact-action-btn" title="Gửi tin nhắn" data-contact-action="message"><i class="fa-solid fa-message"></i></div>
-                                <div class="contact-action-btn" title="Xem địa chỉ" data-contact-action="address"><i class="fa-solid fa-location-dot"></i></div>
+                                <button class="adm-icon-btn adm-icon-btn-sm" type="button" title="Gọi điện" data-contact-action="phone" aria-label="Gọi điện">@await Html.PartialAsync("Admin/_Icon", "phone")</button>
+                                <button class="adm-icon-btn adm-icon-btn-sm" type="button" title="Gửi email" data-contact-action="email" aria-label="Gửi email">@await Html.PartialAsync("Admin/_Icon", "mail")</button>
+                                <button class="adm-icon-btn adm-icon-btn-sm" type="button" title="Gửi tin nhắn" data-contact-action="message" aria-label="Gửi tin nhắn">@await Html.PartialAsync("Admin/_Icon", "message-circle")</button>
+                                <button class="adm-icon-btn adm-icon-btn-sm" type="button" title="Xem địa chỉ" data-contact-action="address" aria-label="Xem địa chỉ">@await Html.PartialAsync("Admin/_Icon", "map-pin")</button>
                             </div>
-                            <div class="customer-note" style="margin-top: 8px; font-size: 11px; color: var(--cream-dim);">
-                                <i class="fa-solid fa-info-circle"></i> Các nút liên hệ sẽ được tích hợp trong tương lai
+                            <div class="adm-hint" style="margin-top:8px;">
+                                @await Html.PartialAsync("Admin/_Icon", "circle-alert") Các nút liên hệ sẽ được tích hợp trong tương lai
                             </div>
                             @if (Model.CanEditCustomer)
                             {
-                                <a class="admin-btn" style="margin-top: 10px; display:inline-block;" asp-action="Customers" asp-route-editCustomerId="@Model.SelectedCustomer.Id">
-                                    <i class="fa-solid fa-pen"></i> Chỉnh sửa khách hàng
+                                <a class="adm-btn adm-btn-sm" style="margin-top:10px;" asp-action="Customers" asp-route-editCustomerId="@Model.SelectedCustomer.Id">
+                                    @await Html.PartialAsync("Admin/_Icon", "square-pen") Chỉnh sửa khách hàng
                                 </a>
                             }
                         </div>
-                        <div class="customer-history-section">
-                            <div class="section-title">Lịch sử mua hàng</div>
-                            <div class="customer-history" id="customerHistoryList">
+
+                        <div class="adm-panel-section">
+                            <div class="adm-panel-section-title">Lịch sử mua hàng</div>
+                            <div class="adm-history-list" id="customerHistoryList">
                                 @if (Model.SelectedCustomerHistory.Any())
                                 {
                                     foreach (var item in Model.SelectedCustomerHistory)
                                     {
-                                        <div class="history-item" data-order-id="@item.OrderId">
+                                        <div class="adm-history-item" data-order-id="@item.OrderId">
                                             <strong>@item.OrderCode</strong>
-                                            <span>@FormatMoney(item.TotalAmount) | @StatusText(item.Status)</span>
-                                            <span>@string.Join(", ", item.ProductNames)</span>
-                                            <button class="admin-btn view-order-btn" data-order-id="@item.OrderId" type="button">Xem chi tiết</button>
+                                            <div class="adm-history-meta">
+                                                <span>@FormatMoney(item.TotalAmount)</span>
+                                                <span class="adm-badge adm-badge-neutral">@StatusText(item.Status)</span>
+                                            </div>
+                                            <span class="adm-text-xs">@string.Join(", ", item.ProductNames)</span>
+                                            <div><button class="adm-btn adm-btn-sm view-order-btn" data-order-id="@item.OrderId" type="button">Xem chi tiết</button></div>
                                         </div>
                                     }
                                 }
                                 else
                                 {
-                                    <div class="empty-state">
-                                        <div class="empty-state-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
-                                        <div class="empty-state-title">Chưa có lịch sử mua hàng</div>
-                                        <div class="empty-state-sub">Khách hàng này chưa có đơn hàng nào.</div>
-                                    </div>
+                                    @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                    {
+                                        Icon = "clock",
+                                        Title = "Chưa có lịch sử mua hàng",
+                                        Message = "Khách hàng này chưa có đơn hàng nào."
+                                    })
                                 }
                             </div>
                             @if (Model.SelectedCustomer.OrderCount > 3)
                             {
-                                <button class="admin-btn view-all-orders-btn" data-customer-id="@Model.SelectedCustomer.Id" type="button">Xem tất cả đơn hàng</button>
+                                <button class="adm-btn adm-btn-sm adm-btn-primary" style="margin-top:10px;" data-customer-id="@Model.SelectedCustomer.Id" type="button">Xem tất cả đơn hàng</button>
                             }
                         </div>
                     }
                     else
                     {
-                        <div class="empty-state">
-                            <div class="empty-state-icon"><i class="fa-solid fa-user"></i></div>
-                            <div class="empty-state-title">Chọn khách hàng</div>
-                            <div class="empty-state-sub">Bấm vào một khách hàng trong danh sách để xem chi tiết.</div>
-                        </div>
+                        @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                        {
+                            Icon = "user",
+                            Title = "Chọn khách hàng",
+                            Message = "Bấm vào một khách hàng trong danh sách để xem chi tiết."
+                        })
                     }
                 </div>
-            </div>
+            })
         </div>
     </div>
-</section>
+</div>
 
 @functions {
     string GetMembershipRank(decimal totalSpent)
@@ -257,54 +260,49 @@
         }
 
         function renderCustomerHistory(data) {
-            var selectedName = document.getElementById('selectedCustomerName');
             var historyList = document.getElementById('customerHistoryList');
             if (!historyList || !data || !data.customer) {
                 return;
             }
 
-            if (selectedName) {
-                selectedName.textContent = data.customer.customerName;
-            }
-
             document.querySelectorAll('[data-customer-row]').forEach(function (row) {
-                row.classList.toggle('selected-row', row.getAttribute('data-customer-row') === String(data.customer.id));
+                row.classList.toggle('is-selected', row.getAttribute('data-customer-row') === String(data.customer.id));
             });
 
             if (!data.history || data.history.length === 0) {
-                historyList.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-clock-rotate-left"></i></div><div class="empty-state-title">Chưa có lịch sử mua hàng</div><div class="empty-state-sub">Khách hàng này chưa có đơn hàng nào.</div></div>';
+                historyList.innerHTML = '<div class="adm-empty"><span class="adm-empty-icon"><svg class="adm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><div class="adm-empty-title">Chưa có lịch sử mua hàng</div><div class="adm-empty-sub">Khách hàng này chưa có đơn hàng nào.</div></div>';
                 return;
             }
 
             var html = data.history.map(function (item) {
                 var products = Array.isArray(item.productNames) ? item.productNames.join(', ') : '';
-                return '<div class="history-item" data-order-id="' + item.orderId + '">' +
+                return '<div class="adm-history-item" data-order-id="' + item.orderId + '">' +
                     '<strong>' + escapeHtml(item.orderCode) + '</strong>' +
-                    '<div class="history-meta">' +
+                    '<div class="adm-history-meta">' +
                     '<span>' + formatMoneyVnd(item.totalAmount) + '</span>' +
-                    '<span class="history-status ' + getHistoryStatusClass(item.statusText) + '">' + escapeHtml(item.statusText) + '</span>' +
+                    '<span class="adm-badge ' + getHistoryBadgeClass(item.statusText) + '">' + escapeHtml(item.statusText) + '</span>' +
                     '</div>' +
-                    '<span>' + escapeHtml(products) + '</span>' +
-                    '<button class="admin-btn view-order-btn" data-order-id="' + item.orderId + '" type="button">Xem chi tiết</button>' +
+                    '<span class="adm-text-xs">' + escapeHtml(products) + '</span>' +
+                    '<div><button class="adm-btn adm-btn-sm view-order-btn" data-order-id="' + item.orderId + '" type="button">Xem chi tiết</button></div>' +
                     '</div>';
             }).join('');
 
             historyList.innerHTML = html;
 
-            // Show/hide "view all orders" button
-            var viewAllBtn = document.querySelector('.view-all-orders-btn');
+            // Hiện/ẩn nút "xem tất cả đơn hàng"
+            var viewAllBtn = document.querySelector('[data-customer-id].adm-btn-primary');
             if (viewAllBtn) {
                 viewAllBtn.style.display = data.canShowMore ? 'inline-flex' : 'none';
             }
         }
 
-        function getHistoryStatusClass(statusText) {
-            if (statusText.includes('Hoàn thành')) return 'status-done';
-            if (statusText.includes('Đang giao')) return 'status-shipped';
-            if (statusText.includes('Đang chuẩn bị')) return 'status-ready';
-            if (statusText.includes('Chờ xử lý')) return 'status-pending';
-            if (statusText.includes('Đã hủy')) return 'status-cancel';
-            return 'status-ready';
+        function getHistoryBadgeClass(statusText) {
+            if (statusText.includes('Hoàn thành')) return 'adm-badge-success';
+            if (statusText.includes('Đang giao')) return 'adm-badge-info';
+            if (statusText.includes('Đang chuẩn bị')) return 'adm-badge-accent';
+            if (statusText.includes('Chờ xử lý')) return 'adm-badge-warning';
+            if (statusText.includes('Đã hủy')) return 'adm-badge-danger';
+            return 'adm-badge-neutral';
         }
 
         function loadCustomerHistory(customerId, showFullHistory = false) {
@@ -325,7 +323,7 @@
                 .then(renderCustomerHistory)
                 .catch(function () {
                     if (historyList) {
-                        historyList.innerHTML = '<div class="error-state"><div class="error-state-icon"><i class="fa-solid fa-triangle-exclamation"></i></i><div class="error-state-content"><div class="error-state-title">Không tải được dữ liệu</div><div class="error-state-message">Vui lòng thử lại sau.</div></div><button class="error-state-action" onclick="loadCustomerHistory(' + customerId + ')">Thử lại</button></div>';
+                        historyList.innerHTML = '<div class="adm-alert adm-alert-danger" role="alert"><div><strong class="adm-alert-title">Không tải được dữ liệu</strong><span>Vui lòng thử lại sau.</span></div><button class="adm-btn adm-btn-sm" type="button" onclick="loadCustomerHistory(' + customerId + ')">Thử lại</button></div>';
                     }
                 })
                 .finally(function () {
@@ -336,7 +334,7 @@
         }
 
         document.addEventListener('click', function (event) {
-            // Handle customer link click
+            // Xử lý click link khách hàng
             var trigger = event.target.closest('[data-customer-link]');
             if (trigger) {
                 event.preventDefault();
@@ -345,37 +343,37 @@
                 return;
             }
 
-            // Handle view all orders button
-            var viewAllBtn = event.target.closest('.view-all-orders-btn');
+            // Xử lý nút xem tất cả đơn hàng
+            var viewAllBtn = event.target.closest('[data-customer-id].adm-btn-primary');
             if (viewAllBtn) {
                 event.preventDefault();
-                var customerId = viewAllBtn.getAttribute('data-customer-id');
-                loadCustomerHistory(customerId, true);
+                var customerIdAll = viewAllBtn.getAttribute('data-customer-id');
+                loadCustomerHistory(customerIdAll, true);
                 return;
             }
 
-            // Handle view order details button
+            // Xử lý nút xem chi tiết đơn hàng
             var viewOrderBtn = event.target.closest('.view-order-btn');
             if (viewOrderBtn) {
                 event.preventDefault();
                 var orderId = viewOrderBtn.getAttribute('data-order-id');
-                // Redirect to orders page with this order selected
+                // Chuyển đến trang đơn hàng với đơn này được chọn
                 window.location.href = '/Management/Orders?selectedOrderId=' + orderId + '&orderPage=1';
                 return;
             }
 
-            // Handle contact icon clicks
-            var contactIcon = event.target.closest('.contact-action-btn');
+            // Xử lý click icon liên hệ
+            var contactIcon = event.target.closest('.adm-icon-btn[data-contact-action]');
             if (contactIcon) {
                 event.preventDefault();
                 var action = contactIcon.getAttribute('data-contact-action');
-                var contactIconsContainer = document.querySelector('.customer-contact-actions');
-                var customerPhone = contactIconsContainer?.getAttribute('data-customer-phone') || '';
-                var customerEmail = contactIconsContainer?.getAttribute('data-customer-email') || '';
-                var customerAddress = contactIconsContainer?.getAttribute('data-customer-address') || '';
-                
+                var contactIconsContainer = document.querySelector('.adm-contact-row');
+                var customerPhone = contactIconsContainer ? contactIconsContainer.getAttribute('data-customer-phone') || '' : '';
+                var customerEmail = contactIconsContainer ? contactIconsContainer.getAttribute('data-customer-email') || '' : '';
+                var customerAddress = contactIconsContainer ? contactIconsContainer.getAttribute('data-customer-address') || '' : '';
+
                 var message = '';
-                
+
                 if (action === 'phone') {
                     if (customerPhone) {
                         message = 'Số điện thoại: ' + customerPhone + '\n\nTính năng gọi điện sẽ được tích hợp sau.';
@@ -401,13 +399,29 @@
                         message = 'Khách hàng chưa có địa chỉ.';
                     }
                 }
-                
+
                 if (message) {
-                    alert(message);
+                    adminConfirm(message, { title: 'Liên hệ khách hàng', confirmText: 'Đã hiểu', cancelText: 'Đóng' }).then(function () {});
                 }
                 return;
             }
         });
+
+        // Xóa khách hàng: xác nhận qua modal dùng chung thay confirm() trình duyệt
+        var deleteCustomerForm = document.getElementById('deleteCustomerForm');
+        if (deleteCustomerForm) {
+            deleteCustomerForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                adminConfirm('Xóa khách hàng này? Dữ liệu đơn hàng lịch sử vẫn được giữ.', {
+                    title: 'Xóa khách hàng',
+                    confirmText: 'Xóa'
+                }).then(function (confirmed) {
+                    if (confirmed) {
+                        deleteCustomerForm.submit();
+                    }
+                });
+            });
+        }
 
         var customerSearchInput = document.getElementById('customerSearchInput');
         if (customerSearchInput) {

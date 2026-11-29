@@ -14,6 +14,9 @@
     let lastPollAt = localStorage.getItem(`${storageKey}:since`);
     const seenKeys = new Set(JSON.parse(localStorage.getItem(`${storageKey}:seen`) || '[]'));
 
+    const ICON_ON = '<svg class="adm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    const ICON_OFF = '<svg class="adm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>';
+
     const toastHost = document.createElement('div');
     toastHost.className = 'ops-alert-host';
     document.body.appendChild(toastHost);
@@ -54,10 +57,9 @@
 
     function renderSoundButton() {
         if (!soundButton) return;
-        soundButton.classList.toggle('primary', soundEnabled);
-        soundButton.innerHTML = soundEnabled
-            ? '<i class="fa-solid fa-volume-high"></i> Âm báo: Bật'
-            : '<i class="fa-solid fa-volume-xmark"></i> Âm báo: Tắt';
+        soundButton.classList.toggle('is-on', soundEnabled);
+        soundButton.innerHTML = (soundEnabled ? ICON_ON : ICON_OFF)
+            + (soundEnabled ? ' Âm báo: Bật' : ' Âm báo: Tắt');
     }
 
     function tonePreset(style, kind) {
@@ -87,7 +89,7 @@
             osc.start();
             osc.stop(ctx.currentTime + preset.dur);
         } catch {
-            // Ignore if browser blocks audio.
+            // Bỏ qua nếu trình duyệt chặn audio.
         }
     }
 
@@ -100,7 +102,7 @@
         toast.className = `ops-alert-toast ops-alert-${alert.kind}`;
         toast.innerHTML = `<strong>${alert.title}</strong><span>${alert.message}</span>`;
         if (alert.targetAnchor) {
-            toast.style.cursor = 'pointer';
+            toast.classList.add('is-link');
             toast.addEventListener('click', () => {
                 const target = document.getElementById(alert.targetAnchor);
                 if (!target) return;
@@ -148,7 +150,7 @@
             lastPollAt = data.serverTime;
             localStorage.setItem(`${storageKey}:since`, lastPollAt);
         } catch {
-            // Silent retry on next interval.
+            // Thử lại âm thầm ở chu kỳ sau.
         }
     }
 

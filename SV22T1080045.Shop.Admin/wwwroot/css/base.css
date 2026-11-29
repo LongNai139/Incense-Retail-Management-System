@@ -1,8 +1,8 @@
 /* ═══════════════════════════════════════════════════════
-   DESIGN TOKENS - UNIFIED SYSTEM
+DESIGN TOKEN - HỆ THỐNG THỐNG NHẤT
 ═══════════════════════════════════════════════════════ */
 :root {
-    /* Brand Colors - Light Theme (Storefront) */
+    /* Màu thương hiệu - theme sáng (Storefront) */
     --ink:        #1C1209;
     --ink-2:      #3D2B1A;
     --ink-3:      #6B4F35;
@@ -22,7 +22,7 @@
     --shadow:     0 2px 24px rgba(60,35,10,.08);
     --shadow-lg:  0 8px 48px rgba(60,35,10,.14);
     
-    /* Dark Theme Colors (Admin/Staff/Warehouse) */
+    /* Màu theme tối (Admin/Staff/Warehouse) */
     --wood-deepest: #1a1209;
     --wood-darker: #2d1f14;
     --wood-panel: #241a10;
@@ -40,7 +40,7 @@
     --border-wood: #6b4f2e;
     --border-gold: rgba(201, 169, 97, 0.35);
 
-    /* Form control tokens (admin dark theme) */
+    /* Token điều khiển form (theme tối admin) */
     --control-bg: #1a1008;
     --control-bg-disabled: #231810;
     --control-border: #4a3620;
@@ -53,7 +53,7 @@
     --shadow-gold: 0 4px 20px rgba(201, 169, 97, 0.15);
     --glow-gold: 0 0 20px rgba(201, 169, 97, 0.25);
     
-    /* Semantic Colors */
+    /* Màu ngữ nghĩa */
     --color-success: #52745b;
     --color-success-bg: rgba(82, 116, 91, 0.2);
     --color-success-border: rgba(82, 116, 91, 0.3);
@@ -67,7 +67,7 @@
     --color-info-bg: rgba(80, 108, 131, 0.2);
     --color-info-border: rgba(80, 108, 131, 0.3);
     
-    /* Typography */
+    /* Chữ viết */
     --serif:      'Cormorant Garamond', Georgia, serif;
     --sans:       'Be Vietnam Pro', sans-serif;
     --font-xs:    11px;
@@ -79,7 +79,7 @@
     --font-3xl:   24px;
     --font-4xl:   30px;
     
-    /* Spacing */
+    /* Khoảng cách */
     --space-xs:   4px;
     --space-sm:   8px;
     --space-md:   12px;
@@ -88,7 +88,7 @@
     --space-2xl:  32px;
     --space-3xl:  48px;
     
-    /* Border Radius */
+    /* Bo góc */
     --radius-sm:  4px;
     --radius-md:  8px;
     --radius-lg:  12px;
@@ -96,7 +96,7 @@
     --radius-2xl: 20px;
     --radius-full: 999px;
     
-    /* Transitions */
+    /* Chuyển tiếp */
     --transition-fast: .15s cubic-bezier(.4,0,.2,1);
     --transition: .25s cubic-bezier(.4,0,.2,1);
     --transition-slow: .35s cubic-bezier(.4,0,.2,1);
@@ -110,7 +110,7 @@
     --z-tooltip: 1060;
   }
 /* ═══════════════════════════════════════════════════════
-   RESET & BASE
+RESET & NỀN
 ═══════════════════════════════════════════════════════ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }

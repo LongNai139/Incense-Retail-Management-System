@@ -1,7 +1,7 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿// Xem tài liệu tại https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
+// để biết cách cấu hình project bundle và minify static web assets.
 
-// Write your JavaScript code.
+// Viết mã JavaScript tại đây.
 
 document.querySelectorAll('.fade-up').forEach((element) => {
     if (!('IntersectionObserver' in window)) {
@@ -103,3 +103,21 @@ document.querySelectorAll('[data-dismiss="alert"], [data-bs-dismiss="alert"]').f
         if (e.key === 'Escape' && modal.classList.contains('active')) settle(false);
     });
 })();
+
+// Form xác nhận chung: <form data-confirm="Nội dung?"> thay confirm() trình duyệt.
+document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form || !form.getAttribute || !form.getAttribute('data-confirm')) return;
+    if (form.dataset.confirmAccepted === '1') return;
+    event.preventDefault();
+    if (typeof window.adminConfirm !== 'function') {
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        return;
+    }
+    window.adminConfirm(form.getAttribute('data-confirm')).then(function (confirmed) {
+        if (!confirmed) return;
+        form.dataset.confirmAccepted = '1';
+        setTimeout(function () { delete form.dataset.confirmAccepted; }, 0);
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    });
+});

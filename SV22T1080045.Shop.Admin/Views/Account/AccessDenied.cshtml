@@ -1,5 +1,10 @@
 @{
+    Layout = "_AdminLayout";
     ViewData["Title"] = ViewBag.Title as string ?? "Không có quyền";
+}
+@using SV22T1080045.Shop.Admin.Ui
+
+@{
     var message = ViewBag.Message as string ?? "Bạn không có quyền truy cập trang này.";
     var workspaceUrl = ViewBag.WorkspaceUrl as string;
     var workspaceLabel = ViewBag.WorkspaceLabel as string ?? "Quay lại";
@@ -7,17 +12,23 @@
     var showStorefrontLink = ViewBag.ShowStorefrontLink as bool? ?? true;
 }
 
-<div class="container-custom" style="padding: 48px 16px; max-width: 560px; margin: 0 auto;">
-    <h1 style="font-family: var(--font-serif, Georgia, serif); margin-bottom: 12px;">@ViewData["Title"]</h1>
-    <p style="margin-bottom: 24px; line-height: 1.6;">@message</p>
-    <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Truy cập",
+    Title = ViewData["Title"] as string ?? "Không có quyền",
+    Description = message
+})
+
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    Body = @<div class="adm-row">
         @if (!string.IsNullOrWhiteSpace(workspaceUrl))
         {
-            <a class="nav-btn nav-btn-solid" href="@workspaceUrl">@workspaceLabel</a>
+            <a class="adm-btn adm-btn-primary" href="@workspaceUrl">@workspaceLabel</a>
         }
         @if (showStorefrontLink)
         {
-            <a class="nav-btn nav-btn-ghost" href="@storefrontUrl" target="_blank" rel="noopener">Mở cửa hàng (tab mới)</a>
+            <a class="adm-btn" href="@storefrontUrl" target="_blank" rel="noopener">Mở cửa hàng (tab mới)</a>
         }
     </div>
-</div>
+})

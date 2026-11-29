@@ -1,77 +1,95 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model List<SV22T1080045.Shop.Abstractions.Models.CustomerDebtSummaryModel>
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Báo cáo tổng hợp công nợ";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
-    string StatusBadge(string status) => status switch
+    string StatusBadgeClass(string status) => status switch
     {
-        CustomerDebtStatuses.Pending => "<span class='bd wn'>Chưa thanh toán</span>",
-        CustomerDebtStatuses.PartiallyPaid => "<span class='bd wn'>Thanh toán một phần</span>",
-        CustomerDebtStatuses.Paid => "<span class='bd ok'>Đã thanh toán</span>",
-        CustomerDebtStatuses.Overdue => "<span class='bd er'>Quá hạn</span>",
-        _ => $"<span class='bd mu'>{status}</span>"
+        CustomerDebtStatuses.Pending => "adm-badge-warning",
+        CustomerDebtStatuses.PartiallyPaid => "adm-badge-warning",
+        CustomerDebtStatuses.Paid => "adm-badge-success",
+        CustomerDebtStatuses.Overdue => "adm-badge-danger",
+        _ => "adm-badge-neutral"
+    };
+    string StatusLabel(string status) => status switch
+    {
+        CustomerDebtStatuses.Pending => "Chưa thanh toán",
+        CustomerDebtStatuses.PartiallyPaid => "Thanh toán một phần",
+        CustomerDebtStatuses.Paid => "Đã thanh toán",
+        CustomerDebtStatuses.Overdue => "Quá hạn",
+        _ => status
     };
     string SignedMoney(decimal value, bool positiveIsGood) =>
         value == 0 ? FormatMoney(0)
-        : $"<span class='{(positiveIsGood ? "pos" : "neg")}'>{FormatMoney(value)}</span>";
+        : $"<span class='{(positiveIsGood ? "adm-text-success" : "adm-text-danger")}'>{FormatMoney(value)}</span>";
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <a class="adm-btn" asp-action="Index">@await Html.PartialAsync("Admin/_Icon", "arrow-right") Quay lại tổng quan</a>
+    </div>;
 }
 
-<div class="admin-v2">
-    <div class="hero">
-        <div>
-            <div class="ey">TRẦM HƯƠNG SHOP · BÁO CÁO</div>
-            <h1>Báo cáo tổng hợp công nợ</h1>
-            <p class="sub">Dư nợ đầu kỳ, phát sinh và thanh toán theo từng khách hàng.</p>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Báo cáo",
+    Title = "Báo cáo tổng hợp công nợ",
+    Description = "Dư nợ đầu kỳ, phát sinh và thanh toán theo từng khách hàng.",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Summary" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="startDate">Từ ngày</label>
+                    <input type="date" id="startDate" name="startDate" class="adm-input" value="@ViewBag.StartDate" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="endDate">Đến ngày</label>
+                    <input type="date" id="endDate" name="endDate" class="adm-input" value="@ViewBag.EndDate" />
+                </div>
+                @await Html.PartialAsync("_CustomerFilter")
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        <option value="@CustomerDebtStatuses.Pending" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.Pending)">Chưa thanh toán</option>
+                        <option value="@CustomerDebtStatuses.PartiallyPaid" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.PartiallyPaid)">Thanh toán một phần</option>
+                        <option value="@CustomerDebtStatuses.Paid" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.Paid)">Đã thanh toán</option>
+                        <option value="@CustomerDebtStatuses.Overdue" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.Overdue)">Quá hạn</option>
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a asp-action="Summary" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
         </div>
-        <a asp-action="Index" class="btn gh">← Quay lại tổng quan</a>
     </div>
 
-    <div class="card">
-        <form asp-action="Summary" method="get" class="f">
-            <div>
-                <label class="lb" for="startDate">Từ ngày</label>
-                <input type="date" id="startDate" name="startDate" class="in" value="@ViewBag.StartDate" />
-            </div>
-            <div>
-                <label class="lb" for="endDate">Đến ngày</label>
-                <input type="date" id="endDate" name="endDate" class="in" value="@ViewBag.EndDate" />
-            </div>
-            @await Html.PartialAsync("_CustomerFilter")
-            <div>
-                <label class="lb" for="status">Trạng thái</label>
-                <select id="status" name="status" class="in">
-                    <option value="">Tất cả</option>
-                    <option value="@CustomerDebtStatuses.Pending" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.Pending)">Chưa thanh toán</option>
-                    <option value="@CustomerDebtStatuses.PartiallyPaid" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.PartiallyPaid)">Thanh toán một phần</option>
-                    <option value="@CustomerDebtStatuses.Paid" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.Paid)">Đã thanh toán</option>
-                    <option value="@CustomerDebtStatuses.Overdue" selected="@(ViewBag.SelectedStatus == CustomerDebtStatuses.Overdue)">Quá hạn</option>
-                </select>
-            </div>
-            <button type="submit" class="btn">Lọc</button>
-            <a asp-action="Summary" class="btn gh">Đặt lại</a>
-        </form>
-    </div>
-
-    <div class="card">
-        <div class="tbl-scroll">
-            <table>
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        FlushBody = true,
+        Body = @<div class="adm-table-wrap">
+            <table class="adm-table">
                 <thead>
                     <tr>
                         <th>Mã KH</th>
                         <th>Tên khách hàng</th>
                         <th>Số điện thoại</th>
-                        <th class="r">Dư nợ đầu kỳ</th>
-                        <th class="r">Phát sinh tăng</th>
-                        <th class="r">Phát sinh giảm</th>
-                        <th class="r">Đã thanh toán</th>
-                        <th class="r">Dư nợ cuối kỳ</th>
-                        <th class="r">Nợ quá hạn</th>
+                        <th class="adm-num">Dư nợ đầu kỳ</th>
+                        <th class="adm-num">Phát sinh tăng</th>
+                        <th class="adm-num">Phát sinh giảm</th>
+                        <th class="adm-num">Đã thanh toán</th>
+                        <th class="adm-num">Dư nợ cuối kỳ</th>
+                        <th class="adm-num">Nợ quá hạn</th>
                         <th>Trạng thái</th>
                         <th></th>
                     </tr>
@@ -84,17 +102,15 @@
                             <tr>
                                 <td>@item.CustomerId</td>
                                 <td>@item.CustomerName</td>
-                                <td class="mu">@item.CustomerPhone</td>
-                                <td class="r">@FormatMoney(item.OpeningBalance)</td>
-                                <td class="r">@Html.Raw(SignedMoney(item.DebitAmount, false))</td>
-                                <td class="r">@Html.Raw(SignedMoney(item.CreditAmount, true))</td>
-                                <td class="r">@Html.Raw(SignedMoney(item.PaidAmount, true))</td>
-                                <td class="r"><b>@FormatMoney(item.ClosingBalance)</b></td>
-                                <td class="r">@Html.Raw(SignedMoney(item.OverdueAmount, false))</td>
-                                <td>@Html.Raw(StatusBadge(item.Status))</td>
-                                <td>
-                                    <a asp-action="Ledger" asp-route-customerId="@item.CustomerId" class="btn gh sm">Xem sổ</a>
-                                </td>
+                                <td class="adm-text-muted adm-text-xs">@item.CustomerPhone</td>
+                                <td class="adm-num">@FormatMoney(item.OpeningBalance)</td>
+                                <td class="adm-num">@Html.Raw(SignedMoney(item.DebitAmount, false))</td>
+                                <td class="adm-num">@Html.Raw(SignedMoney(item.CreditAmount, true))</td>
+                                <td class="adm-num">@Html.Raw(SignedMoney(item.PaidAmount, true))</td>
+                                <td class="adm-num"><strong>@FormatMoney(item.ClosingBalance)</strong></td>
+                                <td class="adm-num">@Html.Raw(SignedMoney(item.OverdueAmount, false))</td>
+                                <td><span class="adm-badge @StatusBadgeClass(item.Status)">@StatusLabel(item.Status)</span></td>
+                                <td><a asp-action="Ledger" asp-route-customerId="@item.CustomerId" class="adm-btn adm-btn-sm">Xem sổ</a></td>
                             </tr>
                         }
                     }
@@ -102,12 +118,17 @@
                     {
                         <tr>
                             <td colspan="11">
-                                <div class="em"><b>Không có dữ liệu</b>Thử thay đổi bộ lọc hoặc khoảng thời gian.</div>
+                                @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                {
+                                    Icon = "file-invoice",
+                                    Title = "Không có dữ liệu",
+                                    Message = "Thử thay đổi bộ lọc hoặc khoảng thời gian."
+                                })
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    })
 </div>

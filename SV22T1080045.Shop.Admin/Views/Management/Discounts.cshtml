@@ -1,187 +1,199 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Management.DiscountManagementViewModel
 @using System.Globalization
 @using SV22T1080045.Shop.Models.ViewModels.Management
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Quản lý mã giảm giá";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+
+    Func<dynamic, object> headerActions = @<button class="adm-btn adm-btn-primary" type="button" id="generateCouponCode">@await Html.PartialAsync("Admin/_Icon", "plus") Tạo mã giảm giá</button>;
 }
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Quản lý mã giảm giá</h1>
-        <p>Tạo và quản lý các chương trình khuyến mãi cho khách hàng.</p>
-    </div>
-    <div class="management-actions">
-        <button class="admin-btn primary" type="button" id="generateCouponCode"><i class="fa-solid fa-plus"></i> Create New Promotion</button>
-    </div>
-</section>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Khuyến mãi",
+    Title = "Quản lý mã giảm giá",
+    Description = "Tạo và quản lý các chương trình khuyến mãi cho khách hàng.",
+    Actions = headerActions
+})
 
-<section class="admin-section">
-    <div class="admin-section-head">
-        <div>
-            <h2>Promotion Management</h2>
-            <p class="admin-section-desc">Tạo và quản lý các chương trình khuyến mãi cho khách hàng.</p>
-        </div>
-    </div>
+<div class="adm-stack">
+    <div class="adm-flash-host" id="voucherFlashHost"></div>
 
-    <div class="promotion-cards">
+    <div class="adm-grid-4">
         @if (Model.Vouchers.Any())
         {
             foreach (var voucher in Model.Vouchers.Take(4))
             {
-                <div class="promotion-card">
-                    <div class="promotion-icon">
-                        <i class="fa-solid fa-gift"></i>
-                    </div>
-                    <div class="promotion-info">
-                        <div class="promotion-title">@((voucher.DiscountType == ManagementVoucherDiscountType.Percent) ? $"Discount {voucher.DiscountValue}%" : $"Discount {FormatMoney(voucher.DiscountValue)}")</div>
-                        <div class="promotion-code">Code @voucher.Code</div>
-                        <div class="promotion-details">@voucher.Description</div>
+                <div class="adm-card">
+                    <div class="adm-card-body adm-row">
+                        <span class="adm-voucher-icon">@await Html.PartialAsync("Admin/_Icon", "gift")</span>
+                        <div style="min-width:0;">
+                            <div class="adm-voucher-title">@(voucher.DiscountType == ManagementVoucherDiscountType.Percent ? $"Giảm {voucher.DiscountValue}%" : $"Giảm {FormatMoney(voucher.DiscountValue)}")</div>
+                            <div class="adm-voucher-code">@voucher.Code</div>
+                            <div class="adm-voucher-desc">@voucher.Description</div>
+                        </div>
                     </div>
                 </div>
             }
         }
         else
         {
-            <div class="empty-state">
-                <div class="empty-state-icon"><i class="fa-solid fa-tag"></i></div>
-                <div class="empty-state-title">Chưa có mã giảm giá</div>
-                <div class="empty-state-sub">Tạo mã giảm giá để thu hút khách hàng mới.</div>
+            <div class="adm-card" style="grid-column:1/-1;">
+                @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                {
+                    Icon = "ticket",
+                    Title = "Chưa có mã giảm giá",
+                    Message = "Tạo mã giảm giá để thu hút khách hàng mới."
+                })
             </div>
         }
     </div>
 
-    <div class="admin-panel" style="margin-top: 20px;">
-        <div class="panel-title">List of Codes</div>
-        <div class="admin-table-wrap">
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>Code</th>
-                        <th>Name</th>
-                        <th class="adm-num">Details</th>
-                        <th>Expiration Date</th>
-                        <th>Status</th>
-                        <th>Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.Vouchers.Any())
-                    {
-                        foreach (var voucher in Model.Vouchers)
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Danh sách mã",
+        FlushBody = true,
+        Body = @<div>
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Mã</th>
+                            <th>Tên</th>
+                            <th class="adm-num">Giá trị</th>
+                            <th>Hạn dùng</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Vouchers.Any())
                         {
-                            var isExpired = voucher.ExpiresAt.HasValue && voucher.ExpiresAt.Value < DateTime.Today;
+                            foreach (var voucher in Model.Vouchers)
+                            {
+                                var isExpired = voucher.ExpiresAt.HasValue && voucher.ExpiresAt.Value < DateTime.Today;
+                                <tr>
+                                    <td class="adm-num">@voucher.Id.ToString("D6")</td>
+                                    <td><strong>@voucher.Code</strong></td>
+                                    <td class="adm-num">@voucher.DiscountValue</td>
+                                    <td>@(voucher.ExpiresAt.HasValue ? voucher.ExpiresAt.Value.ToString("dd/MM/yyyy") : "Không giới hạn")</td>
+                                    <td>
+                                        <span class="adm-badge @(voucher.IsActive && !isExpired ? "adm-badge-success" : "adm-badge-neutral")">@(voucher.IsActive ? "Đang dùng" : "Ngừng")</span>
+                                        @if (isExpired)
+                                        {
+                                            <span class="adm-badge adm-badge-danger" style="margin-left:8px;">Đã hết hạn</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="adm-row" style="gap:6px;">
+                                            <form asp-controller="Management" asp-action="ToggleVoucher" method="post" data-voucher-toggle-form style="display:inline;">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@voucher.Id" />
+                                                <button class="adm-btn adm-btn-sm @(voucher.IsActive && !isExpired ? "adm-btn-primary" : "")" type="submit" data-voucher-toggle-button title="@(voucher.IsActive ? "Ngừng mã" : "Bật mã")">
+                                                    <span data-voucher-icon-on hidden="@(voucher.IsActive ? null : "hidden")">@await Html.PartialAsync("Admin/_Icon", "check")</span>
+                                                    <span data-voucher-icon-off hidden="@(voucher.IsActive ? "hidden" : null)">@await Html.PartialAsync("Admin/_Icon", "x")</span>
+                                                </button>
+                                            </form>
+                                            @if (isExpired)
+                                            {
+                                                <button class="adm-icon-btn adm-icon-btn-sm" type="button" data-delete-voucher data-voucher-id="@voucher.Id" title="Xóa mã giảm giá" aria-label="Xóa mã giảm giá">@await Html.PartialAsync("Admin/_Icon", "trash-2")</button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
                             <tr>
-                                <td>@voucher.Id.ToString("D6")</td>
-                                <td>@voucher.Code</td>
-                                <td class="adm-num">@voucher.DiscountValue</td>
-                                <td>@(voucher.ExpiresAt.HasValue ? voucher.ExpiresAt.Value.ToString("dd/MM/yyyy") : "Không giới hạn")</td>
-                                <td>
-                                    <span class="status-badge @(voucher.IsActive ? "status-ready" : "status-cancel")">@(voucher.IsActive ? "Active" : "Inactive")</span>
-                                    @if (isExpired)
+                                <td colspan="6">
+                                    @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
                                     {
-                                        <span class="status-badge status-cancel" style="margin-left: 8px;">Đã hết hạn</span>
-                                    }
-                                </td>
-                                <td>
-                                    <form asp-controller="Management" asp-action="ToggleVoucher" method="post" data-voucher-toggle-form style="display:inline;">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@voucher.Id" />
-                                        <button class="admin-btn" type="submit" data-voucher-toggle-button style="margin-left:8px; padding:4px 8px; font-size:11px;">
-                                            <i class="fa-solid @(voucher.IsActive ? "fa-toggle-on" : "fa-toggle-off")"></i>
-                                        </button>
-                                    </form>
-                                    @if (isExpired)
-                                    {
-                                        <button class="admin-btn delete-btn" type="button" data-delete-voucher data-voucher-id="@voucher.Id" style="margin-left:8px; padding:4px 8px; font-size:11px;" title="Xóa mã giảm giá">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
-                                    }
+                                        Icon = "ticket",
+                                        Title = "Chưa có mã giảm giá",
+                                        Message = "Danh sách mã giảm giá sẽ hiển thị ở đây."
+                                    })
                                 </td>
                             </tr>
                         }
-                    }
-                    else
-                    {
-                        <tr>
-                            <td colspan="6">
-                                <div class="empty-state">
-                                    <div class="empty-state-icon"><i class="fa-solid fa-tags"></i></div>
-                                    <div class="empty-state-title">Chưa có mã giảm giá</div>
-                                    <div class="empty-state-sub">Danh sách mã giảm giá sẽ hiển thị ở đây.</div>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
-</section>
+    })
+</div>
 
 <!-- Modal tạo mã giảm giá -->
-<div class="modal-overlay" id="createPromotionModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Tạo mã giảm giá mới</h3>
-            <button class="modal-close" type="button" id="closeModalBtn">
-                <i class="fa-solid fa-xmark"></i>
+<div class="adm-modal-overlay" id="createPromotionModal" role="dialog" aria-modal="true" aria-labelledby="createPromotionModalTitle">
+    <div class="adm-modal adm-modal-lg">
+        <div class="adm-modal-head">
+            <h3 class="adm-modal-title" id="createPromotionModalTitle">Tạo mã giảm giá mới</h3>
+            <button class="adm-modal-close" type="button" id="closeModalBtn" aria-label="Đóng">
+                @await Html.PartialAsync("Admin/_Icon", "x")
             </button>
         </div>
-        <div class="modal-body">
+        <div class="adm-modal-body">
             @if (!string.IsNullOrWhiteSpace(Model.VoucherMessage))
             {
-                <div class="status-badge status-ready" style="margin-bottom:12px;">@Model.VoucherMessage</div>
+                <div class="adm-alert adm-alert-success" style="margin-bottom:12px;">@Model.VoucherMessage</div>
             }
             <form asp-controller="Management" asp-action="SaveVoucher" method="post" id="voucherForm">
                 @Html.AntiForgeryToken()
-                <div class="form-grid">
-                    <div class="field">
-                        <label>Code</label>
-                        <div class="input-group">
-                            <input class="admin-input coupon-code" id="couponCodeInput" name="Code" value="@Model.VoucherForm.Code" required />
-                            <button class="admin-btn" type="button" id="generateCouponCode" title="Sinh mã tự động">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i>
-                            </button>
+                <div class="adm-form-grid">
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label">Code</label>
+                        <div class="adm-search-inline">
+                            <input class="adm-input coupon-code" id="couponCodeInput" name="Code" value="@Model.VoucherForm.Code" required />
+                            <button class="adm-icon-btn" type="button" id="generateCodeBtn" title="Sinh mã tự động" aria-label="Sinh mã tự động">@await Html.PartialAsync("Admin/_Icon", "sparkles")</button>
                         </div>
                     </div>
-                    <div class="field">
-                        <label>Loại giảm</label>
-                        <select class="admin-select" name="DiscountType">
+                    <div class="adm-field">
+                        <label class="adm-label">Loại giảm</label>
+                        <select class="adm-select" name="DiscountType">
                             <option value="1" selected="@(Model.VoucherForm.DiscountType == ManagementVoucherDiscountType.Percent ? "selected" : null)">Phần trăm</option>
                             <option value="2" selected="@(Model.VoucherForm.DiscountType == ManagementVoucherDiscountType.FixedAmount ? "selected" : null)">Số tiền cố định</option>
                         </select>
                     </div>
-                    <div class="field"><label>Giá trị</label><input class="admin-input" type="number" name="DiscountValue" min="1" step="1" value="@Model.VoucherForm.DiscountValue.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                    <div class="field"><label>Giảm tối đa</label><input class="admin-input" type="number" name="MaxDiscount" min="0" step="1000" value="@(Model.VoucherForm.MaxDiscount.HasValue ? Model.VoucherForm.MaxDiscount.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")" /></div>
-                    <div class="field"><label>Đơn tối thiểu</label><input class="admin-input" type="number" name="MinOrderAmount" min="0" step="1000" value="@Model.VoucherForm.MinOrderAmount.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
-                    <div class="field"><label>Số lượt dùng</label><input class="admin-input" type="number" name="MaxUsage" min="1" value="@Model.VoucherForm.MaxUsage" /></div>
-                    <div class="field"><label>Hạn dùng</label><input class="admin-input" type="date" name="ExpiresAt" value="@(Model.VoucherForm.ExpiresAt.HasValue ? Model.VoucherForm.ExpiresAt.Value.ToString("yyyy-MM-dd") : "")" /></div>
-                    <div class="field"><label>Mô tả</label><input class="admin-input" name="Description" value="@Model.VoucherForm.Description" placeholder="Ví dụ: giảm cho đơn đầu tiên" /></div>
+                    <div class="adm-field"><label class="adm-label">Giá trị</label><input class="adm-input" type="number" name="DiscountValue" min="1" step="1" value="@Model.VoucherForm.DiscountValue.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                    <div class="adm-field"><label class="adm-label">Giảm tối đa</label><input class="adm-input" type="number" name="MaxDiscount" min="0" step="1000" value="@(Model.VoucherForm.MaxDiscount.HasValue ? Model.VoucherForm.MaxDiscount.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")" /></div>
+                    <div class="adm-field"><label class="adm-label">Đơn tối thiểu</label><input class="adm-input" type="number" name="MinOrderAmount" min="0" step="1000" value="@Model.VoucherForm.MinOrderAmount.ToString("0.##", CultureInfo.InvariantCulture)" /></div>
+                    <div class="adm-field"><label class="adm-label">Số lượt dùng</label><input class="adm-input" type="number" name="MaxUsage" min="1" value="@Model.VoucherForm.MaxUsage" /></div>
+                    <div class="adm-field"><label class="adm-label">Hạn dùng</label><input class="adm-input" type="date" name="ExpiresAt" value="@(Model.VoucherForm.ExpiresAt.HasValue ? Model.VoucherForm.ExpiresAt.Value.ToString("yyyy-MM-dd") : "")" /></div>
+                    <div class="adm-field"><label class="adm-label">Mô tả</label><input class="adm-input" name="Description" value="@Model.VoucherForm.Description" placeholder="Ví dụ: giảm cho đơn đầu tiên" /></div>
                 </div>
             </form>
         </div>
-        <div class="modal-footer">
-            <button class="admin-btn" type="button" id="cancelModalBtn">Hủy</button>
-            <button class="admin-btn primary" type="submit" form="voucherForm"><i class="fa-solid fa-check"></i> Xác nhận tạo mã</button>
+        <div class="adm-modal-foot">
+            <button class="adm-btn" type="button" id="cancelModalBtn">Hủy</button>
+            <button class="adm-btn adm-btn-primary" type="submit" form="voucherForm">@await Html.PartialAsync("Admin/_Icon", "check") Xác nhận tạo mã</button>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        // Modal functionality
         var modal = document.getElementById('createPromotionModal');
         var openModalBtn = document.getElementById('generateCouponCode');
+        var generateCodeBtn = document.getElementById('generateCodeBtn');
         var closeModalBtn = document.getElementById('closeModalBtn');
         var cancelModalBtn = document.getElementById('cancelModalBtn');
+        var flashHost = document.getElementById('voucherFlashHost');
+
+        function showPageFlash(kind, text) {
+            if (!flashHost) return;
+            var el = document.createElement('div');
+            el.className = 'adm-flash adm-flash-' + kind;
+            el.setAttribute('role', 'alert');
+            el.textContent = text;
+            flashHost.appendChild(el);
+        }
 
         function openModal() {
             if (modal) {
@@ -207,7 +219,7 @@
             cancelModalBtn.addEventListener('click', closeModal);
         }
 
-        // Close modal when clicking outside
+        // Đóng modal khi click ra ngoài
         if (modal) {
             modal.addEventListener('click', function (event) {
                 if (event.target === modal) {
@@ -216,29 +228,37 @@
             });
         }
 
-        // Close modal with Escape key
+        // Đóng modal bằng phím Escape
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && modal && modal.classList.contains('active')) {
                 closeModal();
             }
         });
 
-        // Generate coupon code
-        var generateCodeBtn = document.getElementById('generateCouponCode');
+        // Generate coupon code (dùng chung cho 2 nút: header + trong form)
         var couponInput = document.getElementById('couponCodeInput');
-        if (generateCodeBtn && couponInput) {
-            generateCodeBtn.addEventListener('click', function () {
-                var now = new Date();
-                var datePart = String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
-                var randomPart = Math.random().toString(36).slice(2, 6).toUpperCase();
-                couponInput.value = 'TRAM' + datePart + randomPart;
-                couponInput.classList.add('generated-coupon');
-                couponInput.focus();
-                couponInput.select();
-                window.setTimeout(function () {
-                    couponInput.classList.remove('generated-coupon');
-                }, 1200);
-            });
+        function generateCoupon() {
+            if (!couponInput) return;
+            var now = new Date();
+            var datePart = String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+            var randomPart = Math.random().toString(36).slice(2, 6).toUpperCase();
+            couponInput.value = 'TRAM' + datePart + randomPart;
+            couponInput.classList.add('generated-coupon');
+            couponInput.focus();
+            couponInput.select();
+            window.setTimeout(function () {
+                couponInput.classList.remove('generated-coupon');
+            }, 1200);
+        }
+        if (generateCodeBtn) {
+            generateCodeBtn.addEventListener('click', generateCoupon);
+        }
+
+        // Hiện flash sau khi xóa mã thành công rồi reload
+        var pendingFlash = sessionStorage.getItem('voucherFlash');
+        if (pendingFlash) {
+            sessionStorage.removeItem('voucherFlash');
+            showPageFlash('success', pendingFlash);
         }
 
         document.addEventListener('submit', function (event) {
@@ -268,16 +288,17 @@
                     if (!button) {
                         return;
                     }
-                    var icon = button.querySelector('i');
-                    button.classList.toggle('primary', data.isActive);
-                    if (icon) {
-                        icon.classList.toggle('fa-toggle-on', data.isActive);
-                        icon.classList.toggle('fa-toggle-off', !data.isActive);
+                    var iconOn = button.querySelector('[data-voucher-icon-on]');
+                    var iconOff = button.querySelector('[data-voucher-icon-off]');
+                    button.classList.toggle('adm-btn-primary', data.isActive);
+                    if (iconOn && iconOff) {
+                        iconOn.hidden = !data.isActive;
+                        iconOff.hidden = data.isActive;
                     }
                     button.title = data.message || '';
                 })
                 .catch(function () {
-                    alert('Không cập nhật được mã giảm giá. Vui lòng thử lại.');
+                    showPageFlash('danger', 'Không cập nhật được mã giảm giá. Vui lòng thử lại.');
                 })
                 .finally(function () {
                     if (button) {
@@ -286,7 +307,7 @@
                 });
         });
 
-        // Handle delete voucher button
+        // Xử lý nút xóa voucher
         document.addEventListener('click', function (event) {
             var deleteBtn = event.target.closest('[data-delete-voucher]');
             if (!deleteBtn) {
@@ -295,13 +316,19 @@
 
             event.preventDefault();
             var voucherId = deleteBtn.getAttribute('data-voucher-id');
-            
-            if (confirm('Bạn có chắc muốn xóa mã giảm giá này? Dữ liệu sẽ được lưu trữ nhưng không hiển thị nữa.')) {
+
+            adminConfirm('Bạn có chắc muốn xóa mã giảm giá này? Dữ liệu sẽ được lưu trữ nhưng không hiển thị nữa.', {
+                title: 'Xóa mã giảm giá',
+                confirmText: 'Xóa'
+            }).then(function (confirmed) {
+                if (!confirmed) {
+                    return;
+                }
                 deleteBtn.disabled = true;
-                
+
                 fetch('/Management/DeleteVoucher', {
                     method: 'POST',
-                    headers: { 
+                    headers: {
                         'X-Requested-With': 'XMLHttpRequest',
                         'Content-Type': 'application/x-www-form-urlencoded'
                     },
@@ -315,19 +342,19 @@
                 })
                 .then(function (data) {
                     if (data.success) {
-                        alert(data.message);
+                        sessionStorage.setItem('voucherFlash', data.message || 'Đã xóa mã giảm giá.');
                         location.reload();
                     } else {
-                        alert(data.message);
+                        showPageFlash('danger', data.message || 'Không xóa được mã giảm giá.');
                     }
                 })
                 .catch(function () {
-                    alert('Không xóa được mã giảm giá. Vui lòng thử lại.');
+                    showPageFlash('danger', 'Không xóa được mã giảm giá. Vui lòng thử lại.');
                 })
                 .finally(function () {
                     deleteBtn.disabled = false;
                 });
-            }
+            });
         });
     </script>
 }
