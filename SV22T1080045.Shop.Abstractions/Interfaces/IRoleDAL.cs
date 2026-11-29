@@ -3,7 +3,7 @@ using SV22T1080045.Shop.DomainModels;
 namespace SV22T1080045.Shop.Abstractions.Interfaces
 {
     /// <summary>
-    /// Data Access Layer cho Roles
+    /// Tầng truy cập dữ liệu cho Roles
     /// </summary>
     public interface IRoleDAL
     {

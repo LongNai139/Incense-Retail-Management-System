@@ -83,37 +83,53 @@ namespace SV22T1080045.Shop.Payments.MoMo
                 signature
             };
 
-            var client = _httpClientFactory.CreateClient(nameof(MoMoService));
-            using var content = new StringContent(
-                JsonSerializer.Serialize(payload),
-                Encoding.UTF8,
-                "application/json");
-
-            using var response = await client.PostAsync(_options.Endpoint, content, cancellationToken);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
+            MoMoPaymentResult result;
+            try
             {
+                var client = _httpClientFactory.CreateClient(nameof(MoMoService));
+                client.Timeout = TimeSpan.FromSeconds(15);
+                using var content = new StringContent(
+                    JsonSerializer.Serialize(payload),
+                    Encoding.UTF8,
+                    "application/json");
+
+                using var response = await client.PostAsync(_options.Endpoint, content, cancellationToken);
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return new MoMoPaymentResult
+                    {
+                        IsSuccess = false,
+                        Message = $"MoMo API lỗi HTTP {(int)response.StatusCode}. Vui lòng thử lại."
+                    };
+                }
+
+                using var doc = JsonDocument.Parse(body);
+                var root = doc.RootElement;
+                var resultCode = root.TryGetProperty("resultCode", out var rc) ? rc.GetInt32() : -1;
+                var message = root.TryGetProperty("message", out var msg) ? msg.GetString() ?? "" : "";
+                var payUrl = root.TryGetProperty("payUrl", out var url) ? url.GetString() : null;
+
+                result = new MoMoPaymentResult
+                {
+                    IsSuccess = resultCode == 0 && !string.IsNullOrWhiteSpace(payUrl),
+                    PayUrl = payUrl,
+                    ResultCode = resultCode,
+                    Message = resultCode == 0 ? "Tạo link MoMo thành công." : $"MoMo từ chối: {message} (mã {resultCode})"
+                };
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                // Timeout/mất kết nối/phản hồi không phải JSON → báo lỗi thay vì 500.
                 return new MoMoPaymentResult
                 {
                     IsSuccess = false,
-                    Message = $"MoMo API lỗi HTTP {(int)response.StatusCode}: {body}"
+                    Message = "Không kết nối được MoMo. Vui lòng thử lại sau."
                 };
             }
 
-            using var doc = JsonDocument.Parse(body);
-            var root = doc.RootElement;
-            var resultCode = root.TryGetProperty("resultCode", out var rc) ? rc.GetInt32() : -1;
-            var message = root.TryGetProperty("message", out var msg) ? msg.GetString() ?? "" : "";
-            var payUrl = root.TryGetProperty("payUrl", out var url) ? url.GetString() : null;
-
-            return new MoMoPaymentResult
-            {
-                IsSuccess = resultCode == 0 && !string.IsNullOrWhiteSpace(payUrl),
-                PayUrl = payUrl,
-                ResultCode = resultCode,
-                Message = resultCode == 0 ? "Tạo link MoMo thành công." : $"MoMo từ chối: {message} (mã {resultCode})"
-            };
+            return result;
         }
 
         public MoMoIpnResult ReadIpnBody(string jsonBody)

@@ -27,7 +27,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
         void InvalidateUser(int userId);
 
         /// <summary>
-        /// Xóa cache quyền của toàn bộ user (gọi khi thay đổi quyền của một Role hoặc Group).
+        /// Xóa cache quyền của toàn bộ user (gọi khi thay đổi quyền của một Role).
         /// </summary>
         void InvalidateAll();
     }

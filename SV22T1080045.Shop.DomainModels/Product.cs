@@ -51,7 +51,7 @@ namespace SV22T1080045.Shop.DomainModels
         public int CategoryId { get; set; }
         public int UnitId { get; set; }
 
-        // ── Navigation properties ─────────────────────────────────────────────
+        // ── Thuộc tính điều hướng ─────────────────────────────────────────────
         [ForeignKey("CategoryId")]
         public virtual Category? Category { get; set; }
 

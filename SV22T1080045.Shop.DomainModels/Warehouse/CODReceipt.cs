@@ -14,7 +14,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public int OrderId { get; set; }
 
         /// <summary>
-        /// Mã phiếu sinh server-side, unique
+        /// Mã phiếu sinh server-side, duy nhất
         /// </summary>
         public string ReceiptCode { get; set; } = string.Empty;
 
@@ -30,7 +30,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public string PaymentMethod { get; set; } = string.Empty;
 
         /// <summary>
-        /// Pending, Verified, Rejected, Voided
+        /// Trạng thái: Pending, Verified, Rejected, Voided
         /// </summary>
         public string Status { get; set; } = CODReceiptStatuses.Pending;
 
@@ -61,7 +61,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime? RejectedAt { get; set; }
 
         /// <summary>
-        /// Required khi Rejected
+        /// Bắt buộc khi Rejected
         /// </summary>
         public string? RejectionReason { get; set; }
 
@@ -69,12 +69,12 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime? VoidedAt { get; set; }
 
         /// <summary>
-        /// Required khi Voided
+        /// Bắt buộc khi Voided
         /// </summary>
         public string? VoidReason { get; set; }
 
         /// <summary>
-        /// Client/request key, unique theo OrderId + IdempotencyKey
+        /// Khóa idempotency do client sinh, duy nhất theo OrderId + IdempotencyKey
         /// </summary>
         public string IdempotencyKey { get; set; } = string.Empty;
 
@@ -82,11 +82,11 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime? UpdatedTime { get; set; }
 
         /// <summary>
-        /// Optimistic concurrency token
+        /// Token chống ghi đồng thời (optimistic concurrency)
         /// </summary>
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
-        // Navigation properties
+        // Thuộc tính điều hướng
         public virtual Order Order { get; set; } = null!;
     }
 }

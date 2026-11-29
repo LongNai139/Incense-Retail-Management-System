@@ -6,7 +6,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
 {
     public interface IWarehouseService
     {
-        // Stock Transaction methods
+        // Giao dịch kho
         List<StockTransaction> ListStockTransactions(int productId, DateTime? fromDate, DateTime? toDate, string? transactionType, string? reference, int page, int pageSize, out int totalCount);
         StockTransaction? GetStockTransaction(int id);
         int AddStockTransaction(StockTransactionRequest request, out string error);
@@ -15,7 +15,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
         List<ReimportOrderLine> ListReimportOrderLines(int orderId);
         bool AddReimportTransaction(ReimportStockRequest request, out string error);
 
-        // Stock Inventory methods
+        // Tồn kho
         List<StockInventory> ListStockInventories();
         List<StockInventory> ListStockInventories(int page, int pageSize, out int totalCount);
         (List<StockInventory> LowStock, List<StockInventory> OutOfStock) GetInventoryAlerts(int take);

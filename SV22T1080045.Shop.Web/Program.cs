@@ -78,7 +78,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch
     {
-        // Database may be offline during startup.
+        // Database có thể đang offline lúc khởi động.
     }
 }
 

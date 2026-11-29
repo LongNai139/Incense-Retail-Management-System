@@ -18,7 +18,6 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return _context.Customers
                 .AsNoTracking()
                 .Include(c => c.RoleEntity)
-                .Include(c => c.Group)
                 .FirstOrDefault(c => !c.IsDeleted && c.Id == id);
         }
 
@@ -28,7 +27,6 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             return _context.Customers
                 .AsNoTracking()
                 .Include(c => c.RoleEntity)
-                .Include(c => c.Group)
                 .FirstOrDefault(c => !c.IsDeleted && c.Phone == normalizedPhone);
         }
 
@@ -44,7 +42,9 @@ namespace SV22T1080045.Shop.DataLayers.Implements
         {
             return _context.Customers
                 .AsNoTracking()
-                .Where(c => !c.IsDeleted)
+                .Where(c => !c.IsDeleted &&
+                    ((c.RoleEntity == null && c.Role != CustomerRoles.Customer) ||
+                     (c.RoleEntity != null && c.RoleEntity.Name != CustomerRoles.Customer)))
                 .OrderBy(c => c.CustomerName)
                 .Select(c => new Customer
                 {
@@ -84,7 +84,6 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             existing.Email = customer.Email;
             existing.Address = customer.Address;
             existing.RoleId = customer.RoleId;
-            existing.GroupId = customer.GroupId;
 
             _context.SaveChanges();
             return true;

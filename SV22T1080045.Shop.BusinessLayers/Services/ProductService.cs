@@ -53,14 +53,14 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 PageSize = 100  // Lấy đủ để filter cho dashboard
             }).Products;
 
-            // Filter best sellers trong memory
+            // Lọc best seller trong bộ nhớ
             var bestSellers = allProducts
                 .OrderByDescending(p => p.SoldCount ?? 0)
                 .ThenByDescending(p => p.CreatedTime)
                 .Take(5)
                 .ToList();
 
-            // Filter low stock trong memory
+            // Lọc sắp hết hàng trong bộ nhớ
             var lowStockProducts = allProducts
                 .Where(p =>
                 {
@@ -73,7 +73,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 .Take(5)
                 .ToList();
 
-            // Count out of stock trong memory
+            // Đếm sản phẩm hết hàng trong bộ nhớ
             var outOfStockCount = allProducts.Count(p =>
             {
                 var qty = p.Inventory?.Quantity ?? 0;

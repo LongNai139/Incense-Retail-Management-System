@@ -40,3 +40,7 @@ tessdata/
 
 # Duplicate HTML prototypes (MVC is source of truth)
 01-prototype/New folder/
+
+# Runtime app data/logs (Serilog file sink)
+**/App_Data/
+node_modules/

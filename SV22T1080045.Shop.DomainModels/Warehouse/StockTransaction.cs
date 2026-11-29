@@ -6,16 +6,16 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
     {
         public int Id { get; set; }
         public int ProductId { get; set; }
-        public string? ProductName { get; set; } // Product name from join
+        public string? ProductName { get; set; } // Tên sản phẩm từ join
         
-        public int Quantity { get; set; } // Magnitude; inventory direction follows TransactionType
+        public int Quantity { get; set; } // Trị tuyệt đối; chiều nhập/xuất theo TransactionType
         public string TransactionType { get; set; } = StockTransactionTypes.Import; // Import, Export, Restock, Reimport, Adjustment
         
         public decimal UnitPrice { get; set; }
         public decimal TotalAmount => Quantity * UnitPrice;
         
-        public string? ReferenceNumber { get; set; } // Order ID, invoice number, etc.
-        public int? RelatedOrderDetailId { get; set; } // Source order line for a customer re-import
+        public string? ReferenceNumber { get; set; } // Mã đơn hàng, số hóa đơn, v.v.
+        public int? RelatedOrderDetailId { get; set; } // Dòng đơn gốc khi tái nhập hàng trả của khách
         public string? Reason { get; set; }
         
         public DateTime TransactionDate { get; set; }

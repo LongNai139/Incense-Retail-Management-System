@@ -25,7 +25,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Product
         public string? Origin { get; set; }
         public string? UsageTag { get; set; }
         public int? MinRating { get; set; }
-        public string SortBy { get; set; } = "default";  // default | bestseller | newest | price-asc | price-desc | rating
+        public string SortBy { get; set; } = "default";  // Giá trị: default | bestseller | newest | price-asc | price-desc | rating
 
         // ── Phân trang ────────────────────────────────────────────────────
         public int CurrentPage { get; set; } = 1;

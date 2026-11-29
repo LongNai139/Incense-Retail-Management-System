@@ -1,8 +1,8 @@
 namespace SV22T1080045.Shop.Admin.Extensions
 {
     /// <summary>
-    /// Che masking PII phia server cho response JSON/backoffice.
-    /// Mot noi duy nhat dinh nghia dang mask — tranh lap o nhieu controller/view.
+    /// Che masking PII phía server cho response JSON/backoffice.
+    /// Một nơi duy nhất định nghĩa dạng mask — tránh lặp ở nhiều controller/view.
     /// </summary>
     public static class PiiMask
     {
@@ -26,7 +26,7 @@ namespace SV22T1080045.Shop.Admin.Extensions
             return $"{name}@{parts[1]}";
         }
 
-        /// <summary>Dia chi chi giu doan cuoi de doi chieu khi can — phan dau an.</summary>
+        /// <summary>Địa chỉ chỉ giữ đoạn cuối để đối chiếu khi cần — phần đầu ẩn.</summary>
         public static string Address(string? address)
         {
             if (string.IsNullOrWhiteSpace(address))

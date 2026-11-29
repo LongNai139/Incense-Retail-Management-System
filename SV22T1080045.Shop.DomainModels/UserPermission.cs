@@ -32,7 +32,7 @@ namespace SV22T1080045.Shop.DomainModels
         /// </summary>
         public DateTime? ExpiresAt { get; set; }
 
-        // Navigation properties
+        // Thuộc tính điều hướng
         [ForeignKey(nameof(UserId))]
         public virtual Customer? User { get; set; }
 

@@ -3,8 +3,6 @@ using SV22T1080045.Shop.DomainModels;
 
 namespace SV22T1080045.Shop.Models
 {
-    // Use UserSignInRequest from Common layer instead
-    // This file can be removed after migration
     public class LoginViewModel
     {
         [Required(ErrorMessage = "Số điện thoại là bắt buộc.")]

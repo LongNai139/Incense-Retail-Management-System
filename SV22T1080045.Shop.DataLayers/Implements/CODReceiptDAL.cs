@@ -121,7 +121,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             
             conn.Execute(sql, parameters, transaction: AmbientTx);
             
-            // Get the inserted Id
+            // Lấy Id vừa insert
             string getIdSql = "SELECT CAST(SCOPE_IDENTITY() AS int)";
             return conn.QuerySingle<int>(getIdSql, transaction: AmbientTx);
         }

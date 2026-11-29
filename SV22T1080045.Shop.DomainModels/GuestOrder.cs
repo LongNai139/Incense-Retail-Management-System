@@ -26,7 +26,7 @@ namespace SV22T1080045.Shop.DomainModels
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 
-        // Navigation
+        // Thuộc tính điều hướng
         public Order? Order { get; set; }
         public Customer? ConvertedCustomer { get; set; }
     }

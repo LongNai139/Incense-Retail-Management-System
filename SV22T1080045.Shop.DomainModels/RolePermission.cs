@@ -22,7 +22,7 @@ namespace SV22T1080045.Shop.DomainModels
         /// </summary>
         public int? GrantedBy { get; set; }
 
-        // Navigation properties
+        // Thuộc tính điều hướng
         [ForeignKey(nameof(RoleId))]
         public virtual Role? Role { get; set; }
 

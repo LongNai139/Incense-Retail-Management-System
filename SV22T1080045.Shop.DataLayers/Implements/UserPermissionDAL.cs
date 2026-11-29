@@ -129,7 +129,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
             var existing = _context.UserPermissions
                 .FirstOrDefault(up => up.UserId == userId && up.PermissionId == permissionId);
 
-            // null means inherit the role permission, so remove any account-level override.
+            // null nghĩa là kế thừa quyền của role — xóa override ở cấp tài khoản nếu có.
             if (!isGranted.HasValue)
             {
                 if (existing == null)

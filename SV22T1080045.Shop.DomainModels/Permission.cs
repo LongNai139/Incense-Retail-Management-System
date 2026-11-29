@@ -34,7 +34,7 @@ namespace SV22T1080045.Shop.DomainModels
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 
-        // Navigation properties
+        // Thuộc tính điều hướng
         public virtual ICollection<RolePermission> RolePermissions { get; set; } = new List<RolePermission>();
         public virtual ICollection<UserPermission> UserPermissions { get; set; } = new List<UserPermission>();
     }

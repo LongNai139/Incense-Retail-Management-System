@@ -5,6 +5,7 @@ using SV22T1080045.Shop.Abstractions.Models.Warehouse;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DataLayers;
 using SV22T1080045.Shop.DomainModels;
+using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.DomainModels.Warehouse;
 
 namespace SV22T1080045.Shop.BusinessLayers.Services
@@ -43,7 +44,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (collectedBy <= 0)
                 return (false, "Không xác định được nhân viên thu", null);
 
-            // Validate input
+            // Kiểm tra dữ liệu đầu vào
             if (amount <= 0 || amount != decimal.Truncate(amount))
                 return (false, "Số tiền phải là số nguyên dương (VND)", null);
 
@@ -58,7 +59,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (existingReceipt != null)
                 return (true, "Phiếu thu đã tồn tại (idempotent)", existingReceipt);
 
-            // Validate order
+            // Kiểm tra đơn hàng
             var order = _orderDAL.GetOrder(orderId);
             if (order == null)
                 return (false, "Đơn hàng không tồn tại", null);
@@ -81,7 +82,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 {
                     OrderId = orderId,
                     ExceptionType = order.FinalAmount < 0 ? DebtExceptionTypes.FinalAmountNegative : DebtExceptionTypes.FinalAmountZero,
-                    OrderCode = $"TH{orderId:D6}",
+                    OrderCode = OrderStatusLabels.FormatOrderCode(orderId),
                     TotalAmount = order.TotalAmount,
                     DiscountAmount = order.DiscountAmount,
                     FinalAmount = order.FinalAmount,
@@ -211,7 +212,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     {
                         OrderId = lockedOrder.Id,
                         ExceptionType = lockedOrder.FinalAmount < 0 ? DebtExceptionTypes.FinalAmountNegative : DebtExceptionTypes.FinalAmountZero,
-                        OrderCode = $"TH{lockedOrder.Id:D6}",
+                        OrderCode = OrderStatusLabels.FormatOrderCode(lockedOrder.Id),
                         TotalAmount = lockedOrder.TotalAmount,
                         DiscountAmount = lockedOrder.DiscountAmount,
                         FinalAmount = lockedOrder.FinalAmount,
@@ -237,7 +238,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     {
                         OrderId = lockedOrder.Id,
                         ExceptionType = DebtExceptionTypes.ReconciliationMismatch,
-                        OrderCode = $"TH{lockedOrder.Id:D6}",
+                        OrderCode = OrderStatusLabels.FormatOrderCode(lockedOrder.Id),
                         TotalAmount = lockedOrder.TotalAmount,
                         DiscountAmount = lockedOrder.DiscountAmount,
                         FinalAmount = lockedOrder.FinalAmount,
@@ -351,7 +352,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             var items = _codReceiptDAL.GetRecentListItems(Math.Clamp(take, 1, 500), status);
             foreach (var item in items)
-                item.OrderCode = $"TH{item.OrderId:D6}";
+                item.OrderCode = OrderStatusLabels.FormatOrderCode(item.OrderId);
             return items;
         }
 
@@ -359,7 +360,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             var item = _codReceiptDAL.GetListItemById(receiptId);
             if (item != null)
-                item.OrderCode = $"TH{item.OrderId:D6}";
+                item.OrderCode = OrderStatusLabels.FormatOrderCode(item.OrderId);
             return item;
         }
     }

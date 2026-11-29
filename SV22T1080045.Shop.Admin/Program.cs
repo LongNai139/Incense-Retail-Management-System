@@ -12,16 +12,16 @@ using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Disable Browser Link
+// Tắt Browser Link
 builder.WebHost.UseSetting("Microsoft.AspNetCore.Diagnostics.BrowserLink.Enabled", "false");
 
-// Configure logging
+// Cấu hình logging
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 builder.Logging.SetMinimumLevel(LogLevel.Information);
 
-// Add file logger provider
+// Thêm file logger provider
 builder.Logging.AddProvider(new FileLoggerProvider(Directory.GetCurrentDirectory()));
 
 builder.Services.AddControllersWithViews();
@@ -205,6 +205,6 @@ static void SeedStaffAccounts(WebApplication app)
     }
     catch
     {
-        // Database may be offline during startup.
+        // Database có thể đang offline lúc khởi động.
     }
 }

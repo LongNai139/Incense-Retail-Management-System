@@ -22,7 +22,7 @@ namespace SV22T1080045.Shop.DataLayers
         public DbSet<Voucher> Vouchers { get; set; }
         public DbSet<ProductInventory> ProductInventories { get; set; }
 
-        // Warehouse management tables
+        // Bảng quản lý kho
         public DbSet<StockTransaction> StockTransactions { get; set; }
         public DbSet<CustomerDebt> CustomerDebts { get; set; }
         public DbSet<CustomerDebtTransaction> CustomerDebtTransactions { get; set; }
@@ -38,12 +38,9 @@ namespace SV22T1080045.Shop.DataLayers
         public DbSet<OrderActionLog> OrderActionLogs { get; set; }
         public DbSet<LoginTicket> LoginTickets { get; set; }
 
-
         public DbSet<Role> Roles { get; set; }
         public DbSet<Permission> Permissions { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
-        public DbSet<Group> Groups { get; set; }
-        public DbSet<RoleGroup> RoleGroups { get; set; }
         public DbSet<UserPermission> UserPermissions { get; set; }
         public DbSet<Department> Departments { get; set; }
         public DbSet<DepartmentAssignment> DepartmentAssignments { get; set; }
@@ -95,7 +92,7 @@ namespace SV22T1080045.Shop.DataLayers
                  .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // Customer index optimization
+            // Tối ưu index cho Customer
             modelBuilder.Entity<Customer>()
                 .HasIndex(c => c.Phone)
                 .HasDatabaseName("IX_Customers_Phone");
@@ -117,7 +114,8 @@ namespace SV22T1080045.Shop.DataLayers
                     Role = "Admin",
                     Address = "Cửa hàng Hương Trầm",
                     IsDeleted = false,
-                    CreatedTime = System.DateTime.Now
+                    // Giá trị cố định để seed deterministic — tránh migration sinh UpdateData mỗi lần scaffold.
+                    CreatedTime = new DateTime(2024, 1, 1)
                 }
             );
 
@@ -409,7 +407,7 @@ namespace SV22T1080045.Shop.DataLayers
             });
 
             // ============================================================================
-            // Permission System Configuration
+            // Cấu hình hệ thống phân quyền
             // ============================================================================
 
             // Roles
@@ -436,7 +434,7 @@ namespace SV22T1080045.Shop.DataLayers
                 e.HasIndex(x => x.Module);
             });
 
-            // RolePermissions (Many-to-Many)
+            // RolePermissions (quan hệ nhiều-nhiều)
             modelBuilder.Entity<RolePermission>(e =>
             {
                 e.ToTable("RolePermissions");
@@ -453,33 +451,6 @@ namespace SV22T1080045.Shop.DataLayers
                  .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasIndex(x => x.PermissionId);
-            });
-
-            // Groups
-            modelBuilder.Entity<Group>(e =>
-            {
-                e.ToTable("Groups");
-                e.Property(x => x.Name).HasMaxLength(100).IsRequired();
-                e.Property(x => x.Description).HasMaxLength(500);
-
-                e.HasIndex(x => x.Name).IsUnique();
-            });
-
-            // RoleGroups (Many-to-Many)
-            modelBuilder.Entity<RoleGroup>(e =>
-            {
-                e.ToTable("RoleGroups");
-                e.HasKey(x => new { x.GroupId, x.RoleId });
-
-                e.HasOne(x => x.Group)
-                 .WithMany(x => x.RoleGroups)
-                 .HasForeignKey(x => x.GroupId)
-                 .OnDelete(DeleteBehavior.Cascade);
-
-                e.HasOne(x => x.Role)
-                 .WithMany(x => x.RoleGroups)
-                 .HasForeignKey(x => x.RoleId)
-                 .OnDelete(DeleteBehavior.Cascade);
             });
 
             // UserPermissions
@@ -502,7 +473,7 @@ namespace SV22T1080045.Shop.DataLayers
                 e.HasIndex(x => x.ExpiresAt);
             });
 
-            // OrderActionLogs — audit hành động quản trị trên đơn (legacy workflow)
+            // OrderActionLogs — audit hành động quản trị trên đơn (quy trình cũ)
             modelBuilder.Entity<OrderActionLog>(e =>
             {
                 e.ToTable("OrderActionLogs");
@@ -548,12 +519,9 @@ namespace SV22T1080045.Shop.DataLayers
                  .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // Update Customer to support new FKs
+            // Cập nhật Customer để hỗ trợ các FK mới
             modelBuilder.Entity<Customer>()
                 .HasIndex(x => x.RoleId);
-
-            modelBuilder.Entity<Customer>()
-                .HasIndex(x => x.GroupId);
 
             // ============================================================================
             // Phòng ban / DepartmentAssignment (G0 — Tổ chức)

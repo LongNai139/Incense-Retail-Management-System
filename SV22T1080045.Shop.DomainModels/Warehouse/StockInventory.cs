@@ -12,13 +12,13 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
     public class StockInventory
     {
         public int ProductId { get; set; }
-        public string? ProductName { get; set; } // Product name from join
+        public string? ProductName { get; set; } // Tên sản phẩm từ join
         
         public int CurrentQuantity { get; set; }
         public int LowStockThreshold { get; set; } = 5;
         public int MaxStockThreshold { get; set; } = 1000;
         
-        public decimal AverageCost { get; set; } // FIFO or weighted average cost
+        public decimal AverageCost { get; set; } // Giá vốn FIFO hoặc bình quân gia quyền
         public decimal TotalValue => CurrentQuantity * AverageCost;
         
         public DateTime LastUpdated { get; set; }

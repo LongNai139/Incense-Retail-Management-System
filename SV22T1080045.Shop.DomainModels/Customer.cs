@@ -25,15 +25,9 @@ namespace SV22T1080045.Shop.DomainModels
         // [NEW] FK đến bảng Roles
         public int? RoleId { get; set; }
 
-        // [NEW] FK đến bảng Groups (optional)
-        public int? GroupId { get; set; }
-
-        // Navigation properties
+        // Thuộc tính điều hướng
         [ForeignKey(nameof(RoleId))]
         public virtual Role? RoleEntity { get; set; }
-
-        [ForeignKey(nameof(GroupId))]
-        public virtual Group? Group { get; set; }
 
         public virtual ICollection<UserPermission> UserPermissions { get; set; } = new List<UserPermission>();
     }

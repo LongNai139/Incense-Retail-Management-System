@@ -36,7 +36,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public int? VoucherId { get; set; }
 
         /// <summary>
-        /// Snapshot
+        /// Ảnh chụp VoucherCode
         /// </summary>
         public string? VoucherCode { get; set; }
 
@@ -51,7 +51,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime DetectedAt { get; set; }
 
         /// <summary>
-        /// Pending, Reviewed, Resolved
+        /// Trạng thái: Pending, Reviewed, Resolved
         /// </summary>
         public string Status { get; set; } = DebtExceptionStatuses.Pending;
 
@@ -59,7 +59,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime? ReviewedAt { get; set; }
 
         /// <summary>
-        /// Required khi Resolved
+        /// Bắt buộc khi Resolved
         /// </summary>
         public string? ResolutionNotes { get; set; }
 
@@ -67,7 +67,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public DateTime? UpdatedTime { get; set; }
 
         /// <summary>
-        /// Optimistic concurrency token
+        /// Token chống ghi đồng thời (optimistic concurrency)
         /// </summary>
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
@@ -78,7 +78,7 @@ namespace SV22T1080045.Shop.DomainModels.Warehouse
         public static bool IsValidResolutionNote(string? notes)
             => !string.IsNullOrWhiteSpace(notes) && notes.Trim().Length >= MinResolutionNoteLength;
 
-        // Navigation properties
+        // Thuộc tính điều hướng
         public virtual Order Order { get; set; } = null!;
     }
 }
