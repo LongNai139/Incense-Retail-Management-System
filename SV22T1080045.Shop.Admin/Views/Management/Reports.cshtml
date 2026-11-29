@@ -1,21 +1,22 @@
-@{
-    Layout = "_ManagementLayout";
+﻿@{
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Management.ReportManagementViewModel
 @using System.Globalization
+@using System.Text.Json
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
-    ViewData["Title"] = "Báo cáo";
-
+    ViewData["Title"] = "Báo cáo kinh doanh";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("N0", culture) + "đ";
+    string Pct(decimal value) => (value > 0 ? "+" : "") + value.ToString("N1", culture) + "%";
     var summary = Model.ReportSummary;
     var points = Model.ReportRevenuePoints;
     var statusRows = Model.OrderStatusBreakdown;
     var statusTotal = Model.TotalOrderCount;
     var reportDateValue = Model.ReportDate.ToString("yyyy-MM-dd");
-    var culture = CultureInfo.GetCultureInfo("vi-VN");
-    string FormatMoney(decimal value) => value.ToString("N0", culture) + "đ";
-    string FormatPercent(decimal value) => (value > 0 ? "+" : string.Empty) + value.ToString("N1", culture) + "%";
     var periodLabel = Model.ReportPeriod switch
     {
         "day" => "Trong ngày",
@@ -27,138 +28,117 @@
     var rangeLabel = Model.ReportRangeStart.Date == rangeEnd.Date
         ? Model.ReportRangeStart.ToString("dd/MM/yyyy", culture)
         : $"{Model.ReportRangeStart.ToString("dd/MM/yyyy", culture)} – {rangeEnd.ToString("dd/MM/yyyy", culture)}";
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <form method="get" action="@Url.Action("Reports", "Management")" class="adm-row">
+            <select class="adm-select" name="reportPeriod" aria-label="Kỳ báo cáo">
+                <option value="day" selected="@(Model.ReportPeriod == "day")">Ngày</option>
+                <option value="week" selected="@(Model.ReportPeriod == "week")">Tuần</option>
+                <option value="month" selected="@(Model.ReportPeriod == "month")">Tháng</option>
+                <option value="year" selected="@(Model.ReportPeriod == "year")">Năm</option>
+            </select>
+            <input class="adm-input" type="date" name="reportDate" value="@reportDateValue" />
+            <button class="adm-btn adm-btn-primary" type="submit">Cập nhật</button>
+        </form>
+        <form method="get" action="@Url.Action("ExportRevenueReport", "Management")">
+            <input type="hidden" name="reportPeriod" value="@Model.ReportPeriod" />
+            <input type="hidden" name="reportDate" value="@reportDateValue" />
+            <button class="adm-btn" type="submit">@await Html.PartialAsync("Admin/_Icon", "download") Xuất CSV</button>
+        </form>
+    </div>;
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/reports.css" asp-append-version="true" />
-}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Phân tích",
+    Title = "Báo cáo kinh doanh",
+    Description = $"Doanh thu ghi nhận theo ngày xuất hóa đơn · {periodLabel} · {rangeLabel}",
+    Actions = headerActions
+})
 
-<div class="reports-page">
-    <section class="management-hero reports-hero">
-        <div class="reports-heading">
-            <div class="management-kicker">TRẦM HƯƠNG SHOP · PHÂN TÍCH</div>
-            <h1>Báo cáo kinh doanh</h1>
-            <p>Theo dõi doanh thu, đơn hàng và hiệu quả bán sản phẩm trong kỳ.</p>
+<div class="adm-stack">
+    <div class="adm-kpi-grid">
+        <div class="adm-kpi">
+            <div class="adm-kpi-head"><span class="adm-kpi-label">Doanh thu</span><span class="adm-kpi-badge @(summary.RevenueChangePercent < 0 ? "is-down" : "is-up")">@Pct(summary.RevenueChangePercent)</span></div>
+            <div class="adm-kpi-value">@Money(summary.Revenue)</div>
+            <div class="adm-kpi-sub">So với kỳ trước</div>
         </div>
-        <div class="reports-toolbar">
-            <form class="reports-filter" asp-controller="Management" asp-action="Reports" method="get">
-                <label class="reports-control">
-                    <span>Kỳ báo cáo</span>
-                    <select class="admin-select" name="reportPeriod" aria-label="Kỳ báo cáo">
-                        <option value="day" selected="@(Model.ReportPeriod == "day" ? "selected" : null)">Ngày</option>
-                        <option value="week" selected="@(Model.ReportPeriod == "week" ? "selected" : null)">Tuần</option>
-                        <option value="month" selected="@(Model.ReportPeriod == "month" ? "selected" : null)">Tháng</option>
-                        <option value="year" selected="@(Model.ReportPeriod == "year" ? "selected" : null)">Năm</option>
-                    </select>
-                </label>
-                <label class="reports-control">
-                    <span>Ngày tham chiếu</span>
-                    <input class="admin-input" type="date" name="reportDate" value="@reportDateValue" />
-                </label>
-                <button class="admin-btn primary" type="submit"><i class="fa-solid fa-chart-line"></i> Cập nhật</button>
-            </form>
-            <form class="reports-export" asp-controller="Management" asp-action="ExportRevenueReport" method="get">
-                <input type="hidden" name="reportPeriod" value="@Model.ReportPeriod" />
-                <input type="hidden" name="reportDate" value="@reportDateValue" />
-                <button class="admin-btn" type="submit"><i class="fa-solid fa-file-arrow-down"></i> Xuất CSV</button>
-            </form>
+        <div class="adm-kpi">
+            <div class="adm-kpi-head"><span class="adm-kpi-label">Tổng đơn hàng</span></div>
+            <div class="adm-kpi-value">@statusTotal</div>
+            <div class="adm-kpi-sub">@summary.CompletedOrderCount đơn hoàn thành</div>
         </div>
-    </section>
+        <div class="adm-kpi">
+            <div class="adm-kpi-head"><span class="adm-kpi-label">Giá trị mỗi đơn</span></div>
+            <div class="adm-kpi-value">@Money(summary.AverageOrderValue)</div>
+            <div class="adm-kpi-sub">Tính trên @summary.OrderCount đơn hàng</div>
+        </div>
+        <div class="adm-kpi">
+            <div class="adm-kpi-head"><span class="adm-kpi-label">Khách hàng mới</span></div>
+            <div class="adm-kpi-value">@summary.NewCustomerCount</div>
+            <div class="adm-kpi-sub">@summary.GuestOrderCount đơn khách vãng lai · @summary.PartnerOrderCount đơn đối tác (@Money(summary.PartnerRevenue))</div>
+        </div>
+    </div>
 
-    <section class="reports-overview" aria-label="Tổng quan báo cáo">
-        <div class="reports-section-heading">
-            <div>
-                <span class="reports-eyebrow">@periodLabel · @rangeLabel</span>
-                <h2>Tổng quan hoạt động</h2>
-            </div>
-            <span class="reports-live"><span></span> Dữ liệu theo kỳ đã chọn</span>
+    @if (summary.RevenueChangePercent != 0)
+    {
+        <div class="adm-alert @(summary.RevenueChangePercent < 0 ? "adm-alert-warning" : "adm-alert-success")">
+            @(summary.RevenueChangePercent < 0
+                ? $"Doanh thu giảm {Pct(summary.RevenueChangePercent)} so với kỳ trước — xem lại xu hướng và sản phẩm bán chạy bên dưới."
+                : $"Doanh thu tăng {Pct(summary.RevenueChangePercent)} so với kỳ trước.")
         </div>
+    }
 
-        <div class="kpi-grid reports-kpis">
-            <article class="kpi-card reports-kpi">
-                <div class="reports-kpi-top"><span class="kpi-icon revenue"><i class="fa-solid fa-coins"></i></span><span class="reports-kpi-caption">@periodLabel</span></div>
-                <div class="kpi-label">Doanh thu</div>
-                <div class="kpi-value">@FormatMoney(summary.Revenue)</div>
-                <div class="kpi-note @(summary.RevenueChangePercent < 0 ? "is-down" : "is-up")"><i class="fa-solid @(summary.RevenueChangePercent < 0 ? "fa-arrow-trend-down" : "fa-arrow-trend-up")"></i> @FormatPercent(summary.RevenueChangePercent) <span>so với kỳ trước</span></div>
-            </article>
-            <article class="kpi-card reports-kpi">
-                <div class="reports-kpi-top"><span class="kpi-icon orders"><i class="fa-solid fa-receipt"></i></span><span class="reports-kpi-caption">@periodLabel</span></div>
-                <div class="kpi-label">Tổng đơn hàng</div>
-                <div class="kpi-value">@statusTotal</div>
-                <div class="kpi-note">@summary.CompletedOrderCount đơn hoàn thành</div>
-            </article>
-            <article class="kpi-card reports-kpi">
-                <div class="reports-kpi-top"><span class="kpi-icon stock"><i class="fa-solid fa-basket-shopping"></i></span><span class="reports-kpi-caption">Trung bình</span></div>
-                <div class="kpi-label">Giá trị mỗi đơn</div>
-                <div class="kpi-value">@FormatMoney(summary.AverageOrderValue)</div>
-                <div class="kpi-note">Tính trên @summary.OrderCount đơn hàng</div>
-            </article>
-            <article class="kpi-card reports-kpi">
-                <div class="reports-kpi-top"><span class="kpi-icon customers"><i class="fa-solid fa-user-plus"></i></span><span class="reports-kpi-caption">Khách mới</span></div>
-                <div class="kpi-label">Khách hàng mới</div>
-                <div class="kpi-value">@summary.NewCustomerCount</div>
-                <div class="kpi-note">@summary.GuestOrderCount đơn khách vãng lai</div>
-            </article>
-        </div>
-
-        @if (summary.RevenueChangePercent < 0)
+    <div class="adm-grid-2">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
         {
-            <div class="reports-alert"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>Doanh thu đang giảm</strong><span>Doanh thu giảm @FormatPercent(summary.RevenueChangePercent) so với kỳ trước. Hãy xem lại xu hướng và các sản phẩm bán chạy bên dưới.</span></div></div>
-        }
-        else if (summary.RevenueChangePercent > 0)
+            Title = "Doanh thu theo thời gian",
+            Description = rangeLabel,
+            FlushBody = true,
+            Body = @<div class="adm-chart-wrap adm-chart-wrap-lg">
+                <canvas id="revenueReportChart" aria-label="Biểu đồ doanh thu theo thời gian"></canvas>
+            </div>,
+            Footer = $"Doanh thu kỳ này: {Money(summary.Revenue)} · Kỳ trước: {Pct(summary.RevenueChangePercent)} · {summary.CompletedOrderCount} đơn hoàn thành"
+        })
+
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
         {
-            <div class="reports-alert reports-alert-positive"><i class="fa-solid fa-circle-check"></i><div><strong>Kết quả kinh doanh tích cực</strong><span>Doanh thu tăng @FormatPercent(summary.RevenueChangePercent) so với kỳ trước.</span></div></div>
-        }
-    </section>
-
-    <section class="reports-grid reports-primary-grid" aria-label="Phân tích doanh thu">
-        <article class="admin-panel reports-panel reports-revenue-panel">
-            <div class="reports-panel-heading">
-                <div><span class="reports-eyebrow">BIỂU ĐỒ XU HƯỚNG</span><h2>Doanh thu theo thời gian</h2><p>@rangeLabel</p></div>
-                <span class="reports-chart-legend"><i></i> Doanh thu</span>
-            </div>
-            <div class="reports-chart reports-chart-large"><canvas id="revenueReportChart" aria-label="Biểu đồ doanh thu theo thời gian"></canvas></div>
-            <div class="reports-chart-footer">
-                <div><span>Doanh thu kỳ này</span><strong>@FormatMoney(summary.Revenue)</strong></div>
-                <div><span>So với kỳ trước</span><strong class="@(summary.RevenueChangePercent < 0 ? "is-down" : "is-up")">@FormatPercent(summary.RevenueChangePercent)</strong></div>
-                <div><span>Đơn hoàn thành</span><strong>@summary.CompletedOrderCount</strong></div>
-            </div>
-        </article>
-
-        <aside class="admin-panel reports-panel reports-insight-panel">
-            <div class="reports-panel-heading">
-                <div><span class="reports-eyebrow">PHÂN BỔ ĐƠN HÀNG</span><h2>Trạng thái đơn hàng</h2><p>@rangeLabel</p></div>
-                <span class="reports-round-icon"><i class="fa-solid fa-chart-pie"></i></span>
-            </div>
-            <div class="reports-status-content">
-                <div class="reports-status-chart-wrap">
+            Title = "Trạng thái đơn hàng",
+            Description = "Tất cả đơn trong kỳ, theo trạng thái hiện tại",
+            FlushBody = true,
+            Body = @<div class="adm-dash-chart">
+                <div class="adm-chart-wrap" style="position:relative;height:220px;">
                     <canvas id="orderStatusChart" aria-label="Biểu đồ tỷ lệ trạng thái đơn hàng"></canvas>
-                    <div class="reports-status-center"><strong>@statusTotal</strong><span>đơn hàng</span></div>
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
+                        <strong style="font-size:22px;">@statusTotal</strong><span class="adm-text-muted">đơn hàng</span>
+                    </div>
                 </div>
-                <div class="reports-status-legend">
+                <div style="display:grid;gap:8px;margin-top:12px;">
                     @foreach (var status in statusRows)
                     {
-                        <div class="reports-status-row"><span class="reports-status-label"><i style="--status-color: @status.Color"></i>@status.Label</span><strong>@status.Count</strong><span class="reports-status-share">@status.SharePercent.ToString("N0", culture)%</span></div>
+                        <div class="adm-row" style="justify-content:space-between;">
+                            <span class="adm-row"><i style="width:10px;height:10px;border-radius:3px;background:@status.Color;display:inline-block;"></i> @status.Label</span>
+                            <span><strong>@status.Count</strong> <span class="adm-text-muted">(@status.SharePercent.ToString("N0", culture)%)</span></span>
+                        </div>
                     }
                 </div>
             </div>
-            <div class="reports-status-note"><i class="fa-solid fa-circle-info"></i> Thống kê bao gồm tất cả đơn hàng trong kỳ, theo trạng thái hiện tại.</div>
-        </aside>
-    </section>
+        })
+    </div>
 
-    <section class="reports-grid reports-secondary-grid" aria-label="Chi tiết bán hàng">
-        <article class="admin-panel reports-panel reports-products-panel">
-            <div class="reports-panel-heading">
-                <div><span class="reports-eyebrow">HIỆU QUẢ SẢN PHẨM</span><h2>Sản phẩm bán chạy</h2><p>Xếp theo doanh thu trong kỳ</p></div>
-                <span class="reports-round-icon"><i class="fa-solid fa-box-open"></i></span>
-            </div>
-            <div class="reports-table-wrap">
-                <table class="reports-table">
-                    <thead><tr><th>STT</th><th>Sản phẩm</th><th class="numeric">Đã bán</th><th class="numeric">Đơn hàng</th><th class="numeric">Doanh thu</th></tr></thead>
+    <div class="adm-grid-2">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Sản phẩm bán chạy",
+            Description = "Xếp theo giá trị dòng hàng — chưa trừ giảm giá/voucher cấp đơn",
+            FlushBody = true,
+            Body = @<div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead><tr><th>STT</th><th>Sản phẩm</th><th class="adm-num">Đã bán</th><th class="adm-num">Đơn hàng</th><th class="adm-num">Giá trị dòng</th></tr></thead>
                     <tbody>
                         @if (Model.ProductSalesReports.Count == 0)
                         {
-                            <tr><td colspan="5" class="reports-empty">Chưa có dữ liệu sản phẩm trong kỳ này.</td></tr>
+                            <tr><td colspan="5" class="adm-empty">Chưa có dữ liệu sản phẩm trong kỳ này.</td></tr>
                         }
                         else
                         {
@@ -166,23 +146,29 @@
                             foreach (var product in Model.ProductSalesReports)
                             {
                                 rank++;
-                                <tr><td><span class="reports-rank @(rank <= 3 ? "is-top" : "")">@rank.ToString("00")</span></td><td><span class="reports-product-name">@product.ProductName</span></td><td class="numeric">@product.Quantity</td><td class="numeric">@product.OrderCount</td><td class="numeric reports-money">@FormatMoney(product.Revenue)</td></tr>
+                                <tr>
+                                    <td><strong>@rank.ToString("00")</strong></td>
+                                    <td>@product.ProductName</td>
+                                    <td class="adm-num">@product.Quantity</td>
+                                    <td class="adm-num">@product.OrderCount</td>
+                                    <td class="adm-num">@Money(product.LineValue)</td>
+                                </tr>
                             }
                         }
                     </tbody>
                 </table>
             </div>
-        </article>
+        })
 
-        <article class="admin-panel reports-panel reports-customers-panel">
-            <div class="reports-panel-heading">
-                <div><span class="reports-eyebrow">KHÁCH HÀNG THÂN THIẾT</span><h2>Khách hàng nổi bật</h2><p>Xếp theo doanh thu trong kỳ</p></div>
-                <span class="reports-round-icon"><i class="fa-solid fa-crown"></i></span>
-            </div>
-            <div class="reports-customer-list">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Khách hàng nổi bật",
+            Description = "Xếp theo doanh thu trong kỳ",
+            FlushBody = true,
+            Body = @<div style="display:grid;gap:10px;padding:14px 16px;">
                 @if (Model.TopCustomers.Count == 0)
                 {
-                    <div class="reports-empty">Chưa có dữ liệu khách hàng trong kỳ này.</div>
+                    <div class="adm-empty">Chưa có dữ liệu khách hàng trong kỳ này.</div>
                 }
                 else
                 {
@@ -191,91 +177,94 @@
                     {
                         rank++;
                         var initials = string.Join("", customer.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(part => part[..1])).ToUpperInvariant();
-                        <div class="reports-customer-row"><span class="reports-customer-avatar">@initials</span><div class="reports-customer-main"><strong>@customer.CustomerName</strong><span>@customer.OrderCount đơn hàng</span></div><div class="reports-customer-spend"><strong>@FormatMoney(customer.TotalSpent)</strong><span>Hạng @rank</span></div></div>
+                        <div class="adm-row" style="justify-content:space-between;">
+                            <span class="adm-row"><span style="width:34px;height:34px;border-radius:50%;background:var(--adm-bg-subtle,#f3e9d7);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">@initials</span>
+                                <span><strong>@customer.CustomerName</strong>
+                                    @if (customer.CustomerType == SV22T1080045.Shop.Abstractions.Models.Reports.OrderCustomerTypes.Partner)
+                                    {
+                                        <span class="adm-badge adm-badge-accent">Đối tác</span>
+                                    }
+                                    <br /><span class="adm-text-muted">@customer.OrderCount đơn hàng · Hạng @rank</span></span></span>
+                            <strong>@Money(customer.TotalSpent)</strong>
+                        </div>
                     }
                 }
             </div>
-        </article>
-    </section>
+        })
+    </div>
+
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Đối tác trong kỳ",
+        Description = "Doanh thu bán sỉ ghi nhận theo ngày xuất hóa đơn",
+        FlushBody = true,
+        Body = @<div class="adm-table-wrap">
+            <table class="adm-table">
+                <thead><tr><th>Đối tác</th><th class="adm-num">Số đơn</th><th class="adm-num">Doanh thu</th></tr></thead>
+                <tbody>
+                    @if (Model.TopPartners.Count == 0)
+                    {
+                        <tr><td colspan="3" class="adm-empty">Chưa có đơn đối tác trong kỳ này.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var partner in Model.TopPartners)
+                        {
+                            <tr>
+                                <td>@partner.CustomerName <span class="adm-badge adm-badge-accent">Đối tác</span></td>
+                                <td class="adm-num">@partner.OrderCount</td>
+                                <td class="adm-num">@Money(partner.TotalSpent)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    })
 </div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
         (() => {
-            const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(points.Select(point => point.Label)));
-            const revenue = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(points.Select(point => point.Revenue)));
-            const orderCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(points.Select(point => point.OrderCount)));
+            const labels = @Html.Raw(JsonSerializer.Serialize(points.Select(p => p.Label)));
+            const revenue = @Html.Raw(JsonSerializer.Serialize(points.Select(p => p.Revenue)));
+            const orderCounts = @Html.Raw(JsonSerializer.Serialize(points.Select(p => p.OrderCount)));
             const statusCanvas = document.getElementById('orderStatusChart');
-            const statusLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(statusRows.Select(status => status.Label)));
-            const statusCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(statusRows.Select(status => status.Count)));
-            const statusColors = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(statusRows.Select(status => status.Color)));
+            const statusLabels = @Html.Raw(JsonSerializer.Serialize(statusRows.Select(s => s.Label)));
+            const statusCounts = @Html.Raw(JsonSerializer.Serialize(statusRows.Select(s => s.Count)));
+            const statusColors = @Html.Raw(JsonSerializer.Serialize(statusRows.Select(s => s.Color)));
+            const tooltipStyle = { backgroundColor: '#fff', titleColor: '#3d2b1c', bodyColor: '#5c4f3d', borderColor: 'rgba(0,0,0,.08)', borderWidth: 1 };
             if (statusCanvas && typeof Chart !== 'undefined') {
                 new Chart(statusCanvas.getContext('2d'), {
                     type: 'doughnut',
-                    data: {
-                        labels: statusLabels,
-                        datasets: [{ data: statusCounts, backgroundColor: statusColors, borderColor: '#3d2b1c', borderWidth: 3, hoverOffset: 5 }]
-                    },
+                    data: { labels: statusLabels, datasets: [{ data: statusCounts, backgroundColor: statusColors, borderColor: '#fff', borderWidth: 3, hoverOffset: 5 }] },
                     options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        cutout: '72%',
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                backgroundColor: '#24180f',
-                                titleColor: '#f5e6c8',
-                                bodyColor: '#e8d9b8',
-                                borderColor: 'rgba(201,169,97,.5)',
-                                borderWidth: 1,
-                                callbacks: { label: item => ' ' + item.label + ': ' + item.parsed + ' đơn (' + (statusCounts.reduce((sum, count) => sum + count, 0) ? (item.parsed / statusCounts.reduce((sum, count) => sum + count, 0) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : 0) + '%)' }
-                            }
-                        }
+                        responsive: true, maintainAspectRatio: false, cutout: '72%',
+                        plugins: { legend: { display: false }, tooltip: { ...tooltipStyle, callbacks: { label: item => ' ' + item.label + ': ' + item.parsed + ' đơn' } } }
                     }
                 });
             }
             const canvas = document.getElementById('revenueReportChart');
             if (!canvas || typeof Chart === 'undefined') return;
-
-            const context = canvas.getContext('2d');
-            const fill = context.createLinearGradient(0, 0, 0, 300);
-            fill.addColorStop(0, 'rgba(201, 169, 97, .34)');
-            fill.addColorStop(1, 'rgba(201, 169, 97, 0)');
-
-            new Chart(context, {
+            new Chart(canvas.getContext('2d'), {
                 type: 'line',
                 data: {
                     labels,
                     datasets: [{
-                        label: 'Doanh thu',
-                        data: revenue,
-                        borderColor: '#d8bd77',
-                        backgroundColor: fill,
-                        borderWidth: 2.5,
-                        pointRadius: 3,
-                        pointHoverRadius: 5,
-                        pointBackgroundColor: '#f2d993',
-                        pointBorderColor: '#3d2b1c',
-                        pointBorderWidth: 2,
-                        fill: true,
-                        tension: .38
+                        label: 'Doanh thu', data: revenue,
+                        borderColor: '#b8863b', backgroundColor: 'rgba(184,134,59,.12)',
+                        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 5,
+                        pointBackgroundColor: '#b8863b', fill: true, tension: .38
                     }]
                 },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
+                    responsive: true, maintainAspectRatio: false,
                     interaction: { intersect: false, mode: 'index' },
                     plugins: {
                         legend: { display: false },
                         tooltip: {
-                            backgroundColor: '#24180f',
-                            titleColor: '#f5e6c8',
-                            bodyColor: '#e8d9b8',
-                            borderColor: 'rgba(201,169,97,.5)',
-                            borderWidth: 1,
-                            padding: 12,
-                            displayColors: false,
+                            ...tooltipStyle,
                             callbacks: {
                                 label: item => ' ' + new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(item.parsed.y),
                                 afterLabel: item => ' ' + (orderCounts[item.dataIndex] || 0) + ' đơn hàng'
@@ -284,21 +273,11 @@
                     },
                     scales: {
                         y: {
-                            beginAtZero: true,
-                            border: { display: false },
-                            grid: { color: 'rgba(232,217,184,.09)', drawTicks: false },
-                            ticks: {
-                                color: '#aa997b',
-                                padding: 10,
-                                maxTicksLimit: 6,
-                                callback: value => value >= 1000000 ? (value / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr' : value >= 1000 ? (value / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'k' : value
-                            }
+                            beginAtZero: true, border: { display: false },
+                            grid: { color: 'rgba(0,0,0,.06)', drawTicks: false },
+                            ticks: { color: '#8a7d68', padding: 10, maxTicksLimit: 6, callback: v => v >= 1000000 ? (v / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr' : v >= 1000 ? (v / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'k' : v }
                         },
-                        x: {
-                            border: { display: false },
-                            grid: { display: false },
-                            ticks: { color: '#aa997b', maxRotation: 0, autoSkip: true, maxTicksLimit: 10 }
-                        }
+                        x: { border: { display: false }, grid: { display: false }, ticks: { color: '#8a7d68', maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } }
                     }
                 }
             });

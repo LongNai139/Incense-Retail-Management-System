@@ -76,6 +76,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddDataLayers(connectionString);
 builder.Services.AddBusinessLayers(builder.Configuration, builder.Environment);
+builder.Services.AddHostedService<SV22T1080045.Shop.Admin.Services.PartnerEmailWorker>();
 builder.Services.AddHealthChecks()
     .AddCheck<SV22T1080045.Shop.DataLayers.ShopDbHealthCheck>("database", tags: new[] { "ready" });
 

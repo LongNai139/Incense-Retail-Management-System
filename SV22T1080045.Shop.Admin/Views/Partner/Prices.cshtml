@@ -1,0 +1,182 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Bảng giá đối tác";
+}
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+
+@{
+    var prices = ViewBag.Prices as List<PartnerPrice> ?? new();
+    var products = ViewBag.Products as List<Product> ?? new();
+    var partners = ViewBag.Partners as List<Partner> ?? new();
+    int? filterProductId = ViewBag.FilterProductId;
+    int? filterPartnerId = ViewBag.FilterPartnerId;
+    bool canManagePrice = User.HasAnyPermission(PermissionConstants.ManagePartnerPrice, PermissionConstants.ManageSystem);
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Bảng giá đối tác",
+    Description = "Giá bán theo đối tác. PartnerId trống = giá sỉ mặc định cho mọi đối tác.",
+    Breadcrumbs = new List<AdminCrumb>
+    {
+        new() { Title = "Đối tác", Url = Url.Action("Index", "Partner") },
+        new() { Title = "Bảng giá" }
+    }
+})
+
+<div class="adm-stack">
+    @if (canManagePrice)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body">
+                <form asp-action="SavePrice" method="post" class="adm-form-grid">
+                    @Html.AntiForgeryToken()
+                    <div class="adm-field">
+                        <label class="adm-label" for="productId">Sản phẩm <span class="adm-req">*</span></label>
+                        <select id="productId" name="productId" class="adm-select" required>
+                            <option value="">— Chọn sản phẩm —</option>
+                            @foreach (var p in products)
+                            {
+                                <option value="@p.Id" selected="@(filterProductId == p.Id ? "selected" : null)">@p.ProductName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="partnerId">Đối tác (trống = giá sỉ mặc định)</label>
+                        <select id="partnerId" name="partnerId" class="adm-select">
+                            <option value="">— Giá sỉ mặc định —</option>
+                            @foreach (var pt in partners)
+                            {
+                                <option value="@pt.Id" selected="@(filterPartnerId == pt.Id ? "selected" : null)">@pt.PartnerCode — @pt.CompanyName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="unitPrice">Đơn giá (đ) <span class="adm-req">*</span></label>
+                        <input type="number" id="unitPrice" name="unitPrice" class="adm-input" min="1" step="1000" required
+                               placeholder="VD: 150000" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="effectiveFrom">Hiệu lực từ <span class="adm-req">*</span></label>
+                        <input type="date" id="effectiveFrom" name="effectiveFrom" class="adm-input" required
+                               value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Đặt giá</button>
+                        <span class="adm-text-muted adm-text-xs" style="margin-left:8px;">
+                            Giá hiện hành của cùng sản phẩm/đối tác sẽ tự đóng tại ngày hiệu lực mới.
+                        </span>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Prices" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="fProductId">Sản phẩm</label>
+                    <select id="fProductId" name="productId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in products)
+                        {
+                            <option value="@p.Id" selected="@(filterProductId == p.Id ? "selected" : null)">@p.ProductName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="fPartnerId">Đối tác</label>
+                    <select id="fPartnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả (gồm giá mặc định)</option>
+                        @foreach (var pt in partners)
+                        {
+                            <option value="@pt.Id" selected="@(filterPartnerId == pt.Id ? "selected" : null)">@pt.PartnerCode</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "filter") Lọc</button>
+                    <a asp-action="Prices" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Danh sách bảng giá",
+            Description = $"{prices.Count} bản ghi",
+            FlushBody = true,
+            Body = @<div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Sản phẩm</th><th>Đối tác</th><th class="adm-num">Đơn giá</th>
+                            <th>Hiệu lực từ</th><th>Đến</th><th>Trạng thái</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!prices.Any())
+                        {
+                            <tr><td colspan="7">
+                                @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                {
+                                    Icon = "tag",
+                                    Title = "Chưa có bảng giá",
+                                    Message = "Đặt giá đầu tiên bằng form phía trên."
+                                })
+                            </td></tr>
+                        }
+                        @foreach (var price in prices)
+                        {
+                            var isCurrent = price.EffectiveTo == null;
+                            <tr>
+                                <td>@(price.Product?.ProductName ?? $"#{price.ProductId}")</td>
+                                <td>@(price.Partner == null ? "Giá sỉ mặc định" : $"{price.Partner.PartnerCode} — {price.Partner.CompanyName}")</td>
+                                <td class="adm-num">@price.UnitPrice.ToString("N0")đ</td>
+                                <td>@price.EffectiveFrom.ToString("dd/MM/yyyy")</td>
+                                <td>@(price.EffectiveTo?.ToString("dd/MM/yyyy") ?? "Hiện hành")</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(isCurrent ? "Hiện hành" : "Hết hạn", isCurrent ? "success" : "neutral"))</td>
+                                <td>
+                                    @if (canManagePrice)
+                                    {
+                                        <form asp-action="DeletePrice" method="post" style="display:inline;"
+                                              data-adm-confirm="Xóa bản ghi giá này?">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@price.Id" />
+                                            <input type="hidden" name="productId" value="@filterProductId" />
+                                            <input type="hidden" name="partnerId" value="@filterPartnerId" />
+                                            <button type="submit" class="adm-btn adm-btn-danger adm-btn-sm">Xóa</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        })
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Xác nhận thao tác phá hủy qua modal dùng chung (adminConfirm trong admin.js)
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

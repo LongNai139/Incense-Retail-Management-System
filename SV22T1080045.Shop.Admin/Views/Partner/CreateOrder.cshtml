@@ -1,0 +1,223 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Tạo đơn đối tác";
+}
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+
+@{
+    var form = ViewBag.FormData as PartnerOrderFormData;
+    var partners = ViewBag.Partners as List<Partner> ?? new();
+    var submitted = ViewBag.Submitted as PartnerOrderSubmitInput;
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal? value) => value.HasValue ? value.Value.ToString("N0", culture) + "đ" : "—";
+    var submittedQty = (submitted?.Items ?? new List<PartnerOrderItemInput>())
+        .GroupBy(i => i.ProductId)
+        .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Tạo đơn đối tác",
+    Description = "Đơn bán sỉ cho đối tác — giá lấy từ bảng giá đối tác, không áp dụng mã giảm giá."
+})
+
+<div class="adm-stack">
+    @if (form == null)
+    {
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Chọn đối tác",
+            Description = "Chỉ đối tác đang hoạt động mới được tạo đơn.",
+            Body = @<form asp-action="CreateOrder" method="get" class="adm-filter-bar">
+                <div class="adm-field" style="min-width:320px;">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select" required>
+                        <option value="">— Chọn đối tác —</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Tiếp tục</button>
+                </div>
+            </form>
+        })
+    }
+    else
+    {
+        var partner = form.Partner;
+        var pricedCount = form.Lines.Count(l => l.UnitPrice.HasValue);
+        var unpricedCount = form.Lines.Count - pricedCount;
+        var priceSummary = unpricedCount > 0
+            ? pricedCount + " sản phẩm có giá sỉ, " + unpricedCount + " sản phẩm chưa có giá"
+            : pricedCount + " sản phẩm có giá sỉ";
+
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = $"Đơn cho {partner.PartnerCode} — {partner.CompanyName}",
+            Description = priceSummary,
+            Body = @<div class="adm-row" style="gap:16px;flex-wrap:wrap;">
+                <span class="adm-text-muted">ĐT: @(partner.TaxCode ?? "—")</span>
+                <span class="adm-text-muted">Liên hệ: @(partner.ContactName ?? "—") @(partner.Phone ?? "")</span>
+                <a asp-action="Index" class="adm-link-underline">Đổi đối tác</a>
+            </div>
+        })
+
+        <form asp-action="CreateOrder" method="post" id="partnerOrderForm"
+              data-adm-confirm="Xác nhận tạo đơn đối tác @partner.PartnerCode? Kiểm tra lại tổng tiền trước khi xác nhận.">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="PartnerId" value="@partner.Id" />
+            <input type="hidden" name="IdempotencyKey" value="@Guid.NewGuid().ToString("N")" />
+
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Thông tin giao hàng",
+                Body = @<div class="adm-form-grid">
+                    <div class="adm-field">
+                        <label class="adm-label" for="shippingName">Tên nhận <span class="adm-req">*</span></label>
+                        <input type="text" id="shippingName" name="ShippingName" class="adm-input" maxlength="200" required
+                               value="@(submitted?.ShippingName ?? partner.CompanyName)" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="shippingPhone">Điện thoại</label>
+                        <input type="text" id="shippingPhone" name="ShippingPhone" class="adm-input" maxlength="20"
+                               value="@(submitted?.ShippingPhone ?? partner.Phone)" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="shippingAddress">Địa chỉ giao hàng</label>
+                        <input type="text" id="shippingAddress" name="ShippingAddress" class="adm-input" maxlength="500"
+                               value="@(submitted?.ShippingAddress ?? partner.Address)" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="note">Ghi chú đơn</label>
+                        <input type="text" id="note" name="Note" class="adm-input" maxlength="500"
+                               value="@submitted?.Note" placeholder="VD: Giao theo lịch hỏa giao" />
+                    </div>
+                </div>
+            })
+
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Sản phẩm",
+                Description = "Giá hiển thị là giá sỉ tại thời điểm tải trang — server tính lại khi tạo đơn.",
+                FlushBody = true,
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table" id="partnerOrderTable">
+                        <thead>
+                            <tr>
+                                <th>Sản phẩm</th><th class="adm-num">Tồn kho</th><th class="adm-num">Giá sỉ</th>
+                                <th class="adm-num" style="width:110px;">Số lượng</th><th class="adm-num">Thành tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ var i = 0; }
+                            @foreach (var line in form.Lines)
+                            {
+                                var qty = submittedQty.TryGetValue(line.ProductId, out var q) ? q : 0;
+                                <tr data-unit-price="@(line.UnitPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
+                                    <td>
+                                        @line.ProductName
+                                        @if (!string.IsNullOrWhiteSpace(line.UnitName))
+                                        {
+                                            <span class="adm-text-muted">(@line.UnitName)</span>
+                                        }
+                                    </td>
+                                    <td class="adm-num">@line.StockQuantity</td>
+                                    <td class="adm-num">
+                                        @if (line.UnitPrice.HasValue)
+                                        {
+                                            @Money(line.UnitPrice)
+                                        }
+                                        else
+                                        {
+                                            <span class="adm-badge adm-badge-warning">Chưa có giá</span>
+                                        }
+                                    </td>
+                                    <td class="adm-num">
+                                        <input type="hidden" name="Items[@i].ProductId" value="@line.ProductId" />
+                                        <input type="number" name="Items[@i].Quantity" class="adm-input js-qty"
+                                               min="0" step="1" value="@qty" @(line.UnitPrice.HasValue ? "" : "disabled")
+                                               data-has-price="@(line.UnitPrice.HasValue ? "1" : "0")" />
+                                    </td>
+                                    <td class="adm-num js-line-total">—</td>
+                                </tr>
+                                i++;
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="4" class="adm-num"><strong>Tổng cộng</strong></td>
+                                <td class="adm-num"><strong id="orderGrandTotal">0đ</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            })
+
+            <div class="adm-card">
+                <div class="adm-card-body">
+                    <div class="adm-row" style="justify-content:space-between;">
+                        <span class="adm-text-muted">Tổng tiền đơn (giá sỉ, chưa VAT)</span>
+                        <strong id="orderGrandTotalFooter" style="font-size:18px;">0đ</strong>
+                    </div>
+                    <div class="adm-row" style="justify-content:flex-end;gap:8px;margin-top:12px;">
+                        <a asp-action="Index" class="adm-btn adm-btn-ghost">Hủy</a>
+                        <button type="submit" class="adm-btn adm-btn-primary">
+                            @await Html.PartialAsync("Admin/_Icon", "check") Tạo đơn
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    }
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        var table = document.getElementById('partnerOrderTable');
+        if (!table) return;
+        var fmt = new Intl.NumberFormat('vi-VN');
+
+        function refresh() {
+            var grand = 0;
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                var input = row.querySelector('.js-qty');
+                var cell = row.querySelector('.js-line-total');
+                var price = parseFloat(row.getAttribute('data-unit-price') || '0') || 0;
+                var qty = input && !input.disabled ? Math.max(0, parseInt(input.value, 10) || 0) : 0;
+                var total = price * qty;
+                cell.textContent = qty > 0 ? fmt.format(total) + 'đ' : '—';
+                grand += total;
+            });
+            var label = fmt.format(grand) + 'đ';
+            document.getElementById('orderGrandTotal').textContent = label;
+            document.getElementById('orderGrandTotalFooter').textContent = label;
+        }
+
+        table.addEventListener('input', function (e) {
+            if (e.target && e.target.classList.contains('js-qty')) refresh();
+        });
+        refresh();
+
+        // Xác nhận tạo đơn qua modal dùng chung (adminConfirm trong admin.js)
+        document.addEventListener('submit', function (event) {
+            var formEl = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+            if (!formEl) return;
+            event.preventDefault();
+            adminConfirm(formEl.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+                title: 'Xác nhận tạo đơn',
+                confirmText: 'Tạo đơn'
+            }).then(function (confirmed) {
+                if (confirmed) formEl.submit();
+            });
+        });
+    })();
+</script>
+}

@@ -1,0 +1,410 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Ứng trước đối tác";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? selectedPartnerId = ViewBag.SelectedPartnerId;
+    var summaries = (List<PartnerAdvanceSummary>)ViewBag.Summaries;
+    var lots = (List<PartnerAdvanceLot>)ViewBag.Lots;
+    var txns = (List<PartnerAdvanceTransaction>)ViewBag.Transactions;
+    var invoices = (List<PartnerAllocatableInvoice>)ViewBag.Invoices;
+    var creditSummaries = (List<PartnerAdvanceSummary>)ViewBag.CreditSummaries;
+    var creditLots = (List<PartnerAdvanceLot>)ViewBag.CreditLots;
+    var creditTxns = (List<PartnerAdvanceTransaction>)ViewBag.CreditTransactions;
+    var returnCodes = (Dictionary<int, string>)ViewBag.ReturnCodes;
+    bool canUse = User.HasAnyPermission(PermissionConstants.UsePartnerAdvance, PermissionConstants.ManageSystem);
+    bool canMove = User.HasAnyPermission(PermissionConstants.MovePartnerAdvance, PermissionConstants.ManageSystem);
+    bool canCredit = User.HasAnyPermission(PermissionConstants.UsePartnerCredit, PermissionConstants.ManageSystem);
+    var partner = selectedPartnerId is > 0 ? partners.FirstOrDefault(x => x.Id == selectedPartnerId) : null;
+    var summary = summaries.FirstOrDefault(s => s.PartnerId == selectedPartnerId);
+    var creditSummary = creditSummaries.FirstOrDefault(s => s.PartnerId == selectedPartnerId);
+
+    string TxnLabel(int t) => t switch
+    {
+        PartnerAdvanceTxnTypes.Credit => "Nạp ứng trước",
+        PartnerAdvanceTxnTypes.Debit => "Dùng ứng trước",
+        PartnerAdvanceTxnTypes.Reversal => "Đảo giao dịch",
+        _ => $"#{t}"
+    };
+    string TxnBadge(int t) => t switch
+    {
+        PartnerAdvanceTxnTypes.Credit => "success",
+        PartnerAdvanceTxnTypes.Debit => "warning",
+        _ => "danger"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Ứng trước đối tác",
+    Description = "Số dư ứng trước theo nguồn phiếu thu — append-only, không ghi đè."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Advance" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(selectedPartnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Xem</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (summaries.Count > 0)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Đối tác</th>
+                                <th class="adm-num">Khả dụng</th>
+                                <th class="adm-num">Đã sử dụng</th>
+                                <th class="adm-num">Số lot</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in summaries)
+                            {
+                                <tr>
+                                    <td>@s.PartnerCode — @s.CompanyName</td>
+                                    <td class="adm-num">@s.Available.ToString("N0")đ</td>
+                                    <td class="adm-num">@s.Used.ToString("N0")đ</td>
+                                    <td class="adm-num">@s.LotCount</td>
+                                    <td><a asp-action="Advance" asp-route-partnerId="@s.PartnerId" class="adm-link-underline">Chi tiết</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (selectedPartnerId is > 0)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body">
+                <p><strong>@partner?.PartnerCode — @partner?.CompanyName</strong></p>
+                <p>Số dư khả dụng: <strong>@(summary?.Available.ToString("N0") ?? "0")đ</strong> · Đã sử dụng: @(summary?.Used.ToString("N0") ?? "0")đ</p>
+            </div>
+        </div>
+
+        @if (canUse && invoices.Count > 0)
+        {
+            <div class="adm-card">
+                @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                {
+                    Title = "Dùng ứng trước trả hóa đơn",
+                    Description = "Chọn hóa đơn còn số dư phải thu; hệ thống trừ lot cũ nhất trước (FIFO).",
+                    Body = @<form asp-action="UseAdvance" method="post" class="adm-form-grid"
+                          data-adm-confirm="Xác nhận dùng ứng trước trả hóa đơn?">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                        <div class="adm-field">
+                            <label class="adm-label" for="uaInvoiceId">Hóa đơn <span class="adm-req">*</span></label>
+                            <select id="uaInvoiceId" name="invoiceId" class="adm-select" required>
+                                @foreach (var inv in invoices)
+                                {
+                                    <option value="@inv.InvoiceId">@inv.InvoiceCode — còn @inv.Outstanding.ToString("N0")đ</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="adm-field">
+                            <label class="adm-label" for="uaAmount">Số tiền <span class="adm-req">*</span></label>
+                            <input type="number" id="uaAmount" name="amount" class="adm-input" min="1" step="1" required />
+                        </div>
+                        <div class="adm-field adm-field-wide">
+                            <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Dùng ứng trước</button>
+                        </div>
+                    </form>
+                })
+            </div>
+        }
+
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Lot</th>
+                                <th>Nguồn phiếu thu</th>
+                                <th class="adm-num">Gốc</th>
+                                <th>Ngày tạo</th>
+                                <th>Trạng thái</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (lots.Count == 0)
+                            {
+                                <tr><td colspan="6" class="adm-empty">Chưa có lot ứng trước nào.</td></tr>
+                            }
+                            @foreach (var l in lots)
+                            {
+                                <tr>
+                                    <td class="adm-num">#@l.Id</td>
+                                    <td class="adm-num">@(l.Payment != null ? l.Payment.PaymentCode : $"#{l.PaymentId}")</td>
+                                    <td class="adm-num">@l.OriginalAmount.ToString("N0")đ</td>
+                                    <td>@l.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@(l.ReversedAt != null
+                                        ? await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Đã đảo", "neutral"))
+                                        : await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Hiệu lực", "success")))</td>
+                                    <td>
+                                        @if (canMove && l.ReversedAt == null)
+                                        {
+                                            <form asp-action="ReverseAdvanceCredit" method="post" class="adm-inline-form"
+                                                  data-adm-confirm="Đảo khoản chuyển sang ứng trước của lot #@l.Id? Chỉ khả dụng khi lot chưa sử dụng.">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="lotId" value="@l.Id" />
+                                                <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                                                <input type="hidden" name="reason" value="Đảo chuyển ứng trước từ trang Ứng trước" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Đảo</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Loại</th>
+                                <th class="adm-num">Số tiền</th>
+                                <th>Hóa đơn</th>
+                                <th>Lý do</th>
+                                <th>Người thực hiện</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ var reversedIds = txns.Where(t => t.TxnType == PartnerAdvanceTxnTypes.Reversal && t.RelatedTxnId != null).Select(t => t.RelatedTxnId!.Value).ToHashSet(); }
+                            @if (txns.Count == 0)
+                            {
+                                <tr><td colspan="7" class="adm-empty">Chưa có giao dịch ứng trước nào.</td></tr>
+                            }
+                            @foreach (var t in txns)
+                            {
+                                var isDebitReversible = canUse && t.TxnType == PartnerAdvanceTxnTypes.Debit
+                                    && !reversedIds.Contains(t.Id);
+                                <tr>
+                                    <td>@t.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(TxnLabel(t.TxnType), TxnBadge(t.TxnType)))</td>
+                                    <td class="adm-num">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0")đ</td>
+                                    <td class="adm-num">@(t.InvoiceId.HasValue ? $"#{t.InvoiceId}" : "—")</td>
+                                    <td>@(t.Reason ?? "—")</td>
+                                    <td>@t.ActorId</td>
+                                    <td>
+                                        @if (isDebitReversible)
+                                        {
+                                            <form asp-action="ReverseAdvanceUsage" method="post" class="adm-inline-form"
+                                                  data-adm-confirm="Đảo giao dịch dùng ứng trước @((-t.Amount).ToString("N0"))đ? Tiền hoàn về lot và nợ hóa đơn được phục hồi.">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="txnId" value="@t.Id" />
+                                                <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                                                <input type="hidden" name="reason" value="Đảo giao dịch từ trang Ứng trước" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Đảo</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        @* ===== ReturnCredit (Phase 5) — tách biệt khỏi Advance ===== *@
+        <div class="adm-card">
+            <div class="adm-card-body">
+                <h3 class="adm-card-title">Tín dụng từ hàng trả (ReturnCredit)</h3>
+                <p>Số dư khả dụng: <strong>@(creditSummary?.Available.ToString("N0") ?? "0")đ</strong>
+                    · Đã sử dụng: @(creditSummary?.Used.ToString("N0") ?? "0")đ
+                    · <span class="adm-muted">Dùng trước số dư ứng trước khi thanh toán hóa đơn.</span></p>
+            </div>
+        </div>
+
+        @if (canCredit && invoices.Count > 0)
+        {
+            <div class="adm-card">
+                @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                {
+                    Title = "Dùng credit trả hóa đơn",
+                    Description = "Hệ thống trừ ReturnCredit trước, sau đó đến ứng trước (FIFO từng nguồn).",
+                    Body = @<form asp-action="UsePartnerCredit" method="post" class="adm-form-grid"
+                          data-adm-confirm="Xác nhận dùng credit trả hóa đơn?">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                        <div class="adm-field">
+                            <label class="adm-label" for="ucInvoiceId">Hóa đơn <span class="adm-req">*</span></label>
+                            <select id="ucInvoiceId" name="invoiceId" class="adm-select" required>
+                                @foreach (var inv in invoices)
+                                {
+                                    <option value="@inv.InvoiceId">@inv.InvoiceCode — còn @inv.Outstanding.ToString("N0")đ</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="adm-field">
+                            <label class="adm-label" for="ucAmount">Số tiền <span class="adm-req">*</span></label>
+                            <input type="number" id="ucAmount" name="amount" class="adm-input" min="1" step="1" required />
+                        </div>
+                        <div class="adm-field adm-field-wide">
+                            <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Dùng credit</button>
+                        </div>
+                    </form>
+                })
+            </div>
+        }
+
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Lot</th>
+                                <th>Nguồn trả hàng</th>
+                                <th class="adm-num">Gốc</th>
+                                <th>Ngày tạo</th>
+                                <th>Trạng thái</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (creditLots.Count == 0)
+                            {
+                                <tr><td colspan="6" class="adm-empty">Chưa có ReturnCredit nào.</td></tr>
+                            }
+                            @foreach (var l in creditLots)
+                            {
+                                <tr>
+                                    <td class="adm-num">#@l.Id</td>
+                                    <td>@(l.SourceId.HasValue && returnCodes.TryGetValue(l.SourceId.Value, out var rc) ? rc : $"#{l.SourceId}")</td>
+                                    <td class="adm-num">@l.OriginalAmount.ToString("N0")đ</td>
+                                    <td>@l.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@(l.ReversedAt != null
+                                        ? await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Đã đảo", "neutral"))
+                                        : await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Hiệu lực", "success")))</td>
+                                    <td>
+                                        @if (canCredit && l.ReversedAt == null)
+                                        {
+                                            <form asp-action="ReverseReturnCredit" method="post" class="adm-inline-form"
+                                                  data-adm-confirm="Đảo ReturnCredit của lot #@l.Id? Chỉ khả dụng khi lot chưa sử dụng.">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="lotId" value="@l.Id" />
+                                                <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                                                <input type="hidden" name="reason" value="Đảo ReturnCredit từ trang Ứng trước" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Đảo</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Loại</th>
+                                <th class="adm-num">Số tiền</th>
+                                <th>Hóa đơn</th>
+                                <th>Lý do</th>
+                                <th>Người thực hiện</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ var creditReversedIds = creditTxns.Where(t => t.TxnType == PartnerAdvanceTxnTypes.Reversal && t.RelatedTxnId != null).Select(t => t.RelatedTxnId!.Value).ToHashSet(); }
+                            @if (creditTxns.Count == 0)
+                            {
+                                <tr><td colspan="7" class="adm-empty">Chưa có giao dịch ReturnCredit nào.</td></tr>
+                            }
+                            @foreach (var t in creditTxns)
+                            {
+                                var isCreditDebitReversible = canCredit && t.TxnType == PartnerAdvanceTxnTypes.Debit
+                                    && !creditReversedIds.Contains(t.Id);
+                                <tr>
+                                    <td>@t.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(
+                                        t.TxnType == PartnerAdvanceTxnTypes.Credit ? "Tạo ReturnCredit"
+                                        : t.TxnType == PartnerAdvanceTxnTypes.Debit ? "Dùng ReturnCredit" : "Đảo giao dịch",
+                                        t.TxnType == PartnerAdvanceTxnTypes.Credit ? "success"
+                                        : t.TxnType == PartnerAdvanceTxnTypes.Debit ? "warning" : "danger"))</td>
+                                    <td class="adm-num">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0")đ</td>
+                                    <td class="adm-num">@(t.InvoiceId.HasValue ? $"#{t.InvoiceId}" : "—")</td>
+                                    <td>@(t.Reason ?? "—")</td>
+                                    <td>@t.ActorId</td>
+                                    <td>
+                                        @if (isCreditDebitReversible)
+                                        {
+                                            <form asp-action="ReverseAdvanceUsage" method="post" class="adm-inline-form"
+                                                  data-adm-confirm="Đảo giao dịch dùng credit @((-t.Amount).ToString("N0"))đ? Tiền hoàn về lot và nợ hóa đơn được phục hồi.">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="txnId" value="@t.Id" />
+                                                <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                                                <input type="hidden" name="reason" value="Đảo giao dịch credit từ trang Ứng trước" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Đảo</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

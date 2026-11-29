@@ -1,0 +1,143 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Đối soát ngân hàng";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var txns = (List<PartnerBankTransactionItem>)ViewBag.Transactions;
+    var partners = (List<Partner>)ViewBag.Partners;
+    var accounts = (List<string>)ViewBag.Accounts;
+    int? status = ViewBag.Status;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+    string? account = ViewBag.Account;
+    int? partnerId = ViewBag.PartnerId;
+
+    string StatusLabel(int s) => s switch
+    {
+        PartnerBankTxnStatuses.Imported => "Chờ xử lý",
+        PartnerBankTxnStatuses.Suggested => "Có gợi ý",
+        PartnerBankTxnStatuses.Matched => "Đã ghép",
+        PartnerBankTxnStatuses.Confirmed => "Đã xác nhận",
+        PartnerBankTxnStatuses.Rejected => "Đã từ chối",
+        PartnerBankTxnStatuses.Invalid => "Không hợp lệ",
+        _ => $"#{s}"
+    };
+    string StatusBadge(int s) => s switch
+    {
+        PartnerBankTxnStatuses.Confirmed => "success",
+        PartnerBankTxnStatuses.Matched or PartnerBankTxnStatuses.Suggested => "info",
+        PartnerBankTxnStatuses.Imported => "warning",
+        _ => "danger"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Đối soát sao kê ngân hàng",
+    Description = "Import sao kê → gợi ý ghép → xác nhận phiếu thu. Import không đồng nghĩa xác nhận tiền."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Index" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="account">Tài khoản NH</label>
+                    <select id="account" name="account" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a" selected="@(account == a ? "selected" : null)">@a</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var (val, label) in new[]
+                        {
+                            (PartnerBankTxnStatuses.Imported, "Chờ xử lý"), (PartnerBankTxnStatuses.Suggested, "Có gợi ý"),
+                            (PartnerBankTxnStatuses.Matched, "Đã ghép"), (PartnerBankTxnStatuses.Confirmed, "Đã xác nhận"),
+                            (PartnerBankTxnStatuses.Rejected, "Đã từ chối"), (PartnerBankTxnStatuses.Invalid, "Không hợp lệ")
+                        })
+                        {
+                            <option value="@val" selected="@(status == val ? "selected" : null)">@label</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Lọc</button>
+                    @if (User.HasPermission(PermissionConstants.ImportPartnerBank) || User.HasPermission(PermissionConstants.ManageSystem))
+                    {
+                        <a asp-action="Import" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "plus") Import sao kê</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Ngày GD</th>
+                        <th>Ngân hàng</th>
+                        <th>Mã GD / Ref</th>
+                        <th>Nội dung</th>
+                        <th class="num">Số tiền</th>
+                        <th>Đối tác / Phiếu thu</th>
+                        <th>Trạng thái</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (txns.Count == 0)
+                    {
+                        <tr><td colspan="8" class="adm-empty">Chưa có giao dịch nào. Import sao kê để bắt đầu đối soát.</td></tr>
+                    }
+                    @foreach (var t in txns)
+                    {
+                        <tr>
+                            <td>@t.TransactionDate.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@t.AccountIdentifier</td>
+                            <td>@(t.BankReference ?? "—")</td>
+                            <td class="adm-cell-clip" title="@t.Description">@t.Description</td>
+                            <td class="num @(t.Direction == PartnerBankTxnDirections.Debit ? "adm-text-danger" : "")">
+                                @(t.Direction == PartnerBankTxnDirections.Debit ? "−" : "")@t.Amount.ToString("N0")đ
+                            </td>
+                            <td>
+                                @(t.PartnerName ?? "—")
+                                @if (t.PaymentCode != null) { <span class="adm-muted">· @t.PaymentCode</span> }
+                            </td>
+                            <td><span class="adm-badge adm-badge-@StatusBadge(t.Status)">@StatusLabel(t.Status)</span></td>
+                            <td><a asp-action="TransactionDetail" asp-route-id="@t.Id" class="adm-btn adm-btn-ghost adm-btn-sm">Chi tiết</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

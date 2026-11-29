@@ -1,0 +1,131 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Phân bổ phiếu thu";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var p = (PartnerPayment)ViewBag.Receipt;
+    decimal unallocated = ViewBag.Unallocated;
+    var invoices = (List<PartnerAllocatableInvoice>)ViewBag.Invoices;
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = $"Phân bổ {p.PaymentCode}",
+    Description = $"{p.Partner?.PartnerCode} — {p.Partner?.CompanyName} · Tiền chưa phân bổ: {unallocated:N0}đ"
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <h3 class="adm-card-title">Tự động phân bổ (quá hạn trước, sau đó FIFO)</h3>
+            <form asp-action="Allocate" method="post" data-adm-confirm="Phân bổ tự động toàn bộ @unallocated.ToString("N0")đ vào các hóa đơn?">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="paymentId" value="@p.Id" />
+                <input type="hidden" name="autoAllocate" value="true" />
+                <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Phân bổ tự động</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body" style="padding:0;">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Chọn</th>
+                            <th>Mã HĐ</th>
+                            <th>Ngày lập</th>
+                            <th class="adm-num">Tổng tiền</th>
+                            <th class="adm-num">Còn phải thu</th>
+                            <th>Số tiền phân bổ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (invoices.Count == 0)
+                        {
+                            <tr><td colspan="6" class="adm-empty">Không có hóa đơn nào còn số dư phải thu.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @if (invoices.Count > 0)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body">
+                <form asp-action="Allocate" method="post" class="adm-form-grid" data-adm-confirm="Xác nhận phân bổ thủ công?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="paymentId" value="@p.Id" />
+                    <input type="hidden" name="autoAllocate" value="false" />
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Chọn</th>
+                                <th>Mã HĐ</th>
+                                <th class="adm-num">Còn phải thu</th>
+                                <th class="adm-num">Phân bổ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var inv in invoices)
+                            {
+                                <tr>
+                                    <td><input type="checkbox" class="js-alloc-check" data-max="@inv.Outstanding" /></td>
+                                    <td class="adm-num">@inv.InvoiceCode @(inv.IsOverdue ? "(quá hạn)" : "")</td>
+                                    <td class="adm-num">@inv.Outstanding.ToString("N0")đ</td>
+                                    <td>
+                                        <input type="hidden" name="invoiceIds" class="js-alloc-id" value="@inv.InvoiceId" disabled />
+                                        <input type="number" name="amounts" class="adm-input js-alloc-amt" min="0" step="1" disabled
+                                               style="width:160px;" data-max="@inv.Outstanding" placeholder="0" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="adm-muted">Tổng phân bổ không vượt @unallocated.ToString("N0")đ và số dư từng hóa đơn — server kiểm tra lại.</p>
+                    <div class="adm-field">
+                        <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Phân bổ thủ công</button>
+                        <a asp-action="ReceiptDetail" asp-route-id="@p.Id" class="adm-btn adm-btn-ghost">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    <div>
+        <a asp-action="ReceiptDetail" asp-route-id="@p.Id" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "arrow-left") Quay lại phiếu thu</a>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.querySelectorAll('.js-alloc-check').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            var tr = cb.closest('tr');
+            var id = tr.querySelector('.js-alloc-id');
+            var amt = tr.querySelector('.js-alloc-amt');
+            var max = parseFloat(cb.getAttribute('data-max')) || 0;
+            id.disabled = !cb.checked;
+            amt.disabled = !cb.checked;
+            if (cb.checked && !amt.value) amt.value = max;
+        });
+    });
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

@@ -57,7 +57,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             return _context.Orders
                 .Join(_context.GuestOrders, o => o.Id, g => g.OrderId, (o, g) => new { o, g })
-                .Where(x => x.g.PhoneHash == hash && !x.g.IsDeleted && !x.o.IsDeleted)
+                .Where(x => x.g.PhoneHash == hash && !x.g.IsDeleted && !x.o.IsDeleted && x.o.PartnerId == null)
                 .OrderByDescending(x => x.o.OrderDate)
                 .Select(x => x.o)
                 .ToList();
@@ -69,7 +69,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
 
             var orders = _context.Orders
                 .Join(_context.GuestOrders, o => o.Id, g => g.OrderId, (o, g) => new { o, g })
-                .Where(x => x.g.PhoneHash == hash && !x.g.IsDeleted && x.o.CustomerId == 0)
+                .Where(x => x.g.PhoneHash == hash && !x.g.IsDeleted && x.o.CustomerId == 0 && x.o.PartnerId == null)
                 .Select(x => x.o)
                 .ToList();
 

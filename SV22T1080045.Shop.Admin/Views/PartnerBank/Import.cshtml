@@ -1,0 +1,47 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Import sao kê ngân hàng";
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Import sao kê ngân hàng",
+    Description = "Tải file CSV sao kê tiền vào. Hệ thống sẽ xem trước dữ liệu trước khi ghi nhận — import không đồng nghĩa xác nhận phiếu thu."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="ImportPreview" method="post" enctype="multipart/form-data" class="adm-form-grid"
+                  data-adm-confirm="Đọc và xem trước file sao kê này?">
+                @Html.AntiForgeryToken()
+                <div class="adm-field">
+                    <label class="adm-label" for="accountIdentifier">Tài khoản ngân hàng nhận *</label>
+                    <input type="text" id="accountIdentifier" name="accountIdentifier" class="adm-input"
+                           maxlength="100" placeholder="VD: 0123456789 - Techcombank" required />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="file">File sao kê CSV *</label>
+                    <input type="file" id="file" name="file" class="adm-input" accept=".csv,.txt" required />
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Đọc file &amp; xem trước</button>
+                    <a asp-action="Index" class="adm-btn adm-btn-ghost">Quay lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <h3 class="adm-card-title">Định dạng file hỗ trợ</h3>
+            <p class="adm-muted">
+                File CSV xuất từ ngân hàng, có dòng tiêu đề. Cần tối thiểu cột <strong>Ngày</strong> và
+                <strong>Số tiền</strong> (hoặc cặp <strong>Ghi nợ/Ghi có</strong>). Cột tùy chọn:
+                Nội dung, Mã giao dịch, Đối tác chuyển tiền.
+                Chỉ giao dịch <strong>tiền vào</strong> được dùng đối soát; tiền ra được lưu tham khảo.
+            </p>
+            <p class="adm-muted">Ví dụ tiêu đề: <code>Ngày;Số tiền;Nội dung;Mã giao dịch;Đối tác</code></p>
+        </div>
+    </div>
+</div>

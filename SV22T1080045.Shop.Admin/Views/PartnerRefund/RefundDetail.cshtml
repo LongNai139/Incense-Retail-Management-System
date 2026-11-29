@@ -1,0 +1,344 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Chi tiết hoàn tiền";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var d = (PartnerRefundDetail)ViewBag.Detail;
+    var payments = (List<PartnerRefundablePayment>)ViewBag.RefundablePayments;
+    bool canApprove = User.HasAnyPermission(PermissionConstants.ApprovePartnerRefund, PermissionConstants.ManageSystem);
+    bool canExecute = User.HasAnyPermission(PermissionConstants.ExecutePartnerRefund, PermissionConstants.ManageSystem);
+    bool canReverse = User.HasAnyPermission(PermissionConstants.ReversePartnerRefund, PermissionConstants.ManageSystem);
+
+    string StatusLabel(int s) => s switch
+    {
+        PartnerRefundStatuses.Pending => "Chờ duyệt",
+        PartnerRefundStatuses.Approved => "Đã duyệt",
+        PartnerRefundStatuses.Processing => "Đang chuyển",
+        PartnerRefundStatuses.Succeeded => "Hoàn thành",
+        PartnerRefundStatuses.Failed => "Thất bại",
+        PartnerRefundStatuses.Rejected => "Đã từ chối",
+        PartnerRefundStatuses.Cancelled => "Đã hủy",
+        PartnerRefundStatuses.Reversed => "Đã đảo",
+        _ => $"#{s}"
+    };
+    string StatusBadge(int s) => s switch
+    {
+        PartnerRefundStatuses.Pending or PartnerRefundStatuses.Failed => "warning",
+        PartnerRefundStatuses.Approved or PartnerRefundStatuses.Processing => "info",
+        PartnerRefundStatuses.Succeeded => "success",
+        _ => "danger"
+    };
+    string ExecLabel(int t) => t switch
+    {
+        PartnerRefundExecutionTypes.Success => "Hoàn thành công",
+        PartnerRefundExecutionTypes.Failure => "Thất bại",
+        PartnerRefundExecutionTypes.Reversal => "Đảo khoản",
+        _ => $"#{t}"
+    };
+    bool canDecide = d.Status is PartnerRefundStatuses.Pending or PartnerRefundStatuses.Approved or PartnerRefundStatuses.Failed;
+    bool canRecord = d.Status is PartnerRefundStatuses.Approved or PartnerRefundStatuses.Processing;
+    bool canReverseAction = d.Status == PartnerRefundStatuses.Succeeded;
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = $"Hoàn tiền #{d.Id} — @{d.Amount.ToString("N0")}đ",
+    Description = $"{d.PartnerName} · Trả hàng {d.ReturnCode}"
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <div class="adm-form-grid">
+                <div class="adm-field"><span class="adm-label">Trạng thái</span>
+                    @await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(StatusLabel(d.Status), StatusBadge(d.Status)))</div>
+                <div class="adm-field"><span class="adm-label">Đối tác</span><span>@d.PartnerName</span></div>
+                <div class="adm-field"><span class="adm-label">Trả hàng</span>
+                    <a asp-controller="PartnerReturn" asp-action="ReturnDetail" asp-route-id="@d.ReturnId" class="adm-link-underline">@d.ReturnCode</a></div>
+                <div class="adm-field"><span class="adm-label">Số tiền</span><span class="adm-num">@d.Amount.ToString("N0")đ</span></div>
+                <div class="adm-field"><span class="adm-label">Số dư hoàn được hiện tại</span><span class="adm-num">@d.RefundableBalance.ToString("N0")đ</span></div>
+                <div class="adm-field"><span class="adm-label">Người tạo</span><span>@d.CreatedBy · @d.CreatedTime.ToString("dd/MM/yyyy HH:mm")</span></div>
+                @if (d.ApprovedAt != null)
+                {
+                    <div class="adm-field"><span class="adm-label">Duyệt</span><span>@d.ApprovedBy · @d.ApprovedAt.Value.ToString("dd/MM/yyyy HH:mm")</span></div>
+                }
+                @if (d.Reason != null)
+                {
+                    <div class="adm-field adm-field-wide"><span class="adm-label">Ghi chú</span><span>@d.Reason</span></div>
+                }
+                @if (d.StatusReason != null)
+                {
+                    <div class="adm-field adm-field-wide"><span class="adm-label">Lý do trạng thái</span><span>@d.StatusReason</span></div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ===== NGUỒN TIỀN KHẢ DỤNG CỦA PARTNER ===== *@}
+    <div class="adm-card">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Nguồn tiền có thể hoàn (phiếu thu đã xác nhận)",
+            Description = "Chỉ tính phần tiền thực nhận chưa phân bổ hóa đơn, chưa ứng trước, chưa hoàn trước đó.",
+            Body = @<div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Phiếu thu</th>
+                            <th>Ngày thu</th>
+                            <th class="adm-num">Số tiền</th>
+                            <th class="adm-num">Đã phân bổ</th>
+                            <th class="adm-num">Ứng trước</th>
+                            <th class="adm-num">Legacy</th>
+                            <th class="adm-num">Refund đã dùng</th>
+                            <th class="adm-num">Còn có thể hoàn</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (payments.Count == 0)
+                        {
+                            <tr><td colspan="8" class="adm-empty">Partner chưa có phiếu thu Confirmed nào — không đủ provenance để hoàn tiền.</td></tr>
+                        }
+                        @foreach (var p in payments)
+                        {
+                            <tr>
+                                <td class="adm-num">@p.PaymentCode</td>
+                                <td>@p.PaidAt.ToString("dd/MM/yyyy")</td>
+                                <td class="adm-num">@p.Amount.ToString("N0")đ</td>
+                                <td class="adm-num">@p.AllocatedAmount.ToString("N0")đ</td>
+                                <td class="adm-num">@p.AdvanceAmount.ToString("N0")đ</td>
+                                <td class="adm-num">@p.LegacyAppliedAmount.ToString("N0")đ</td>
+                                <td class="adm-num">@p.RefundUsedAmount.ToString("N0")đ</td>
+                                <td class="adm-num"><strong>@p.RefundableAmount.ToString("N0")đ</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        })
+    </div>
+
+    @* ===== NGUỒN ĐÃ RESERVE ===== *@}
+    @if (d.Sources.Count > 0)
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = $"Nguồn đã reserve — {d.Sources.Sum(s => s.Amount).ToString("N0")}đ",
+                Description = "Tiền được giữ cho refund này từ các phiếu thu (FIFO).",
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Phiếu thu</th>
+                                <th class="adm-num">Số tiền reserve</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in d.Sources)
+                            {
+                                <tr>
+                                    <td class="adm-num">@s.PaymentCode</td>
+                                    <td class="adm-num">@s.Amount.ToString("N0")đ</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            })
+        </div>
+    }
+
+    @* ===== LỊCH SỬ EXECUTION ===== *@}
+    @if (d.Executions.Count > 0)
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Lịch sử execution",
+                Description = "Bằng chứng chuyển tiền thực tế — append-only.",
+                Body = @<div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Loại</th>
+                                <th class="adm-num">Số tiền</th>
+                                <th>Tham chiếu</th>
+                                <th>Ghi chú</th>
+                                <th>Người ghi</th>
+                                <th>Thời điểm</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var e in d.Executions)
+                            {
+                                <tr>
+                                    <td>@ExecLabel(e.ExecutionType)</td>
+                                    <td class="adm-num">@e.Amount.ToString("N0")đ</td>
+                                    <td class="adm-num">@(e.ReferenceNo ?? "—")</td>
+                                    <td>@(e.Note ?? "—")</td>
+                                    <td>@e.ActorId</td>
+                                    <td>@e.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            })
+        </div>
+    }
+
+    @* ===== THAO TÁC ===== *@}
+    @if (canApprove && (d.Status == PartnerRefundStatuses.Pending || d.Status == PartnerRefundStatuses.Failed))
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Duyệt yêu cầu",
+                Description = "Reserve nguồn tiền từ các phiếu thu Confirmed (FIFO). Người duyệt phải khác người tạo.",
+                Body = @<form asp-action="ApproveRefund" method="post" class="adm-inline-form"
+                      data-adm-confirm="Duyệt và reserve @d.Amount.ToString("N0")đ cho yêu cầu hoàn #@d.Id?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Duyệt</button>
+                </form>
+            })
+        </div>
+    }
+
+    @if (canApprove && d.Status == PartnerRefundStatuses.Approved)
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Bắt đầu chuyển tiền",
+                Body = @<form asp-action="StartProcessing" method="post" class="adm-inline-form"
+                      data-adm-confirm="Đánh dấu đang chuyển tiền @d.Amount.ToString("N0")đ?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Bắt đầu chuyển</button>
+                </form>
+            })
+        </div>
+    }
+
+    @if (canApprove && canDecide)
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Từ chối / Hủy yêu cầu",
+                Body = @<form asp-action="RejectRefund" method="post" class="adm-form-grid adm-field-wide"
+                      data-adm-confirm="Từ chối yêu cầu hoàn #@d.Id?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="rejectReason">Lý do <span class="adm-req">*</span></label>
+                        <input type="text" id="rejectReason" name="reason" class="adm-input" required maxlength="500" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-danger">Từ chối</button>
+                    </div>
+                </form>
+            })
+        </div>
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Hủy yêu cầu",
+                Body = @<form asp-action="CancelRefund" method="post" class="adm-form-grid adm-field-wide"
+                      data-adm-confirm="Hủy yêu cầu hoàn #@d.Id?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="cancelReason">Lý do <span class="adm-req">*</span></label>
+                        <input type="text" id="cancelReason" name="reason" class="adm-input" required maxlength="500" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-danger">Hủy yêu cầu</button>
+                    </div>
+                </form>
+            })
+        </div>
+    }
+
+    @if (canExecute && canRecord)
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Ghi nhận kết quả chuyển tiền",
+                Description = "Thành công bắt buộc mã giao dịch ngân hàng. Thất bại sẽ giải phóng nguồn đã reserve.",
+                Body = @<form asp-action="RecordRefundResult" method="post" class="adm-form-grid adm-field-wide"
+                      data-adm-confirm="Ghi nhận kết quả hoàn tiền #@d.Id?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <div class="adm-field">
+                        <label class="adm-label" for="refundOutcome">Kết quả <span class="adm-req">*</span></label>
+                        <select id="refundOutcome" name="success" class="adm-select" required>
+                            <option value="true">Thành công</option>
+                            <option value="false">Thất bại</option>
+                        </select>
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="referenceNo">Mã giao dịch / tham chiếu ngân hàng</label>
+                        <input type="text" id="referenceNo" name="referenceNo" class="adm-input" maxlength="100" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="execNote">Ghi chú / lý do thất bại</label>
+                        <input type="text" id="execNote" name="note" class="adm-input" maxlength="500" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Ghi nhận</button>
+                    </div>
+                </form>
+            })
+        </div>
+    }
+
+    @if (canReverse && canReverseAction)
+    {
+        <div class="adm-card">
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = "Đảo khoản hoàn",
+                Description = "Chỉ dùng khi có giao dịch ngân hàng ngược thực tế — bắt buộc tham chiếu và lý do.",
+                Body = @<form asp-action="ReverseRefund" method="post" class="adm-form-grid adm-field-wide"
+                      data-adm-confirm="Đảo khoản hoàn @d.Amount.ToString("N0")đ cho #@d.Id?">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="reverseRef">Mã giao dịch đảo <span class="adm-req">*</span></label>
+                        <input type="text" id="reverseRef" name="referenceNo" class="adm-input" required maxlength="100" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="reverseReason">Lý do <span class="adm-req">*</span></label>
+                        <input type="text" id="reverseReason" name="reason" class="adm-input" required maxlength="500" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-danger">Đảo khoản hoàn</button>
+                    </div>
+                </form>
+            })
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

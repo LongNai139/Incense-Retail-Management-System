@@ -1,0 +1,106 @@
+@{
+    Layout = "_AdminLayout";
+}
+
+@model SV22T1080045.Shop.Abstractions.Models.Reports.RevenueDashboardData
+@using System.Globalization
+@using System.Text.Json
+@using SV22T1080045.Shop.Admin.Ui
+
+@{
+    ViewData["Title"] = "Báo cáo doanh thu tổng hợp";
+
+    var chartJson = JsonSerializer.Serialize(new
+    {
+        year = Model.Year,
+        daily = Model.Daily,
+        monthly = Model.Monthly,
+        quarterly = Model.Quarterly,
+        yearly = Model.Yearly
+    }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+
+    var yearStart = new DateTime(Model.Year, 1, 1);
+    var yearEnd = yearStart.AddYears(1);
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <form method="get" action="@Url.Action("RevenueDashboard", "Management")" class="adm-row">
+            <select class="adm-select" id="rd-year" name="year" data-adm-autosubmit aria-label="Chọn năm báo cáo">
+                @foreach (var y in Model.AvailableYears)
+                {
+                    <option value="@y" selected="@(y == Model.Year)">@y</option>
+                }
+            </select>
+        </form>
+        <a class="adm-btn adm-btn-primary" href="@Url.Action("ExportRevenueReport", "Management", new { rangeStart = yearStart.ToString("yyyy-MM-dd"), rangeEnd = yearEnd.ToString("yyyy-MM-dd") })">
+            @await Html.PartialAsync("Admin/_Icon", "download") Xuất báo cáo
+        </a>
+        <a class="adm-btn" href="@Url.Action("RevenueHierarchy", "Management", new { year = Model.Year })">
+            @await Html.PartialAsync("Admin/_Icon", "list") Sổ doanh thu
+        </a>
+    </div>;
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Báo cáo doanh thu",
+    Title = "Báo cáo doanh thu tổng hợp",
+    Description = $"Doanh thu theo ngày xuất hóa đơn · Năm {Model.Year}",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    FlushBody = true,
+    Body = @<div class="adm-dash-chart">
+        <div class="adm-dash-chart-head">
+            <div>
+                <div class="adm-dash-chart-title-row">
+                    <h2 class="adm-dash-chart-title" id="rd-chart-title">Xu hướng doanh thu theo tháng</h2>
+                    <span class="adm-unit-badge" id="rd-chart-unit">Đơn vị: Tỷ VNĐ</span>
+                </div>
+                <p class="adm-card-desc" id="rd-chart-desc">So sánh doanh thu thực tế với mục tiêu KPI và cùng kỳ năm trước.</p>
+            </div>
+            <div class="adm-segmented" role="tablist" aria-label="Cấp độ thời gian">
+                <button type="button" class="rd-gran" data-granularity="day" role="tab">Ngày</button>
+                <button type="button" class="rd-gran is-active" data-granularity="month" role="tab">Tháng</button>
+                <button type="button" class="rd-gran" data-granularity="quarter" role="tab">Quý</button>
+                <button type="button" class="rd-gran" data-granularity="year" role="tab">Năm</button>
+            </div>
+        </div>
+        <div class="adm-dash-series" id="rd-series-toggles"></div>
+        <div class="adm-chart-wrap adm-chart-wrap-lg">
+            <canvas id="revenueDashboardChart" aria-label="Biểu đồ doanh thu tổng hợp"></canvas>
+        </div>
+    </div>
+})
+
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    Title = "Bảng chi tiết theo kỳ",
+    Description = "Số liệu đối chiếu trực tiếp với biểu đồ phía trên",
+    FlushBody = true,
+    Body = @<div class="adm-table-wrap">
+        <table class="adm-table">
+            <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th class="adm-num">Doanh thu</th>
+                    <th class="adm-num">Mục tiêu</th>
+                    <th class="adm-num">% Hoàn thành</th>
+                    <th class="adm-num">So với cùng kỳ</th>
+                </tr>
+            </thead>
+            <tbody id="rd-table-body"></tbody>
+        </table>
+    </div>,
+    Footer = ""
+})
+</div>
+
+<script type="application/json" id="revenue-dashboard-data">@Html.Raw(chartJson)</script>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="~/js/revenue-dashboard.js" asp-append-version="true"></script>
+}

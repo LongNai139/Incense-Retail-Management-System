@@ -1,0 +1,233 @@
+@{
+    Layout = "_AdminLayout";
+}
+
+@model SV22T1080045.Shop.Abstractions.Models.Reports.RevenueLedgerPageData
+@using System.Globalization
+@using SV22T1080045.Shop.Abstractions.Models.Reports
+@using SV22T1080045.Shop.Admin.Ui
+
+@{
+    ViewData["Title"] = "Sổ doanh thu";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal v) => v.ToString("N0", culture);
+    string DiễnGiải(RevenueLedgerEntry e) => e.Revenue > 0 && e.Collected > 0 ? "Bán ra, Thu vào"
+        : e.Revenue > 0 ? "Bán ra"
+        : e.Collected > 0 ? "Thu vào" : "";
+    string DayClass(RevenueLedgerEntry e) => e.DayStyle switch
+    {
+        RevenueLedgerDayStyles.SundayRest => "ledger-day-sun",
+        RevenueLedgerDayStyles.HolidayRest => "ledger-day-holiday",
+        RevenueLedgerDayStyles.HolidayOpen => "ledger-day-holiday-open",
+        _ => ""
+    };
+
+    var entries = Model.Ledger.Entries;
+    var dayEntries = entries.Where(e => e.Kind == RevenueLedgerEntryKinds.Day).ToList();
+    var yearOrderCount = dayEntries.Sum(e => e.OrderCount);
+    var yearRevenue = dayEntries.Sum(e => e.Revenue);
+    var yearCollected = dayEntries.Sum(e => e.Collected);
+    var yearOpening = dayEntries.Count > 0 ? dayEntries[0].OpeningBalance : 0m;
+    var yearClosing = dayEntries.Count > 0 ? dayEntries[^1].ClosingBalance : 0m;
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <form method="get" action="@Url.Action("RevenueHierarchy", "Management")" class="adm-row">
+            <input type="date" class="adm-input" name="date" value="@(Model.SelectedDate?.ToString("yyyy-MM-dd") ?? "")"
+                   data-adm-autosubmit aria-label="Chọn ngày xem chi tiết đơn hàng" />
+        </form>
+        <form method="get" action="@Url.Action("RevenueHierarchy", "Management")" class="adm-row">
+            <select class="adm-select" id="lh-year" name="year" data-adm-autosubmit aria-label="Chọn năm báo cáo">
+                @foreach (var y in Model.AvailableYears)
+                {
+                    <option value="@y" selected="@(y == Model.Year)">@y</option>
+                }
+            </select>
+        </form>
+        <a class="adm-btn" href="@Url.Action("RevenueDashboard", "Management")">
+            @await Html.PartialAsync("Admin/_Icon", "arrow-right") Doanh thu tổng hợp
+        </a>
+        <a class="adm-btn adm-btn-primary" href="@Url.Action("ExportRevenueReport", "Management", new { rangeStart = new DateTime(Model.Year, 1, 1).ToString("yyyy-MM-dd"), rangeEnd = new DateTime(Model.Year + 1, 1, 1).ToString("yyyy-MM-dd") })">
+            @await Html.PartialAsync("Admin/_Icon", "download") Xuất báo cáo
+        </a>
+    </div>;
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Sổ doanh thu",
+    Title = $"Sổ doanh thu {Model.Year}",
+    Description = "Doanh thu ghi nhận theo ngày xuất hóa đơn (InvoicedAt) · Phải thu = Doanh thu − Đã thu",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    Title = "Cách đọc sổ doanh thu",
+    Body = @<div>
+        <dl class="ledger-glossary">
+            <div><dt>Doanh thu / DT bán ra</dt><dd>Tổng tiền các đơn <strong>Hoàn thành đã xuất hóa đơn</strong> trong ngày (ngày ghi nhận = ngày xuất HĐ). Đơn chưa xuất HĐ không tính.</dd></div>
+            <div><dt>Đã thu</dt><dd>Tiền thực thu trong ngày: phiếu thu COD đã xác minh, phiếu thu khách, hoặc đơn online đã thanh toán.</dd></div>
+            <div><dt>Phải thu đầu kỳ / cuối kỳ</dt><dd>Số tiền khách còn nợ đầu ngày / cuối ngày = Doanh thu lũy kế − Đã thu lũy kế. Đây là công nợ phải thu của cửa hàng, không phải nợ khách lẻ.</dd></div>
+            <div><dt>SL đơn</dt><dd>Số đơn đủ điều kiện ghi nhận doanh thu (Hoàn thành + có ngày xuất HĐ) trong ngày.</dd></div>
+            <div><dt>Diễn giải</dt><dd>Tóm tắt dòng tiền ngày: "Bán ra" = có doanh thu, "Thu vào" = có thu tiền, cả hai = "Bán ra, Thu vào".</dd></div>
+            <div><dt>Màu hàng</dt><dd>Trắng = ngày thường · Xanh dương nhạt = Chủ nhật nghỉ · Hồng nhạt = ngày lễ nghỉ · Xanh lá = ngày lễ vẫn bán.</dd></div>
+        </dl>
+    </div>
+})
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    FlushBody = true,
+    Body = @<div class="adm-table-wrap ledger-wrap">
+        <table class="adm-table ledger-table">
+            <thead>
+                <tr>
+                    <th class="ledger-col-date">Ngày</th>
+                    <th class="adm-num">SL đơn</th>
+                    <th class="ledger-col-detail">Chi tiết</th>
+                    <th>Diễn giải</th>
+                    <th class="adm-num">Phải thu đầu kỳ</th>
+                    <th class="adm-num">DT bán ra</th>
+                    <th class="adm-num">Đã thu</th>
+                    <th class="adm-num">Phải thu cuối kỳ</th>
+                    <th class="ledger-col-note">Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* Dòng tổng cả năm — 3 ô tiền cuối tô vàng đậm, ô cuối chữ đỏ *@
+                <tr class="ledger-total ledger-year-total">
+                    <td><strong>Tổng @Model.Year</strong></td>
+                    <td class="adm-num"><strong>@yearOrderCount</strong></td>
+                    <td></td>
+                    <td></td>
+                    <td class="adm-num ledger-money"></td>
+                    <td class="adm-num ledger-money"><strong>@Money(yearRevenue)</strong></td>
+                    <td class="adm-num ledger-money"><strong>@Money(yearCollected)</strong></td>
+                    <td class="adm-num ledger-money ledger-last"><strong>@Money(yearClosing)</strong></td>
+                    <td></td>
+                </tr>
+                @{ var prevMonth = 0; var prevQuarter = 0; }
+                @foreach (var e in entries)
+                {
+                    if (e.Kind == RevenueLedgerEntryKinds.Day)
+                    {
+                        var q = (e.Date.Month - 1) / 3 + 1;
+                        if (q != prevQuarter)
+                        {
+                            prevQuarter = q;
+                            <tr class="ledger-sec ledger-sec-quarter"><td colspan="9">Quý @q/@Model.Year</td></tr>
+                        }
+                        if (e.Date.Month != prevMonth)
+                        {
+                            prevMonth = e.Date.Month;
+                            <tr class="ledger-sec"><td colspan="9">Tháng @e.Date.Month.ToString("00")/@Model.Year</td></tr>
+                        }
+                        var isSelected = Model.SelectedDate == e.Date;
+                        <tr class="ledger-day @DayClass(e) @(isSelected ? "is-selected" : "")" data-date="@e.Date.ToString("yyyy-MM-dd")">
+                            <td class="ledger-col-date" title="@e.Label">@e.Date.ToString("dd/MM", culture)</td>
+                            <td class="adm-num">@(e.OrderCount > 0 ? e.OrderCount.ToString() : "0")</td>
+                            <td class="ledger-col-detail">
+                                <a class="adm-link-underline" href="@Url.Action("RevenueHierarchy", "Management", new { year = Model.Year, date = e.Date.ToString("yyyy-MM-dd") })">chi tiết</a>
+                            </td>
+                            <td class="ledger-explain">@DiễnGiải(e)</td>
+                            <td class="adm-num">@Money(e.OpeningBalance)</td>
+                            <td class="adm-num">@Money(e.Revenue)</td>
+                            <td class="adm-num">@Money(e.Collected)</td>
+                            <td class="adm-num">@Money(e.ClosingBalance)</td>
+                            <td class="ledger-col-note">
+                                @if (!string.IsNullOrEmpty(e.OrderNotes))
+                                {
+                                    <div class="ledger-order-notes" title="@e.OrderNotes">@e.OrderNotes</div>
+                                }
+                                <form method="post" action="@Url.Action("SaveRevenueLedgerNote", "Management")" class="ledger-note-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="date" value="@e.Date.ToString("yyyy-MM-dd")" />
+                                    <input type="text" name="note" value="@e.ManualNote" maxlength="500"
+                                           placeholder="@(e.ManualNote == null && e.Note != null ? e.Note : "Ghi chú ngày…")" />
+                                    <button type="submit" class="adm-btn adm-btn-sm">Lưu</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        <tr class="ledger-total @(e.Kind == RevenueLedgerEntryKinds.Quarter ? "ledger-quarter-total" : "")">
+                            <td><strong>@e.Label</strong></td>
+                            <td class="adm-num"><strong>@e.OrderCount</strong></td>
+                            <td></td>
+                            <td></td>
+                            <td class="adm-num ledger-money"></td>
+                            <td class="adm-num ledger-money"><strong>@Money(e.Revenue)</strong></td>
+                            <td class="adm-num ledger-money"><strong>@Money(e.Collected)</strong></td>
+                            <td class="adm-num ledger-money ledger-last"><strong>@Money(e.ClosingBalance)</strong></td>
+                            <td></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+})
+</div>
+
+@if (Model.SelectedDate.HasValue)
+{
+    var orders = Model.DayOrders;
+    var dayRevenue = orders.Sum(o => o.TotalAmount);
+    <div class="adm-stack" id="day-orders" style="margin-top: 16px; scroll-margin-top: 90px;">
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = $"Đơn hàng đã xuất hóa đơn ngày {Model.SelectedDate.Value.ToString("dd/MM/yyyy", culture)}",
+        Description = $"{orders.Count} đơn · {Money(dayRevenue)}",
+        FlushBody = true,
+        Body = @<div class="adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Ngày đặt</th>
+                        <th>Ngày xuất HĐ</th>
+                        <th>Khách hàng</th>
+                        <th class="adm-num">Số SP</th>
+                        <th class="adm-num">Thành tiền</th>
+                        <th>Ghi chú đơn</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (orders.Count == 0)
+                    {
+                        <tr><td colspan="8" class="adm-empty">Không có đơn nào xuất hóa đơn trong ngày này.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var o in orders)
+                        {
+                            <tr>
+                                <td><strong>@o.OrderCode</strong></td>
+                                <td>@o.OrderDate.ToString("dd/MM/yyyy HH:mm", culture)</td>
+                                <td>@(o.InvoicedAt?.ToString("dd/MM/yyyy HH:mm", culture) ?? "—")</td>
+                                <td>@o.CustomerName<div class="adm-muted">@o.CustomerPhone</div></td>
+                                <td class="adm-num">@o.ItemCount</td>
+                                <td class="adm-num">@Money(o.TotalAmount)</td>
+                                <td>@o.Note</td>
+                                <td><a class="adm-link-underline" href="@Url.Action("Orders", "Management", new { selectedOrderId = o.OrderId })">Chi tiết</a></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>,
+        Footer = ""
+    })
+    </div>
+
+    @section Scripts {
+        <script>
+            (function () {
+                var el = document.getElementById('day-orders');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            })();
+        </script>
+    }
+}

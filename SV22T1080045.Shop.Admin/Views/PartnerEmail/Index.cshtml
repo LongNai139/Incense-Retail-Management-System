@@ -1,0 +1,127 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Email thông báo đối tác";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var items = (List<PartnerEmailNotificationItem>)ViewBag.Notifications;
+    var eventTypes = (List<string>)ViewBag.EventTypes;
+    int? status = ViewBag.Status;
+    int? partnerId = ViewBag.PartnerId;
+    string? eventType = ViewBag.EventType;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+
+    string StatusLabel(int s) => s switch
+    {
+        PartnerEmailStatuses.Pending => "Chờ gửi",
+        PartnerEmailStatuses.Sending => "Đang gửi",
+        PartnerEmailStatuses.Sent => "Đã gửi",
+        PartnerEmailStatuses.RetryScheduled => "Chờ thử lại",
+        PartnerEmailStatuses.Failed => "Thất bại",
+        PartnerEmailStatuses.Cancelled => "Đã hủy",
+        _ => $"#{s}"
+    };
+    string StatusBadge(int s) => s switch
+    {
+        PartnerEmailStatuses.Sent => "success",
+        PartnerEmailStatuses.Pending or PartnerEmailStatuses.Sending => "info",
+        PartnerEmailStatuses.RetryScheduled => "warning",
+        _ => "danger"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Email thông báo đối tác",
+    Description = "Lịch sử email gửi tự động khi có sự kiện nghiệp vụ. Worker gửi nền — lỗi không ảnh hưởng nghiệp vụ."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Index" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var (val, label) in new[]
+                        {
+                            (PartnerEmailStatuses.Pending, "Chờ gửi"), (PartnerEmailStatuses.Sending, "Đang gửi"),
+                            (PartnerEmailStatuses.Sent, "Đã gửi"), (PartnerEmailStatuses.RetryScheduled, "Chờ thử lại"),
+                            (PartnerEmailStatuses.Failed, "Thất bại"), (PartnerEmailStatuses.Cancelled, "Đã hủy")
+                        })
+                        {
+                            <option value="@val" selected="@(status == val ? "selected" : null)">@label</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="eventType">Sự kiện</label>
+                    <select id="eventType" name="eventType" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var et in eventTypes)
+                        {
+                            <option value="@et" selected="@(eventType == et ? "selected" : null)">@et</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Lọc</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Đối tác</th>
+                        <th>Người nhận</th>
+                        <th>Sự kiện</th>
+                        <th>Chủ đề</th>
+                        <th>Trạng thái</th>
+                        <th class="num">Lần thử</th>
+                        <th>Lần thử kế</th>
+                        <th>Lỗi gần nhất</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (items.Count == 0)
+                    {
+                        <tr><td colspan="10" class="adm-empty">Chưa có email thông báo nào.</td></tr>
+                    }
+                    @foreach (var n in items)
+                    {
+                        <tr>
+                            <td>@n.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(n.PartnerCode ?? "—")<br /><span class="adm-muted">@(n.PartnerName ?? "")</span></td>
+                            <td>@(n.RecipientEmail ?? "—")</td>
+                            <td>@n.EventTypeLabel</td>
+                            <td class="adm-cell-clip" title="@n.Subject">@n.Subject</td>
+                            <td><span class="adm-badge adm-badge-@StatusBadge(n.Status)">@StatusLabel(n.Status)</span></td>
+                            <td class="num">@n.AttemptCount/@n.MaxAttempts</td>
+                            <td>@(n.NextAttemptAt?.ToString("dd/MM HH:mm") ?? "—")</td>
+                            <td class="adm-cell-clip" title="@n.LastError">@(n.LastError ?? "—")</td>
+                            <td><a asp-action="Detail" asp-route-id="@n.Id" class="adm-btn adm-btn-ghost adm-btn-sm">Chi tiết</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

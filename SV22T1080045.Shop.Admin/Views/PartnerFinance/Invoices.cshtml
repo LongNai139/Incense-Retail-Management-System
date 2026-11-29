@@ -1,0 +1,113 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Hóa đơn đối tác";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@{
+    var invoices = (List<PartnerInvoice>)ViewBag.Invoices;
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? partnerId = ViewBag.PartnerId;
+    int? status = ViewBag.Status;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Hóa đơn đối tác",
+    Description = "Hóa đơn bán sỉ — Draft → Confirmed phát sinh công nợ."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Invoices" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        <option value="1" selected="@(status == 1 ? "selected" : null)">Nháp</option>
+                        <option value="2" selected="@(status == 2 ? "selected" : null)">Đã xác nhận</option>
+                        <option value="-1" selected="@(status == -1 ? "selected" : null)">Đã hủy</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a asp-action="Invoices" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (User.HasAnyPermission(PermissionConstants.ManagePartnerInvoice, PermissionConstants.ManageSystem))
+    {
+        <div>
+            <a asp-action="CreateInvoice" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "plus") Tạo hóa đơn từ đơn đã giao</a>
+        </div>
+    }
+
+    <div class="adm-card">
+        <div class="adm-card-body" style="padding:0;">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Mã HĐ</th>
+                            <th>Đối tác</th>
+                            <th>Đơn hàng</th>
+                            <th>Ngày lập</th>
+                            <th>Ngày xác nhận</th>
+                            <th class="adm-num">Tổng tiền</th>
+                            <th>Trạng thái</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (invoices.Count == 0)
+                        {
+                            <tr><td colspan="8" class="adm-empty">Chưa có hóa đơn nào.</td></tr>
+                        }
+                        @foreach (var inv in invoices)
+                        {
+                            var badge = inv.Status switch
+                            {
+                                PartnerInvoiceStatuses.Draft => AdminBadge.Of("Nháp", "warning"),
+                                PartnerInvoiceStatuses.Confirmed => AdminBadge.Of("Đã xác nhận", "success"),
+                                _ => AdminBadge.Of("Đã hủy", "neutral")
+                            };
+                            <tr>
+                                <td class="adm-num">@inv.InvoiceCode</td>
+                                <td>@(inv.Partner != null ? $"{inv.Partner.PartnerCode} — {inv.Partner.CompanyName}" : $"#{inv.PartnerId}")</td>
+                                <td class="adm-num">#TH@inv.OrderId.ToString("D6")</td>
+                                <td>@inv.InvoiceDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(inv.ConfirmedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="adm-num">@inv.TotalAmount.ToString("N0")đ</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", badge)</td>
+                                <td><a asp-action="InvoiceDetail" asp-route-id="@inv.Id" class="adm-link-underline">Chi tiết</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -12,6 +12,8 @@ namespace SV22T1080045.Shop.Models.ViewModels.Management
         public int TotalOrderCount { get; set; }
         public List<ProductSalesReportViewModel> ProductSalesReports { get; set; } = new();
         public List<CustomerManagementRowViewModel> TopCustomers { get; set; } = new();
+        /// <summary>Đối tác có doanh thu cao nhất trong kỳ (Id = PartnerId).</summary>
+        public List<CustomerManagementRowViewModel> TopPartners { get; set; } = new();
         public List<ManagementCategoryOptionViewModel> Categories { get; set; } = new();
     }
 

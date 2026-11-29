@@ -1,0 +1,130 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Phiếu thu đối tác";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@{
+    var receipts = (List<PartnerPayment>)ViewBag.Receipts;
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? partnerId = ViewBag.PartnerId;
+    int? status = ViewBag.Status;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+
+    string StatusLabel(int s) => s switch
+    {
+        PartnerReceiptStatuses.Pending => "Chờ xác nhận",
+        PartnerReceiptStatuses.Confirmed => "Đã xác nhận",
+        PartnerReceiptStatuses.Rejected => "Đã từ chối",
+        PartnerReceiptStatuses.Voided => "Đã hủy",
+        _ => $"#{s}"
+    };
+    string StatusBadge(int s) => s switch
+    {
+        PartnerReceiptStatuses.Pending => "warning",
+        PartnerReceiptStatuses.Confirmed => "success",
+        _ => "neutral"
+    };
+    string MethodLabel(int m) => m switch
+    {
+        PartnerPaymentMethods.BankTransfer => "Chuyển khoản",
+        PartnerPaymentMethods.Cash => "Tiền mặt",
+        PartnerPaymentMethods.Other => "Khác",
+        _ => $"#{m}"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Phiếu thu đối tác",
+    Description = "Phiếu thu tiền thực nhận — Pending → Confirmed, phân bổ vào hóa đơn hoặc chuyển ứng trước."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Receipts" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        <option value="1" selected="@(status == 1 ? "selected" : null)">Chờ xác nhận</option>
+                        <option value="2" selected="@(status == 2 ? "selected" : null)">Đã xác nhận</option>
+                        <option value="-1" selected="@(status == -1 ? "selected" : null)">Đã từ chối</option>
+                        <option value="-2" selected="@(status == -2 ? "selected" : null)">Đã hủy</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a asp-action="Receipts" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (User.HasAnyPermission(PermissionConstants.CreatePartnerReceipt, PermissionConstants.ManageSystem))
+    {
+        <div>
+            <a asp-action="CreateReceipt" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "plus") Tạo phiếu thu</a>
+        </div>
+    }
+
+    <div class="adm-card">
+        <div class="adm-card-body" style="padding:0;">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Mã phiếu</th>
+                            <th>Đối tác</th>
+                            <th>Ngày thu</th>
+                            <th>Phương thức</th>
+                            <th>Tham chiếu</th>
+                            <th class="adm-num">Số tiền</th>
+                            <th>Trạng thái</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (receipts.Count == 0)
+                        {
+                            <tr><td colspan="8" class="adm-empty">Chưa có phiếu thu nào.</td></tr>
+                        }
+                        @foreach (var p in receipts)
+                        {
+                            <tr>
+                                <td class="adm-num">@p.PaymentCode</td>
+                                <td>@(p.Partner != null ? $"{p.Partner.PartnerCode} — {p.Partner.CompanyName}" : $"#{p.PartnerId}")</td>
+                                <td>@p.PaidAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@MethodLabel(p.PaymentMethod)</td>
+                                <td>@(p.ReferenceNo ?? "—")</td>
+                                <td class="adm-num">@p.Amount.ToString("N0")đ</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(StatusLabel(p.Status), StatusBadge(p.Status)))</td>
+                                <td><a asp-action="ReceiptDetail" asp-route-id="@p.Id" class="adm-link-underline">Chi tiết</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

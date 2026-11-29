@@ -1,0 +1,125 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Báo cáo đối soát ngân hàng đối tác";
+}
+@using System.Globalization
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using SV22T1080045.Shop.DomainModels
+@{
+    var report = (PartnerBankReport)ViewBag.Report;
+    var partners = (List<Partner>)ViewBag.Partners;
+    var accounts = (List<string>)ViewBag.Accounts;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+    string? account = ViewBag.Account;
+    int? partnerId = ViewBag.PartnerId;
+
+    string Money(decimal v) => v.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Báo cáo đối soát ngân hàng",
+    Description = "Giao dịch sao kê import theo trạng thái. Giao dịch Confirmed liên kết phiếu thu chỉ là " +
+        "bằng chứng đối soát — không tính tiền lần hai."
+})
+
+<div class="adm-stack">
+    @await Html.PartialAsync("_Tabs")
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Bank" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="account">Tài khoản NH</label>
+                    <select id="account" name="account" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a" selected="@(account == a ? "selected" : null)">@a</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Lọc</button>
+                    <a asp-action="Bank" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng giao dịch", Value = report.TotalCount.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng số tiền", Value = Money(report.TotalAmount) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Có liên kết phiếu thu", Value = report.LinkedPayments.Count.ToString() })
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>Trạng thái</th><th class="num">Số GD</th><th class="num">Tổng tiền</th></tr>
+                </thead>
+                <tbody>
+                    @if (report.Buckets.Count == 0)
+                    {
+                        <tr><td colspan="3" class="adm-empty">Chưa có giao dịch ngân hàng nào.</td></tr>
+                    }
+                    @foreach (var b in report.Buckets)
+                    {
+                        <tr>
+                            <td>@b.StatusLabel</td>
+                            <td class="num">@b.Count</td>
+                            <td class="num">@Money(b.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>Ngày GD</th><th>Ref NH</th><th class="num">Số tiền</th><th>Đối tác</th><th>Phiếu thu</th><th>Trạng thái PT</th></tr>
+                </thead>
+                <tbody>
+                    @if (report.LinkedPayments.Count == 0)
+                    {
+                        <tr><td colspan="6" class="adm-empty">Không có giao dịch nào liên kết phiếu thu.</td></tr>
+                    }
+                    @foreach (var l in report.LinkedPayments)
+                    {
+                        <tr>
+                            <td>@l.TransactionDate.ToString("dd/MM/yyyy")</td>
+                            <td>@(l.BankReference ?? "—")</td>
+                            <td class="num">@Money(l.Amount)</td>
+                            <td>@(l.PartnerCode ?? "—")</td>
+                            <td>@(l.PaymentCode ?? $"#{l.PaymentId}")</td>
+                            <td>@(l.PaymentStatus?.ToString() ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

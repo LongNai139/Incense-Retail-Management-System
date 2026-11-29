@@ -1,0 +1,265 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Đối tác";
+}
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+
+@{
+    var partners = ViewBag.Partners as List<Partner> ?? new();
+    var editing = ViewBag.EditingPartner as Partner;
+    var auditLogs = ViewBag.AuditLogs as List<PartnerAuditLog>;
+    var search = ViewBag.Search as string;
+    var status = ViewBag.Status as string;
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Quản lý đối tác",
+    Description = "Hồ sơ đối tác bán sỉ — độc lập với khách hàng."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Index" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="search">Tìm kiếm</label>
+                    <input type="text" id="search" name="search" class="adm-input" value="@search"
+                           placeholder="Mã, tên công ty, SĐT, MST…" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="status">Trạng thái</label>
+                    <select id="status" name="status" class="adm-select">
+                        <option value="">Tất cả</option>
+                        <option value="Active" selected="@(status == "Active" ? "selected" : null)">Hoạt động</option>
+                        <option value="Suspended" selected="@(status == "Suspended" ? "selected" : null)">Tạm ngưng</option>
+                        <option value="Closed" selected="@(status == "Closed" ? "selected" : null)">Đã đóng</option>
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Lọc</button>
+                    <a asp-action="Index" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-grid-2">
+        @if (User.HasAnyPermission(PermissionConstants.ManagePartner, PermissionConstants.ManageSystem))
+        {
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            {
+                Title = editing == null ? "Thêm đối tác" : $"Sửa đối tác {editing.PartnerCode}",
+                Body = @<form asp-action="Save" method="post" class="adm-form-grid">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="request.Id" value="@(editing?.Id ?? 0)" />
+
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="companyName">Tên công ty <span class="adm-req">*</span></label>
+                        <input type="text" id="companyName" name="request.CompanyName" class="adm-input" maxlength="200" required
+                               value="@editing?.CompanyName" placeholder="Công ty TNHH…" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="taxCode">Mã số thuế</label>
+                        <input type="text" id="taxCode" name="request.TaxCode" class="adm-input" maxlength="20"
+                               value="@editing?.TaxCode" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="contactName">Người liên hệ</label>
+                        <input type="text" id="contactName" name="request.ContactName" class="adm-input" maxlength="100"
+                               value="@editing?.ContactName" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="phone">Điện thoại</label>
+                        <input type="text" id="phone" name="request.Phone" class="adm-input" maxlength="20"
+                               value="@editing?.Phone" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="email">Email</label>
+                        <input type="email" id="email" name="request.Email" class="adm-input" maxlength="200"
+                               value="@editing?.Email" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="status">Trạng thái</label>
+                        <select id="statusForm" name="request.Status" class="adm-select">
+                            <option value="Active" selected="@(editing == null || editing.Status == "Active" ? "selected" : null)">Hoạt động</option>
+                            <option value="Suspended" selected="@(editing?.Status == "Suspended" ? "selected" : null)">Tạm ngưng</option>
+                            <option value="Closed" selected="@(editing?.Status == "Closed" ? "selected" : null)">Đã đóng</option>
+                        </select>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="creditLimit">Hạn mức công nợ (để trống = không giới hạn)</label>
+                        <input type="number" id="creditLimit" name="request.CreditLimit" class="adm-input" min="0" step="1000"
+                               value="@editing?.CreditLimit?.ToString("0")" placeholder="VD: 50000000" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="paymentTermDays">Số ngày thanh toán (trống = mặc định)</label>
+                        <input type="number" id="paymentTermDays" name="request.PaymentTermDays" class="adm-input" min="0"
+                               value="@editing?.PaymentTermDays" placeholder="VD: 30" />
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="arrangement">Thanh toán mặc định</label>
+                        <select id="arrangement" name="request.DefaultPaymentArrangement" class="adm-select">
+                            <option value="Postpaid" selected="@(editing == null || editing.DefaultPaymentArrangement == "Postpaid" ? "selected" : null)">Công nợ (Postpaid)</option>
+                            <option value="Prepaid" selected="@(editing?.DefaultPaymentArrangement == "Prepaid" ? "selected" : null)">Trả trước</option>
+                            <option value="Cod" selected="@(editing?.DefaultPaymentArrangement == "Cod" ? "selected" : null)">COD</option>
+                        </select>
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="address">Địa chỉ</label>
+                        <input type="text" id="address" name="request.Address" class="adm-input" maxlength="500"
+                               value="@editing?.Address" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="notes">Ghi chú</label>
+                        <textarea id="notes" name="request.Notes" class="adm-input" rows="2" maxlength="1000">@editing?.Notes</textarea>
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="reason">Lý do thay đổi @(editing != null ? "(bắt buộc với thay đổi nhạy cảm)" : "")</label>
+                        <input type="text" id="reason" name="reason" class="adm-input" maxlength="500"
+                               placeholder="VD: Điều chỉnh hạn mức theo hợp đồng mới" />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") @(editing == null ? "Thêm" : "Lưu thay đổi")</button>
+                        @if (editing != null)
+                        {
+                            <a asp-action="Index" class="adm-btn adm-btn-ghost">Hủy</a>
+                        }
+                    </div>
+                </form>
+            })
+        }
+
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Danh sách đối tác",
+            Description = $"{partners.Count} đối tác",
+            FlushBody = true,
+            Body = @<div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th class="adm-num">Mã</th><th>Công ty</th><th>MST</th><th>Liên hệ</th>
+                            <th>Hạn mức</th><th>Thanh toán</th><th>Trạng thái</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!partners.Any())
+                        {
+                            <tr><td colspan="8">
+                                @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+                                {
+                                    Icon = "users",
+                                    Title = "Chưa có đối tác",
+                                    Message = "Thêm đối tác đầu tiên bằng form bên trái."
+                                })
+                            </td></tr>
+                        }
+                        @foreach (var p in partners)
+                        {
+                            var badge = p.Status switch
+                            {
+                                "Active" => AdminBadge.Of("Hoạt động", "success"),
+                                "Suspended" => AdminBadge.Of("Tạm ngưng", "warning"),
+                                "Closed" => AdminBadge.Of("Đã đóng", "danger"),
+                                _ => AdminBadge.Of(p.Status, "neutral")
+                            };
+                            <tr>
+                                <td class="adm-num">@p.PartnerCode</td>
+                                <td>@p.CompanyName</td>
+                                <td>@(p.TaxCode ?? "—")</td>
+                                <td>@(p.ContactName ?? p.Phone ?? "—")</td>
+                                <td class="adm-num">@(p.CreditLimit.HasValue ? p.CreditLimit.Value.ToString("N0") + "đ" : "Không giới hạn")</td>
+                                <td>@p.DefaultPaymentArrangement</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", badge)</td>
+                                <td>
+                                    <div class="adm-row" style="gap:8px;">
+                                        <a asp-action="Edit" asp-route-id="@p.Id" class="adm-link-underline">@(editing?.Id == p.Id ? "Đang sửa" : "Sửa")</a>
+                                        <a asp-action="Prices" asp-route-partnerId="@p.Id" class="adm-link-underline">Giá</a>
+                                        @if (User.HasAnyPermission(PermissionConstants.ManagePartner, PermissionConstants.ManageSystem) && p.Status == "Active")
+                                        {
+                                            <form asp-action="ChangeStatus" method="post" style="display:inline;"
+                                                  data-adm-confirm="Tạm ngưng đối tác @p.PartnerCode?">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <input type="hidden" name="status" value="Suspended" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Ngưng</button>
+                                            </form>
+                                        }
+                                        @if (User.HasAnyPermission(PermissionConstants.ManagePartner, PermissionConstants.ManageSystem) && p.Status == "Suspended")
+                                        {
+                                            <form asp-action="ChangeStatus" method="post" style="display:inline;">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <input type="hidden" name="status" value="Active" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Mở lại</button>
+                                            </form>
+                                        }
+                                        @if (User.HasAnyPermission(PermissionConstants.ManagePartner, PermissionConstants.ManageSystem))
+                                        {
+                                            <form asp-action="Delete" method="post" style="display:inline;"
+                                                  data-adm-confirm="Xóa đối tác @p.PartnerCode? Thao tác này không thể hoàn tác.">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <button type="submit" class="adm-btn adm-btn-danger adm-btn-sm">Xóa</button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        })
+    </div>
+
+    @if (editing != null && auditLogs != null && auditLogs.Any())
+    {
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = $"Nhật ký thao tác — {editing.PartnerCode}",
+            Description = $"{auditLogs.Count} thao tác gần nhất",
+            FlushBody = true,
+            Body = @<div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr><th>Thời gian</th><th>Hành động</th><th>Người thực hiện</th><th>Lý do</th><th>Kết quả</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var log in auditLogs)
+                        {
+                            <tr>
+                                <td>@log.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@log.Action</td>
+                                <td class="adm-num">@log.ActorId</td>
+                                <td>@(log.Reason ?? "—")</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(log.Result, log.Result == "Success" ? "success" : "danger"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        })
+    }
+</div>
+
+@section Scripts {
+<script>
+    // Xác nhận thao tác phá hủy qua modal dùng chung (adminConfirm trong admin.js)
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

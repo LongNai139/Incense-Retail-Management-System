@@ -64,6 +64,39 @@ namespace SV22T1080045.Shop.BusinessLayers
             services.AddScoped<IInventoryService, InventoryService>();
             services.AddScoped<IProductReviewService, ProductReviewService>();
             services.AddScoped<IAuthTicketService, AuthTicketService>();
+            services.AddScoped<IPartnerService, PartnerService>();
+            services.AddScoped<IPartnerOrderService, PartnerOrderService>();
+            services.AddScoped<IPartnerFinanceService, PartnerFinanceService>();
+            services.AddScoped<IPartnerReturnService, PartnerReturnService>();
+            services.AddScoped<IPartnerRefundService, PartnerRefundService>();
+            services.AddScoped<IPartnerBankReconciliationService, PartnerBankReconciliationService>();
+
+            // Email thông báo Partner (Phase 8): outbox + sender + dispatch.
+            // SMTP thật khi cấu hình Email:Smtp:Host; ngược lại LogEmailSender
+            // (Development: log & báo thành công; môi trường khác: Failed rõ ràng).
+            var smtpHost = configuration?["Email:Smtp:Host"];
+            if (!string.IsNullOrWhiteSpace(smtpHost))
+            {
+                services.AddSingleton<IEmailSender>(sp => new SmtpEmailSender(
+                    smtpHost,
+                    int.TryParse(configuration?["Email:Smtp:Port"], out var port) ? port : 587,
+                    !string.Equals(configuration?["Email:Smtp:EnableSsl"], "false", StringComparison.OrdinalIgnoreCase),
+                    configuration?["Email:Smtp:Username"],
+                    configuration?["Email:Smtp:Password"],
+                    configuration?["Email:Smtp:FromAddress"] ?? "no-reply@shop.local",
+                    configuration?["Email:Smtp:FromName"] ?? "Trầm Hương Shop",
+                    logger: sp.GetService<Microsoft.Extensions.Logging.ILogger<SmtpEmailSender>>()));
+            }
+            else
+            {
+                services.AddSingleton<IEmailSender>(sp => new LogEmailSender(
+                    environment!, sp.GetService<Microsoft.Extensions.Logging.ILogger<LogEmailSender>>()));
+            }
+            services.AddScoped<IPartnerEmailNotifier, PartnerEmailNotifier>();
+            services.AddScoped<IPartnerEmailService, PartnerEmailService>();
+            services.AddScoped<IPartnerEmailDispatchService, PartnerEmailDispatchService>();
+            services.AddScoped<IPartnerReportService, PartnerReportService>();
+
             // Hệ thống phân quyền
             services.AddMemoryCache();
             services.AddScoped<IPermissionService, PermissionService>();

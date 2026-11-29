@@ -27,7 +27,7 @@
         OrderStatuses.Cancelled => "adm-badge-danger",
         _ => "adm-badge-neutral"
     };
-    string PaymentMethodText(int m) => m switch { OrderPaymentMethods.Cod => "COD", OrderPaymentMethods.VnPay => "VNPay", OrderPaymentMethods.QrTransfer => "Chuyển khoản", _ => $"PP{m}" };
+    string PaymentMethodText(int m) => m switch { OrderPaymentMethods.Cod => "COD", OrderPaymentMethods.VnPay => "VNPay", OrderPaymentMethods.QrTransfer => "Chuyển khoản", OrderPaymentMethods.Partner => "Đối tác", _ => $"PP{m}" };
     var totalPages = Math.Max(1, (int)Math.Ceiling(result.TotalCount / (double)result.PageSize));
     var currentPage = Math.Clamp(result.Page, 1, totalPages);
 }

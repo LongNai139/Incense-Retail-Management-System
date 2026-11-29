@@ -34,8 +34,27 @@ namespace SV22T1080045.Shop.Models.ViewModels.Management
         public ManagementMetricSummary RevenueSummary { get; set; } = new();
         public List<RevenuePointViewModel> RevenuePoints { get; set; } = new();
 
+        // Trạng thái bộ chọn kỳ Năm → Quý → Tháng → Ngày (_PeriodSwitcher).
+        // RevenueRangeStart/End là khoảng ngày thực tế đã truy vấn (end loại trừ).
+        public string PeriodView { get; set; } = "year";
+        public int PeriodYear { get; set; } = DateTime.Today.Year;
+        public int? PeriodQuarter { get; set; }
+        public int? PeriodMonth { get; set; }
+        public int? PeriodDay { get; set; }
+        public List<int> RevenueYears { get; set; } = new();
+        /// <summary>Sổ doanh thu–thu tiền theo ngày (mẫu sheet "Công ty" trong Excel) cho kỳ đang chọn.</summary>
+        public List<RevenueLedgerRowViewModel> RevenueLedger { get; set; } = new();
+        /// <summary>Dòng phân cấp (header tháng/quý + ngày + ghi chú) cho bảng sổ.</summary>
+        public List<RevenueLedgerEntryViewModel> RevenueLedgerEntries { get; set; } = new();
+        /// <summary>Được nhập ghi chú thủ công trên sổ doanh thu (quyền manage_daily_note).</summary>
+        public bool CanManageDailyNotes { get; set; }
+
         public List<ManagementOrderViewModel> RecentOrders { get; set; } = new();
         public List<OrderStatusGroupViewModel> OrderStatusGroups { get; set; } = new();
+        /// <summary>Tổng đơn đang Chờ xử lý + Đang chuẩn bị (đếm thật, không giới hạn 10 đơn gần nhất).</summary>
+        public int PendingOrderCount { get; set; }
+        /// <summary>Số đơn mới tạo hôm nay (theo OrderDate, giờ VN).</summary>
+        public int NewOrdersTodayCount { get; set; }
 
         public List<CustomerManagementRowViewModel> Customers { get; set; } = new();
         public CustomerManagementRowViewModel? SelectedCustomer { get; set; }
@@ -99,12 +118,15 @@ namespace SV22T1080045.Shop.Models.ViewModels.Management
     public class ManagementMetricSummary
     {
         public decimal Revenue { get; set; }
-        public decimal TotalRevenue { get; set; } // Total revenue across all time
+        public decimal TotalRevenue { get; set; } // Tổng doanh thu mọi thời gian
         public decimal PreviousRevenue { get; set; }
         public int OrderCount { get; set; }
         public int CompletedOrderCount { get; set; }
         public int NewCustomerCount { get; set; }
         public int GuestOrderCount { get; set; }
+        /// <summary>Số đơn và doanh thu của đối tác (PartnerId IS NOT NULL) trong kỳ.</summary>
+        public int PartnerOrderCount { get; set; }
+        public decimal PartnerRevenue { get; set; }
         public decimal AverageOrderValue => OrderCount == 0 ? 0 : Revenue / OrderCount;
         public decimal RevenueChangePercent => PreviousRevenue == 0
             ? (Revenue > 0 ? 100 : 0)
@@ -115,8 +137,42 @@ namespace SV22T1080045.Shop.Models.ViewModels.Management
     {
         public string Label { get; set; } = "";
         public decimal Revenue { get; set; }
+        /// <summary>Doanh thu cùng khung giờ hôm qua (chỉ điền trên trang vận hành); null = chưa tới giờ đó.</summary>
+        public decimal? CompareRevenue { get; set; }
         public int OrderCount { get; set; }
         public decimal PercentOfMax { get; set; }
+    }
+
+    /// <summary>Một dòng sổ doanh thu–thu tiền theo ngày trên trang Tổng quan.</summary>
+    public class RevenueLedgerRowViewModel
+    {
+        public DateTime Date { get; set; }
+        public int OrderCount { get; set; }
+        public decimal Revenue { get; set; }
+        public decimal Collected { get; set; }
+        public decimal OpeningBalance { get; set; }
+        public decimal ClosingBalance { get; set; }
+        public string Explanation { get; set; } = "";
+    }
+
+    /// <summary>Một dòng trong sổ phân cấp: ngày, hoặc tổng tháng/quý (header tô đậm).</summary>
+    public class RevenueLedgerEntryViewModel
+    {
+        /// <summary>0 = ngày, 1 = tổng tháng, 2 = tổng quý (RevenueLedgerEntryKinds).</summary>
+        public int Kind { get; set; }
+        /// <summary>Kiểu tô màu dòng ngày (RevenueLedgerDayStyles); chỉ áp dụng Kind=0.</summary>
+        public int DayStyle { get; set; }
+        public DateTime Date { get; set; }
+        public string Label { get; set; } = "";
+        public int OrderCount { get; set; }
+        public decimal Revenue { get; set; }
+        public decimal Collected { get; set; }
+        public decimal OpeningBalance { get; set; }
+        public decimal ClosingBalance { get; set; }
+        public string? Note { get; set; }
+        /// <summary>Ghi chú gộp từ các đơn trong ngày.</summary>
+        public string? OrderNotes { get; set; }
+        public string Explanation { get; set; } = "";
     }
 
     public class ManagementOrderViewModel
@@ -155,6 +211,8 @@ namespace SV22T1080045.Shop.Models.ViewModels.Management
     public class CustomerManagementRowViewModel
     {
         public int Id { get; set; }
+        /// <summary>OrderCustomerTypes: Guest / Customer / Partner — chỉ set từ báo cáo doanh thu.</summary>
+        public int CustomerType { get; set; }
         public string CustomerName { get; set; } = "";
         public string Phone { get; set; } = "";
         public string? Email { get; set; }
@@ -182,7 +240,8 @@ namespace SV22T1080045.Shop.Models.ViewModels.Management
         public int ProductId { get; set; }
         public string ProductName { get; set; } = "";
         public int Quantity { get; set; }
-        public decimal Revenue { get; set; }
+        /// <summary>Giá trị dòng hàng trước giảm giá — không phải doanh thu ghi nhận.</summary>
+        public decimal LineValue { get; set; }
         public int OrderCount { get; set; }
     }
 

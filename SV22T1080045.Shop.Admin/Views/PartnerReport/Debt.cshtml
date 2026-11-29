@@ -1,0 +1,105 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Báo cáo công nợ đối tác";
+}
+@using System.Globalization
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using SV22T1080045.Shop.DomainModels
+@{
+    var report = (PartnerDebtReport)ViewBag.Report;
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? partnerId = ViewBag.PartnerId;
+    DateTime? invoiceFrom = ViewBag.InvoiceFrom;
+    DateTime? invoiceTo = ViewBag.InvoiceTo;
+
+    string Money(decimal v) => v.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string MoneyN(decimal? v) => v.HasValue ? Money(v.Value) : "—";
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Báo cáo công nợ đối tác",
+    Description = "Dư nợ theo sổ cái PartnerDebtEntries và còn phải thu theo hóa đơn Confirmed. " +
+        "Legacy = thanh toán Phase 3 chưa gán hóa đơn. Chưa có ngày đến hạn nên không hiển thị quá hạn."
+})
+
+<div class="adm-stack">
+    @await Html.PartialAsync("_Tabs")
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Debt" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="invoiceFrom">HĐ từ ngày</label>
+                    <input type="date" id="invoiceFrom" name="invoiceFrom" class="adm-input" value="@(invoiceFrom?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="invoiceTo">HĐ đến ngày</label>
+                    <input type="date" id="invoiceTo" name="invoiceTo" class="adm-input" value="@(invoiceTo?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Lọc</button>
+                    <a asp-action="Debt" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng dư nợ sổ cái", Value = Money(report.TotalLedgerOutstanding) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng còn phải thu HĐ", Value = Money(report.TotalInvoiceOutstanding) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Legacy chưa gán", Value = Money(report.TotalUnattributedLegacy) })
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Mã ĐT</th><th>Đối tác</th>
+                        <th class="num">Dư nợ sổ cái</th>
+                        <th class="num">Còn phải thu HĐ</th>
+                        <th class="num">Legacy chưa gán</th>
+                        <th class="num">Điều chỉnh ròng</th>
+                        <th class="num">Chênh lệch đối chiếu</th>
+                        <th class="num">HĐ Confirmed</th>
+                        <th class="num">HĐ Draft</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (report.Rows.Count == 0)
+                    {
+                        <tr><td colspan="9" class="adm-empty">Không có đối tác phù hợp.</td></tr>
+                    }
+                    @foreach (var r in report.Rows)
+                    {
+                        <tr>
+                            <td>@r.PartnerCode</td>
+                            <td>@r.PartnerName</td>
+                            <td class="num">@Money(r.LedgerOutstanding)</td>
+                            <td class="num">@Money(r.InvoiceOutstanding)</td>
+                            <td class="num">@Money(r.UnattributedLegacy)</td>
+                            <td class="num">@Money(r.AdjustmentsNet)</td>
+                            <td class="num @(r.ReconciliationDiff.HasValue && r.ReconciliationDiff.Value != 0 ? "adm-text-danger" : "")">
+                                @MoneyN(r.ReconciliationDiff)
+                            </td>
+                            <td class="num">@r.ConfirmedInvoiceCount</td>
+                            <td class="num">@r.DraftInvoiceCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="adm-muted">Cột "Chênh lệch đối chiếu" chỉ hiển thị khi không lọc kỳ hóa đơn — bằng 0 nghĩa là sổ cái khớp tổng hóa đơn + legacy + điều chỉnh.</p>
+</div>

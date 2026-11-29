@@ -1,0 +1,70 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Xem trước sao kê";
+}
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var parse = (PartnerBankParseResult)ViewBag.Parse;
+    var fileName = (string)ViewBag.FileName;
+    var account = (string)ViewBag.AccountIdentifier;
+    var rowsJson = (string)ViewBag.RowsJson;
+    var shown = parse.Rows.Take(500).ToList();
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Xem trước sao kê",
+    Description = $"File {fileName} — tài khoản {account}. Kiểm tra kỹ trước khi xác nhận import."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <p>
+                Tổng <strong>@parse.Rows.Count</strong> dòng —
+                <span class="adm-text-success">@parse.CreditCount tiền vào</span>,
+                @parse.DebitCount tiền ra,
+                <span class="adm-text-danger">@parse.ErrorCount lỗi</span>.
+            </p>
+            <form asp-action="ImportConfirm" method="post" data-adm-confirm="Xác nhận import @parse.Rows.Count dòng vào hệ thống?">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="accountIdentifier" value="@account" />
+                <input type="hidden" name="fileName" value="@fileName" />
+                <input type="hidden" name="rowsJson" value="@rowsJson" />
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Xác nhận import</button>
+                    <a asp-action="Import" class="adm-btn adm-btn-ghost">Hủy, chọn file khác</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>#</th><th>Ngày</th><th>Số tiền</th><th>Hướng</th><th>Nội dung</th><th>Ref</th><th>Lỗi</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in shown)
+                    {
+                        <tr class="@(r.Error != null ? "adm-row-danger" : "")">
+                            <td>@r.RowNumber</td>
+                            <td>@r.Date.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="num">@r.Amount.ToString("N0")</td>
+                            <td>@(r.Direction == PartnerBankTxnDirections.Credit ? "Tiền vào" : "Tiền ra")</td>
+                            <td class="adm-cell-clip" title="@r.Description">@r.Description</td>
+                            <td>@(r.Reference ?? "—")</td>
+                            <td>@(r.Error ?? "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (parse.Rows.Count > shown.Count)
+            {
+                <p class="adm-muted">Hiển thị 500/@parse.Rows.Count dòng đầu — toàn bộ sẽ được import.</p>
+            }
+        </div>
+    </div>
+</div>

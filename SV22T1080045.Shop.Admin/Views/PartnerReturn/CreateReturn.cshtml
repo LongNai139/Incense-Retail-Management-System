@@ -1,0 +1,140 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Tạo yêu cầu trả hàng";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? selectedPartnerId = ViewBag.SelectedPartnerId;
+    var orders = (List<PartnerReturnableOrder>)ViewBag.Orders;
+    int? selectedOrderId = ViewBag.SelectedOrderId;
+    var lines = (List<PartnerReturnableLine>)ViewBag.Lines;
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Tạo yêu cầu trả hàng",
+    Description = "Chọn đơn đối tác đã hoàn thành → chọn sản phẩm & số lượng trả."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="CreateReturn" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác <span class="adm-req">*</span></label>
+                    <select id="partnerId" name="partnerId" class="adm-select" required>
+                        <option value="">— Chọn đối tác —</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(selectedPartnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                @if (selectedPartnerId is > 0 && orders.Count > 0)
+                {
+                    <div class="adm-field">
+                        <label class="adm-label" for="orderId">Đơn hàng <span class="adm-req">*</span></label>
+                        <select id="orderId" name="orderId" class="adm-select" required>
+                            <option value="">— Chọn đơn —</option>
+                            @foreach (var o in orders)
+                            {
+                                <option value="@o.OrderId" selected="@(selectedOrderId == o.OrderId ? "selected" : null)">
+                                    @o.OrderCode — @o.OrderDate.ToString("dd/MM/yyyy") — @o.TotalAmount.ToString("N0")đ (@o.ReturnableLineCount dòng còn trả được)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Chọn</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (selectedPartnerId is > 0 && orders.Count == 0)
+    {
+        <div class="adm-card"><div class="adm-card-body"><p class="adm-empty">Đối tác chưa có đơn nào còn hàng được trả.</p></div></div>
+    }
+
+    @if (selectedOrderId is > 0 && lines.Count > 0)
+    {
+        <form asp-action="CreateReturn" method="post" class="adm-stack"
+              data-adm-confirm="Tạo yêu cầu trả hàng cho đơn #@selectedOrderId?">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="orderId" value="@selectedOrderId" />
+            <div class="adm-card">
+                <div class="adm-card-body" style="padding:0;">
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead>
+                                <tr>
+                                    <th>Sản phẩm</th>
+                                    <th class="adm-num">Đã bán</th>
+                                    <th class="adm-num">Đã cam kết trả</th>
+                                    <th class="adm-num">Còn được trả</th>
+                                    <th class="adm-num">Đơn giá</th>
+                                    <th class="adm-num">Số lượng trả</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ var rowIdx = 0; }
+                                @foreach (var l in lines.Where(x => x.RemainingQuantity > 0))
+                                {
+                                    var i = rowIdx++;
+                                    <tr>
+                                        <td>@l.ProductName</td>
+                                        <td class="adm-num">@l.OrderedQuantity</td>
+                                        <td class="adm-num">@l.CommittedQuantity</td>
+                                        <td class="adm-num">@l.RemainingQuantity</td>
+                                        <td class="adm-num">@l.UnitPrice.ToString("N0")đ</td>
+                                        <td class="adm-num">
+                                            <input type="number" name="quantities[@i]" class="adm-input"
+                                                   min="0" max="@l.RemainingQuantity" value="0" style="width:6rem;" />
+                                            <input type="hidden" name="orderDetailIds[@i]" value="@l.OrderDetailId" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="adm-card">
+                <div class="adm-card-body">
+                    <div class="adm-field adm-field-wide">
+                        <label class="adm-label" for="reason">Lý do trả hàng <span class="adm-req">*</span></label>
+                        <input type="text" id="reason" name="reason" class="adm-input" required maxlength="500"
+                               placeholder="VD: Hàng lỗi, sai mẫu, đối tác đổi ý..." />
+                    </div>
+                    <div class="adm-field adm-field-wide">
+                        <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "plus") Tạo yêu cầu</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    }
+    else if (selectedOrderId is > 0)
+    {
+        <div class="adm-card"><div class="adm-card-body"><p class="adm-empty">Đơn này không còn dòng nào được trả.</p></div></div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

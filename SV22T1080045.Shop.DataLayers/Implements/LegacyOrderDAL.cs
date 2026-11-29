@@ -205,7 +205,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     OrderDate = o.OrderDate,
                     CustomerName = customer?.CustomerName ?? (!string.IsNullOrWhiteSpace(o.ShippingName) ? o.ShippingName : "Guest"),
                     CustomerPhone = customer?.Phone ?? (!string.IsNullOrWhiteSpace(o.ShippingPhone) ? o.ShippingPhone : ""),
-                    IsGuest = customer == null || o.CustomerId <= 0,
+                    IsGuest = o.PartnerId == null && (customer == null || o.CustomerId <= 0),
                     Status = o.Status,
                     PaymentMethod = o.PaymentMethod,
                     PaymentStatus = o.PaymentStatus,

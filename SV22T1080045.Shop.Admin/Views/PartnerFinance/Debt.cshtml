@@ -1,0 +1,291 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Công nợ đối tác";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? selectedPartnerId = ViewBag.SelectedPartnerId;
+    var summary = (List<PartnerDebtSummary>)ViewBag.Summary;
+    var entries = (List<PartnerDebtEntry>)ViewBag.Entries;
+    var payments = (List<PartnerPayment>)ViewBag.Payments;
+    decimal outstanding = ViewBag.Outstanding;
+    int? entryType = ViewBag.EntryType;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+    bool canRecord = User.HasAnyPermission(PermissionConstants.RecordPartnerPayment, PermissionConstants.ManageSystem);
+    bool canAdjust = User.HasAnyPermission(PermissionConstants.AdjustPartnerDebt, PermissionConstants.ManageSystem);
+
+    string EntryLabel(int t) => t switch
+    {
+        PartnerDebtEntryTypes.Invoice => "Hóa đơn",
+        PartnerDebtEntryTypes.Payment => "Thanh toán",
+        PartnerDebtEntryTypes.Adjustment => "Điều chỉnh",
+        PartnerDebtEntryTypes.Reversal => "Đảo giao dịch",
+        _ => $"#{t}"
+    };
+    string EntryBadge(int t) => t switch
+    {
+        PartnerDebtEntryTypes.Invoice => "warning",
+        PartnerDebtEntryTypes.Payment => "success",
+        PartnerDebtEntryTypes.Adjustment => "neutral",
+        PartnerDebtEntryTypes.Reversal => "danger",
+        _ => "neutral"
+    };
+    string PaymentMethodLabel(int m) => m switch
+    {
+        PartnerPaymentMethods.BankTransfer => "Chuyển khoản",
+        PartnerPaymentMethods.Cash => "Tiền mặt",
+        PartnerPaymentMethods.Other => "Khác",
+        _ => $"#{m}"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Công nợ đối tác",
+    Description = "Sổ công nợ append-only — số dư = tổng bút toán có dấu."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Debt" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">— Chọn đối tác —</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(selectedPartnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="entryType">Loại bút toán</label>
+                    <select id="entryType" name="entryType" class="adm-select">
+                        <option value="">Tất cả</option>
+                        <option value="1" selected="@(entryType == 1 ? "selected" : null)">Hóa đơn</option>
+                        <option value="2" selected="@(entryType == 2 ? "selected" : null)">Thanh toán</option>
+                        <option value="3" selected="@(entryType == 3 ? "selected" : null)">Điều chỉnh</option>
+                        <option value="4" selected="@(entryType == 4 ? "selected" : null)">Đảo giao dịch</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "search") Xem sổ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (summary.Count > 0)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr><th>Đối tác</th><th class="adm-num">Dư nợ</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in summary.Where(x => x.Outstanding != 0))
+                            {
+                                <tr>
+                                    <td>@s.PartnerCode — @s.CompanyName</td>
+                                    <td class="adm-num">@(s.Outstanding > 0 ? s.Outstanding.ToString("N0") + "đ" : "—")</td>
+                                    <td><a asp-action="Debt" asp-route-partnerId="@s.PartnerId" class="adm-link-underline">Xem sổ</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (selectedPartnerId is > 0)
+    {
+        <div class="adm-grid-2">
+            @if (canRecord)
+            {
+                <div class="adm-card">
+                    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                    {
+                        Title = "Ghi nhận thanh toán",
+                        Description = $"Dư nợ hiện tại: {outstanding:N0}đ",
+                        Body = @<form asp-action="RecordPayment" method="post" class="adm-form-grid">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                            <div class="adm-field">
+                                <label class="adm-label" for="amount">Số tiền <span class="adm-req">*</span></label>
+                                <input type="number" id="amount" name="amount" class="adm-input" min="1" step="1" required />
+                            </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="paymentMethod">Phương thức</label>
+                                <select id="paymentMethod" name="paymentMethod" class="adm-select">
+                                    <option value="1">Chuyển khoản</option>
+                                    <option value="2">Tiền mặt</option>
+                                    <option value="3">Khác</option>
+                                </select>
+                            </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="paidAt">Ngày thu</label>
+                                <input type="datetime-local" id="paidAt" name="paidAt" class="adm-input" />
+                            </div>
+                            <div class="adm-field adm-field-wide">
+                                <label class="adm-label" for="note">Ghi chú</label>
+                                <input type="text" id="note" name="note" class="adm-input" maxlength="500" />
+                            </div>
+                            <div class="adm-field adm-field-wide">
+                                <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Ghi nhận</button>
+                            </div>
+                        </form>
+                    })
+                </div>
+            }
+
+            @if (canAdjust)
+            {
+                <div class="adm-card">
+                    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                    {
+                        Title = "Điều chỉnh công nợ",
+                        Description = "Dương = tăng nợ, âm = giảm nợ. Bắt buộc lý do.",
+                        Body = @<form asp-action="AdjustDebt" method="post" class="adm-form-grid">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                            <div class="adm-field">
+                                <label class="adm-label" for="adjAmount">Giá trị (+/−) <span class="adm-req">*</span></label>
+                                <input type="number" id="adjAmount" name="amount" class="adm-input" step="1" required />
+                            </div>
+                            <div class="adm-field adm-field-wide">
+                                <label class="adm-label" for="adjReason">Lý do <span class="adm-req">*</span></label>
+                                <input type="text" id="adjReason" name="reason" class="adm-input" maxlength="500" required />
+                            </div>
+                            <div class="adm-field adm-field-wide">
+                                <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Ghi điều chỉnh</button>
+                            </div>
+                        </form>
+                    })
+                </div>
+            }
+        </div>
+
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Loại</th>
+                                <th>Chứng từ</th>
+                                <th>Lý do</th>
+                                <th class="adm-num">Số tiền</th>
+                                <th class="adm-num">Dư sau</th>
+                                <th>Người thực hiện</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ decimal running = outstanding; }
+                            @if (entries.Count == 0)
+                            {
+                                <tr><td colspan="8" class="adm-empty">Chưa có bút toán nào.</td></tr>
+                            }
+                            @foreach (var e in entries)
+                            {
+                                running -= e.Amount;
+                                var isReversible = canAdjust && e.EntryType is PartnerDebtEntryTypes.Payment or PartnerDebtEntryTypes.Adjustment;
+                                <tr>
+                                    <td>@e.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(EntryLabel(e.EntryType), EntryBadge(e.EntryType)))</td>
+                                    <td class="adm-num">@e.ReferenceType #@e.ReferenceId</td>
+                                    <td>@(e.Reason ?? "—")</td>
+                                    <td class="adm-num">@(e.Amount > 0 ? "+" : "")@e.Amount.ToString("N0")đ</td>
+                                    <td class="adm-num">@running.ToString("N0")đ</td>
+                                    <td>@e.ActorId</td>
+                                    <td>
+                                        @if (isReversible)
+                                        {
+                                            <form asp-action="ReverseEntry" method="post" class="adm-inline-form"
+                                                  data-adm-confirm="Đảo bút toán #@e.Id? Bút toán đảo sẽ được ghi vào sổ.">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="entryId" value="@e.Id" />
+                                                <input type="hidden" name="partnerId" value="@selectedPartnerId" />
+                                                <input type="hidden" name="reason" value="Đảo giao dịch từ sổ công nợ" />
+                                                <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Đảo</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Mã phiếu</th>
+                                <th>Ngày thu</th>
+                                <th>Phương thức</th>
+                                <th class="adm-num">Số tiền</th>
+                                <th>Ghi chú</th>
+                                <th>Người ghi nhận</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (payments.Count == 0)
+                            {
+                                <tr><td colspan="6" class="adm-empty">Chưa có thanh toán nào.</td></tr>
+                            }
+                            @foreach (var p in payments)
+                            {
+                                <tr>
+                                    <td class="adm-num">@p.PaymentCode</td>
+                                    <td>@p.PaidAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@PaymentMethodLabel(p.PaymentMethod)</td>
+                                    <td class="adm-num">@p.Amount.ToString("N0")đ</td>
+                                    <td>@(p.Note ?? "—")</td>
+                                    <td>@p.CreatedBy</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

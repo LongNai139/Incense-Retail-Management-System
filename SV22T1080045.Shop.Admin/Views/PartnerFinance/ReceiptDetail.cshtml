@@ -1,0 +1,199 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Chi tiết phiếu thu";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@{
+    var p = (PartnerPayment)ViewBag.Receipt;
+    decimal unallocated = ViewBag.Unallocated;
+    bool canConfirm = User.HasAnyPermission(PermissionConstants.ConfirmPartnerReceipt, PermissionConstants.ManageSystem);
+    bool canAllocate = User.HasAnyPermission(PermissionConstants.AllocatePartnerPayment, PermissionConstants.ManageSystem);
+    bool canMove = User.HasAnyPermission(PermissionConstants.MovePartnerAdvance, PermissionConstants.ManageSystem);
+
+    string StatusLabel(int s) => s switch
+    {
+        PartnerReceiptStatuses.Pending => "Chờ xác nhận",
+        PartnerReceiptStatuses.Confirmed => "Đã xác nhận",
+        PartnerReceiptStatuses.Rejected => "Đã từ chối",
+        PartnerReceiptStatuses.Voided => "Đã hủy",
+        _ => $"#{s}"
+    };
+    string StatusBadge(int s) => s switch
+    {
+        PartnerReceiptStatuses.Pending => "warning",
+        PartnerReceiptStatuses.Confirmed => "success",
+        _ => "neutral"
+    };
+    string MethodLabel(int m) => m switch
+    {
+        PartnerPaymentMethods.BankTransfer => "Chuyển khoản",
+        PartnerPaymentMethods.Cash => "Tiền mặt",
+        PartnerPaymentMethods.Other => "Khác",
+        _ => $"#{m}"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = $"Phiếu thu {p.PaymentCode}",
+    Description = $"{p.Partner?.PartnerCode} — {p.Partner?.CompanyName}"
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <div class="adm-grid-2">
+                <div>
+                    <p><strong>Trạng thái:</strong> @await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(StatusLabel(p.Status), StatusBadge(p.Status)))</p>
+                    <p><strong>Số tiền:</strong> @p.Amount.ToString("N0")đ</p>
+                    <p><strong>Chưa phân bổ:</strong> @unallocated.ToString("N0")đ</p>
+                    <p><strong>Phương thức:</strong> @MethodLabel(p.PaymentMethod)</p>
+                    <p><strong>Thời điểm nhận:</strong> @p.PaidAt.ToString("dd/MM/yyyy HH:mm")</p>
+                    @if (!string.IsNullOrWhiteSpace(p.ReferenceNo))
+                    {
+                        <p><strong>Tham chiếu:</strong> @p.ReferenceNo</p>
+                    }
+                    <p><strong>Người tạo:</strong> @p.CreatedBy · @p.CreatedTime.ToString("dd/MM/yyyy HH:mm")</p>
+                    @if (p.ConfirmedAt.HasValue)
+                    {
+                        <p><strong>Xác nhận:</strong> @p.ConfirmedAt.Value.ToString("dd/MM/yyyy HH:mm") · bởi @(p.ConfirmedBy)</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(p.StatusReason))
+                    {
+                        <p><strong>Lý do:</strong> @p.StatusReason</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(p.Note))
+                    {
+                        <p><strong>Ghi chú:</strong> @p.Note</p>
+                    }
+                </div>
+                <div>
+                    @if (p.Status == PartnerReceiptStatuses.Pending && canConfirm)
+                    {
+                        <form asp-action="ConfirmReceipt" asp-route-id="@p.Id" method="post" class="adm-inline-form"
+                              data-adm-confirm="Xác nhận đã nhận đủ @p.Amount.ToString("N0")đ? Tiền sẽ sẵn sàng phân bổ.">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Xác nhận đã nhận tiền</button>
+                        </form>
+                        <form asp-action="RejectReceipt" asp-route-id="@p.Id" method="post" class="adm-form-grid" style="margin-top:8px;"
+                              data-adm-confirm="Từ chối phiếu thu này?">
+                            @Html.AntiForgeryToken()
+                            <div class="adm-field">
+                                <label class="adm-label" for="rejReason">Lý do từ chối <span class="adm-req">*</span></label>
+                                <input type="text" id="rejReason" name="reason" class="adm-input" maxlength="500" required />
+                            </div>
+                            <button type="submit" class="adm-btn adm-btn-ghost">Từ chối phiếu</button>
+                        </form>
+                        <form asp-action="VoidReceipt" asp-route-id="@p.Id" method="post" class="adm-form-grid" style="margin-top:8px;"
+                              data-adm-confirm="Hủy phiếu thu này?">
+                            @Html.AntiForgeryToken()
+                            <div class="adm-field">
+                                <label class="adm-label" for="voidReason">Lý do hủy <span class="adm-req">*</span></label>
+                                <input type="text" id="voidReason" name="reason" class="adm-input" maxlength="500" required />
+                            </div>
+                            <button type="submit" class="adm-btn adm-btn-ghost">Hủy phiếu</button>
+                        </form>
+                    }
+                    @if (p.Status == PartnerReceiptStatuses.Confirmed && canAllocate && unallocated > 0)
+                    {
+                        <p><a asp-action="Allocate" asp-route-paymentId="@p.Id" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "plus") Phân bổ vào hóa đơn</a></p>
+                    }
+                    @if (p.Status == PartnerReceiptStatuses.Confirmed && canMove && unallocated > 0)
+                    {
+                        <form asp-action="MoveToAdvance" method="post" class="adm-form-grid" style="margin-top:8px;"
+                              data-adm-confirm="Chuyển tiền chưa phân bổ sang số dư ứng trước?">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="paymentId" value="@p.Id" />
+                            <div class="adm-field">
+                                <label class="adm-label" for="advAmount">Chuyển sang ứng trước (tối đa @unallocated.ToString("N0")đ)</label>
+                                <input type="number" id="advAmount" name="amount" class="adm-input" min="1" max="@unallocated" step="1" required />
+                            </div>
+                            <button type="submit" class="adm-btn adm-btn-ghost">Chuyển ứng trước</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body" style="padding:0;">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Hóa đơn</th>
+                            <th class="adm-num">Phân bổ</th>
+                            <th>Thời gian</th>
+                            <th>Người thực hiện</th>
+                            <th>Trạng thái</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ var activeAllocs = p.Allocations.Where(a => a.ReversedAt == null).OrderByDescending(a => a.Id).ToList(); }
+                        @if (activeAllocs.Count == 0)
+                        {
+                            <tr><td colspan="6" class="adm-empty">Chưa có phân bổ nào.</td></tr>
+                        }
+                        @foreach (var a in activeAllocs)
+                        {
+                            <tr>
+                                <td class="adm-num">@(a.Invoice != null ? a.Invoice.InvoiceCode : $"#{a.InvoiceId}")</td>
+                                <td class="adm-num">@a.Amount.ToString("N0")đ</td>
+                                <td>@a.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@a.ActorId</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Hiệu lực", "success"))</td>
+                                <td>
+                                    @if (canAllocate)
+                                    {
+                                        <form asp-action="ReverseAllocation" method="post" class="adm-inline-form"
+                                              data-adm-confirm="Đảo phân bổ @a.Amount.ToString("N0")đ? Tiền trở lại chưa phân bổ của phiếu thu.">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="allocationId" value="@a.Id" />
+                                            <input type="hidden" name="paymentId" value="@p.Id" />
+                                            <input type="hidden" name="reason" value="Đảo phân bổ từ phiếu thu" />
+                                            <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Đảo</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var a in p.Allocations.Where(x => x.ReversedAt != null).OrderByDescending(x => x.Id))
+                        {
+                            <tr>
+                                <td class="adm-num">@(a.Invoice != null ? a.Invoice.InvoiceCode : $"#{a.InvoiceId}")</td>
+                                <td class="adm-num">@a.Amount.ToString("N0")đ</td>
+                                <td>@a.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@a.ActorId</td>
+                                <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of($"Đã đảo @{a.ReversedAt?.ToString("dd/MM")}", "neutral"))</td>
+                                <td>—</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <a asp-action="Receipts" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "arrow-left") Quay lại danh sách</a>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

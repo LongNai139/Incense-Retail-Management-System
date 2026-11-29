@@ -1,0 +1,140 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Chi tiết hóa đơn";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@{
+    var inv = (PartnerInvoice)ViewBag.Invoice;
+    bool canConfirm = User.HasAnyPermission(PermissionConstants.ConfirmPartnerInvoice, PermissionConstants.ManageSystem);
+    bool canManage = User.HasAnyPermission(PermissionConstants.ManagePartnerInvoice, PermissionConstants.ManageSystem);
+    var badge = inv.Status switch
+    {
+        PartnerInvoiceStatuses.Draft => AdminBadge.Of("Nháp", "warning"),
+        PartnerInvoiceStatuses.Confirmed => AdminBadge.Of("Đã xác nhận", "success"),
+        _ => AdminBadge.Of("Đã hủy", "neutral")
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = $"Hóa đơn {inv.InvoiceCode}",
+    Description = $"{inv.Partner?.PartnerCode} — {inv.Partner?.CompanyName} · Đơn #TH{inv.OrderId:D6}"
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <div class="adm-grid-2">
+                <div>
+                    <p><strong>Trạng thái:</strong> @await Html.PartialAsync("Admin/_StatusBadge", badge)</p>
+                    <p><strong>Ngày lập:</strong> @inv.InvoiceDate.ToString("dd/MM/yyyy HH:mm") · bởi @(inv.CreatedBy)</p>
+                    @if (inv.ConfirmedAt.HasValue)
+                    {
+                        <p><strong>Xác nhận:</strong> @inv.ConfirmedAt.Value.ToString("dd/MM/yyyy HH:mm") · bởi @(inv.ConfirmedBy)</p>
+                    }
+                    @if (inv.CancelledAt.HasValue)
+                    {
+                        <p><strong>Hủy:</strong> @inv.CancelledAt.Value.ToString("dd/MM/yyyy HH:mm") · bởi @(inv.CancelledBy)</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(inv.Note))
+                    {
+                        <p><strong>Ghi chú:</strong> @inv.Note</p>
+                    }
+                </div>
+                <div>
+                    @if (inv.Status == PartnerInvoiceStatuses.Draft && canConfirm)
+                    {
+                        <form asp-action="ConfirmInvoice" asp-route-id="@inv.Id" method="post" class="adm-inline-form" data-adm-confirm="Xác nhận hóa đơn này? Công nợ sẽ phát sinh ngay.">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Xác nhận hóa đơn</button>
+                        </form>
+                    }
+                    @if (inv.Status == PartnerInvoiceStatuses.Draft && canManage)
+                    {
+                        <form asp-action="CancelInvoice" asp-route-id="@inv.Id" method="post" class="adm-inline-form" style="margin-top:8px;" data-adm-confirm="Hủy hóa đơn nháp này?">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="reason" value="Hủy hóa đơn nháp" />
+                            <button type="submit" class="adm-btn adm-btn-ghost">Hủy hóa đơn</button>
+                        </form>
+                    }
+                    @if (inv.Status == PartnerInvoiceStatuses.Confirmed)
+                    {
+                        <p class="adm-muted">Hóa đơn đã xác nhận là chứng từ tài chính — không sửa trực tiếp. Sai sót xử lý qua điều chỉnh/đảo bút toán ở trang Công nợ.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body" style="padding:0;">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th class="adm-num">SL</th>
+                            <th class="adm-num">Đơn giá</th>
+                            <th class="adm-num">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in inv.Details.OrderBy(x => x.Id))
+                        {
+                            <tr>
+                                <td>@d.ProductName</td>
+                                <td class="adm-num">@d.Quantity</td>
+                                <td class="adm-num">@d.UnitPrice.ToString("N0")đ</td>
+                                <td class="adm-num">@d.LineTotal.ToString("N0")đ</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td colspan="3" class="adm-num"><strong>Tổng cộng</strong></td>
+                            <td class="adm-num"><strong>@inv.TotalAmount.ToString("N0")đ</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @if (inv.Status == PartnerInvoiceStatuses.Confirmed)
+    {
+        decimal outstanding = ViewBag.Outstanding;
+        decimal attributed = ViewBag.Attributed;
+        decimal legacyUnattributed = ViewBag.LegacyUnattributed;
+        <div class="adm-card">
+            <div class="adm-card-body">
+                <h3 class="adm-card-title">Tình trạng thanh toán</h3>
+                <p>Tổng tiền: <strong>@inv.TotalAmount.ToString("N0")đ</strong></p>
+                <p>Đã phân bổ (phiếu thu + ứng trước): <strong>@attributed.ToString("N0")đ</strong></p>
+                <p>Còn phải thu: <strong>@outstanding.ToString("N0")đ</strong></p>
+                @if (legacyUnattributed > 0)
+                {
+                    <p class="adm-muted">Lưu ý: đối tác có @legacyUnattributed.ToString("N0")đ thanh toán ghi nhận trực tiếp vào sổ công nợ (dữ liệu cũ, chưa gán hóa đơn). Số liệu trên chỉ phản ánh phần đã phân bổ theo hóa đơn — không suy đoán payment cũ thuộc hóa đơn nào.</p>
+                }
+            </div>
+        </div>
+    }
+
+    <div>
+        <a asp-action="Invoices" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "arrow-left") Quay lại danh sách</a>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

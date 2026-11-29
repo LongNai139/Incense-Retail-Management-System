@@ -117,7 +117,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     CustomerPhone = customer != null && !string.IsNullOrWhiteSpace(customer.Phone)
                         ? customer.Phone
                         : (!string.IsNullOrWhiteSpace(o.ShippingPhone) ? o.ShippingPhone : ""),
-                    IsGuest = customer == null || o.CustomerId <= 0,
+                    IsGuest = o.PartnerId == null && (customer == null || o.CustomerId <= 0),
                     ItemCount = details.Sum(d => d.Quantity),
                     ProductTypeCount = details.Count(d => d.ProductId > 0)
                 };
@@ -177,7 +177,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                     CustomerPhone = customer != null && !string.IsNullOrWhiteSpace(customer.Phone)
                         ? customer.Phone
                         : (!string.IsNullOrWhiteSpace(o.ShippingPhone) ? o.ShippingPhone : ""),
-                    IsGuest = customer == null || o.CustomerId <= 0,
+                    IsGuest = o.PartnerId == null && (customer == null || o.CustomerId <= 0),
                     ItemCount = details.Sum(d => d.Quantity),
                     ProductTypeCount = details.Count(d => d.ProductId > 0)
                 };
@@ -287,7 +287,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                                  : (!string.IsNullOrWhiteSpace(o.ShippingPhone) ? o.ShippingPhone : ""),
                              CustomerEmail = c != null ? c.Email : null,
                              ShippingAddress = o.ShippingAddress,
-                             IsGuest = c == null || o.CustomerId <= 0
+                             IsGuest = o.PartnerId == null && (c == null || o.CustomerId <= 0)
                          })
                         .FirstOrDefault();
 

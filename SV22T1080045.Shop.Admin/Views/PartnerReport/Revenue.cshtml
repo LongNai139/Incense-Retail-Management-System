@@ -1,0 +1,140 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Báo cáo doanh thu đối tác";
+}
+@using System.Globalization
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using SV22T1080045.Shop.DomainModels
+@{
+    var report = (PartnerRevenueReport)ViewBag.Report;
+    var partners = (List<Partner>)ViewBag.Partners;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+    int? partnerId = ViewBag.PartnerId;
+    string groupBy = ViewBag.GroupBy ?? "day";
+
+    string Money(decimal v) => v.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Báo cáo doanh thu đối tác",
+    Description = "Doanh thu ghi nhận theo ngày xuất hóa đơn (InvoicedAt) — chỉ tính đơn có đối tác, không trùng với hóa đơn."
+})
+
+<div class="adm-stack">
+    @await Html.PartialAsync("_Tabs")
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Revenue" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="groupBy">Gộp theo</label>
+                    <select id="groupBy" name="groupBy" class="adm-select">
+                        <option value="day" selected="@(groupBy == "day" ? "selected" : null)">Ngày</option>
+                        <option value="month" selected="@(groupBy == "month" ? "selected" : null)">Tháng</option>
+                        <option value="year" selected="@(groupBy == "year" ? "selected" : null)">Năm</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Lọc</button>
+                    <a asp-action="Revenue" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng doanh thu", Value = Money(report.TotalRevenue) })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Số đơn", Value = report.TotalOrderCount.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Kỳ báo cáo", Value = $"{report.From:dd/MM/yyyy} → {report.ToExclusive.AddDays(-1):dd/MM/yyyy}" })
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>Kỳ</th><th class="num">Số đơn</th><th class="num">Doanh thu</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in report.Buckets)
+                    {
+                        <tr>
+                            <td>@b.Label</td>
+                            <td class="num">@b.OrderCount</td>
+                            <td class="num">@Money(b.Revenue)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>Mã ĐT</th><th>Đối tác</th><th class="num">Số đơn</th><th class="num">Doanh thu</th></tr>
+                </thead>
+                <tbody>
+                    @if (report.ByPartner.Count == 0)
+                    {
+                        <tr><td colspan="4" class="adm-empty">Không có doanh thu đối tác trong kỳ.</td></tr>
+                    }
+                    @foreach (var r in report.ByPartner)
+                    {
+                        <tr>
+                            <td>@r.PartnerCode</td>
+                            <td>@r.PartnerName</td>
+                            <td class="num">@r.OrderCount</td>
+                            <td class="num">@Money(r.Revenue)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>Ngày xuất HĐ</th><th>Mã đơn</th><th>Đối tác</th><th class="num">Thành tiền</th></tr>
+                </thead>
+                <tbody>
+                    @if (report.Orders.Count == 0)
+                    {
+                        <tr><td colspan="4" class="adm-empty">Không có đơn nào.</td></tr>
+                    }
+                    @foreach (var o in report.Orders)
+                    {
+                        <tr>
+                            <td>@(o.InvoicedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td>#@o.OrderId</td>
+                            <td>@o.PartnerCode @o.PartnerName</td>
+                            <td class="num">@Money(o.TotalAmount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

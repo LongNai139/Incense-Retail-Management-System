@@ -28,6 +28,7 @@ namespace SV22T1080045.Shop.Models
             OrderPaymentMethods.VnPay => "VNPay",
             OrderPaymentMethods.MoMo => "MoMo",
             OrderPaymentMethods.QrTransfer => "Chuyển khoản QR",
+            OrderPaymentMethods.Partner => "Đối tác (bán sỉ)",
             _ => "Thanh toán khi nhận hàng (COD)"
         };
 

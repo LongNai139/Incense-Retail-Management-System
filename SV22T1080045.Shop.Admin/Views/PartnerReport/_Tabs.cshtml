@@ -1,0 +1,21 @@
+@{
+    var ctrl = (string?)ViewContext.RouteData.Values["controller"];
+    var act = (string?)ViewContext.RouteData.Values["action"];
+    var tabs = new (string Action, string Label)[]
+    {
+        ("Revenue", "Doanh thu"),
+        ("Debt", "Công nợ"),
+        ("Receipts", "Phiếu thu &amp; số dư"),
+        ("Bank", "Đối soát ngân hàng"),
+        ("Reconciliation", "Đối chiếu ngoại lệ")
+    };
+}
+<div class="adm-card">
+    <div class="adm-card-body adm-row" style="gap:8px;flex-wrap:wrap;">
+        @foreach (var t in tabs)
+        {
+            var active = ctrl == "PartnerReport" && act == t.Action ? " is-active" : "";
+            <a class="adm-btn adm-btn-sm@active" href="@Url.Action(t.Action, "PartnerReport")">@Html.Raw(t.Label)</a>
+        }
+    </div>
+</div>

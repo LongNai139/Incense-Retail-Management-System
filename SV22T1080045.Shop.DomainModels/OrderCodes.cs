@@ -17,7 +17,8 @@ namespace SV22T1080045.Shop.DomainModels
 
     /// <summary>
     /// Mã phương thức thanh toán lưu trong Orders.PaymentMethod.
-    /// 1 = COD, 2 = VNPay, 3 = MoMo, 4 = Chuyển khoản QR.
+    /// 1 = COD, 2 = VNPay, 3 = MoMo, 4 = Chuyển khoản QR, 5 = Đối tác (bán sỉ —
+    /// tiền thu qua phiếu thu Partner ở phase tài chính riêng, KHÔNG qua COD/QR/công nợ Customer).
     /// </summary>
     public static class OrderPaymentMethods
     {
@@ -25,6 +26,7 @@ namespace SV22T1080045.Shop.DomainModels
         public const int VnPay = 2;
         public const int MoMo = 3;
         public const int QrTransfer = 4;
+        public const int Partner = 5;
     }
 
     /// <summary>

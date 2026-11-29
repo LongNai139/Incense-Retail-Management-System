@@ -1,0 +1,108 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Tạo hóa đơn đối tác";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? selectedPartnerId = ViewBag.SelectedPartnerId;
+    var orders = (List<PartnerInvoiceableOrder>)ViewBag.Orders;
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Tạo hóa đơn đối tác",
+    Description = "Chọn đối tác để xem các đơn đã giao đủ chưa có hóa đơn."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="CreateInvoice" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select" required>
+                        <option value="">— Chọn đối tác —</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(selectedPartnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-filter-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Xem đơn đủ điều kiện</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (selectedPartnerId is > 0)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                            <tr>
+                                <th>Đơn hàng</th>
+                                <th>Ngày đặt</th>
+                                <th>Ngày giao</th>
+                                <th>Người nhận</th>
+                                <th class="adm-num">Số mặt hàng</th>
+                                <th class="adm-num">Tổng tiền</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (orders.Count == 0)
+                            {
+                                <tr><td colspan="7" class="adm-empty">Không có đơn nào đủ điều kiện lập hóa đơn.</td></tr>
+                            }
+                            @foreach (var o in orders)
+                            {
+                                <tr>
+                                    <td class="adm-num">@o.OrderCode</td>
+                                    <td>@o.OrderDate.ToString("dd/MM/yyyy")</td>
+                                    <td>@(o.DeliveredAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td>@o.ShippingName</td>
+                                    <td class="adm-num">@o.ItemCount</td>
+                                    <td class="adm-num">@o.TotalAmount.ToString("N0")đ</td>
+                                    <td>
+                                        <form asp-action="CreateInvoice" method="post" class="adm-inline-form"
+                                              data-adm-confirm="Tạo hóa đơn nháp cho đơn @o.OrderCode?">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="orderId" value="@o.OrderId" />
+                                            <input type="hidden" name="note" value="" />
+                                            <button type="submit" class="adm-btn adm-btn-primary adm-btn-sm">Lập hóa đơn</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div>
+        <a asp-action="Invoices" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "arrow-left") Quay lại danh sách</a>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

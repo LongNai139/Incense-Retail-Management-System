@@ -44,17 +44,10 @@ namespace SV22T1080045.Shop.Admin.Controllers
         }
 
         [ResponseCache(Duration = 30, Location = ResponseCacheLocation.Client, NoStore = false)]
-        public IActionResult Index(
-            string revenuePeriod = "day",
-            DateTime? revenueDate = null)
+        [DepartmentPermission(new[] { PermissionConstants.ViewReport, PermissionConstants.ViewRevenue, PermissionConstants.ManageSystem }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult Index()
         {
-
-            if (!User.HasAnyPermission(PermissionConstants.ViewReport, PermissionConstants.ViewRevenue, PermissionConstants.ManageSystem))
-                return Forbid();
-
-            return View("Index", BuildDashboardModel(
-                revenuePeriod,
-                revenueDate));
+            return View("Index", BuildDashboardModel());
         }
 
         public IActionResult Products(
@@ -154,6 +147,73 @@ namespace SV22T1080045.Shop.Admin.Controllers
             DateTime? reportDate = null)
         {
             return View("Reports", BuildReportModel(reportPeriod, reportDate));
+        }
+
+        /// <summary>Sổ doanh thu cả năm theo mẫu Excel (ngày xuất hóa đơn) + chi tiết đơn theo ngày.</summary>
+        [DepartmentPermission(new[] { PermissionConstants.ViewReport, PermissionConstants.ViewRevenue }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult RevenueHierarchy(int? year = null, DateTime? date = null)
+        {
+            return View("RevenueHierarchy", _revenueReportService.GetRevenueLedgerYear(year, date));
+        }
+
+        /// <summary>Dashboard tổng hợp doanh thu một năm (KPI + biểu đồ 4 cấp + mục tiêu KPI).</summary>
+        [DepartmentPermission(new[] { PermissionConstants.ViewReport, PermissionConstants.ViewRevenue }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult RevenueDashboard(int? year = null)
+        {
+            var selectedYear = year is >= 2000 and <= 2100 ? year.Value : BusinessTime.Today.Year;
+            return View("RevenueDashboard", _revenueReportService.GetRevenueDashboard(selectedYear));
+        }
+
+        /// <summary>Nhập/sửa mục tiêu doanh thu KPI theo tháng/quý/năm.</summary>
+        [DepartmentPermission(new[] { PermissionConstants.ViewReport, PermissionConstants.ViewRevenue }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult RevenueTargets()
+        {
+            return View(_revenueReportService.GetRevenueTargets());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [DepartmentPermission(new[] { PermissionConstants.AdjustRevenue, PermissionConstants.ManageSystem }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult SaveRevenueTarget(int periodType, int year, int period, decimal targetAmount, string? note)
+        {
+            var result = _revenueReportService.SaveRevenueTarget(new RevenueTarget
+            {
+                PeriodType = periodType,
+                Year = year,
+                Period = period,
+                TargetAmount = targetAmount,
+                Note = note
+            });
+            if (result.Success) TempData["SuccessMessage"] = result.Message;
+            else TempData["ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(RevenueTargets));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [DepartmentPermission(new[] { PermissionConstants.AdjustRevenue, PermissionConstants.ManageSystem }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult DeleteRevenueTarget(int id)
+        {
+            var result = _revenueReportService.DeleteRevenueTarget(id);
+            if (result.Success) TempData["SuccessMessage"] = result.Message;
+            else TempData["ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(RevenueTargets));
+        }
+
+        /// <summary>Lưu/xóa ghi chú thủ công trên sổ doanh thu theo ngày (cột Ghi chú).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [DepartmentPermission(new[] { PermissionConstants.ManageDailyNote, PermissionConstants.ManageSystem }, DepartmentCodes.Finance, DepartmentCodes.Management)]
+        public IActionResult SaveRevenueLedgerNote(DateTime date, string? note)
+        {
+            var result = _revenueReportService.SaveRevenueLedgerNote(date, note, User.GetUserId() ?? 0);
+            if (result.Success) TempData["SuccessMessage"] = result.Message;
+            else TempData["ErrorMessage"] = result.Message;
+            return RedirectToAction(nameof(RevenueHierarchy), new
+            {
+                year = date.Year,
+                date = date.ToString("yyyy-MM-dd")
+            });
         }
 
         /// <summary>Trang tham chiếu component admin — chỉ tồn tại ở môi trường Development.</summary>
@@ -359,8 +419,20 @@ namespace SV22T1080045.Shop.Admin.Controllers
 
         [HttpGet]
         [DepartmentPermission(PermissionConstants.ExportReport, DepartmentCodes.Finance, DepartmentCodes.Management)]
-        public IActionResult ExportRevenueReport(string reportPeriod = "month", DateTime? reportDate = null)
+        public IActionResult ExportRevenueReport(
+            string reportPeriod = "month",
+            DateTime? reportDate = null,
+            DateTime? rangeStart = null,
+            DateTime? rangeEnd = null)
         {
+            // Link từ Tổng quan truyền khoảng ngày của kỳ đang chọn (end loại trừ).
+            if (rangeStart.HasValue && rangeEnd.HasValue)
+            {
+                var rangeBytes = _revenueReportService.ExportRevenueReportRangeCsv(rangeStart.Value, rangeEnd.Value);
+                var rangeFileName = _revenueReportService.BuildRevenueReportRangeFileName(rangeStart.Value, rangeEnd.Value);
+                return File(rangeBytes, "text/csv; charset=utf-8", rangeFileName);
+            }
+
             var bytes = _revenueReportService.ExportRevenueReportCsv(reportPeriod, reportDate);
             var fileName = _revenueReportService.BuildRevenueReportFileName(reportPeriod, reportDate);
             return File(bytes, "text/csv; charset=utf-8", fileName);

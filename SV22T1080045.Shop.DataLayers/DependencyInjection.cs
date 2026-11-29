@@ -36,6 +36,7 @@ namespace SV22T1080045.Shop.DataLayers
             services.AddScoped<IPhoneOtpDAL, PhoneOtpDAL>();
             services.AddScoped<IFileStorageService, LocalFileStorageService>();
             services.AddScoped<IWarehouseDAL, WarehouseDAL>();
+            services.AddScoped<IPartnerDAL, PartnerDAL>();
             services.AddScoped<ICustomerDebtReportDAL, CustomerDebtReportDAL>();
             services.AddScoped<ICODReceiptDAL, CODReceiptDAL>();
             services.AddScoped<IDebtExceptionDAL, DebtExceptionDAL>();

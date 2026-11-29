@@ -1,0 +1,60 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Đối chiếu ngoại lệ đối tác";
+}
+@using System.Globalization
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var report = (PartnerReconciliationReport)ViewBag.Report;
+
+    string Money(decimal? v) => v.HasValue ? v.Value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ" : "—";
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Đối chiếu &amp; ngoại lệ tài chính",
+    Description = $"Quét toàn bộ {report.CheckedPartnerCount} đối tác. Báo cáo chỉ đọc — không tự sửa bản ghi nào."
+})
+
+<div class="adm-stack">
+    @await Html.PartialAsync("_Tabs")
+
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Đối tác đã quét", Value = report.CheckedPartnerCount.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Ngoại lệ phát hiện",
+            Value = report.Exceptions.Count.ToString(),
+            Note = report.Exceptions.Count == 0 ? "Không có bất thường" : "Cần kiểm tra thủ công"
+        })
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Loại kiểm tra</th><th>Đối tác</th><th>Tham chiếu</th>
+                        <th>Mô tả</th><th class="num">Số tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (report.Exceptions.Count == 0)
+                    {
+                        <tr><td colspan="5" class="adm-empty">Không phát hiện bất thường nào.</td></tr>
+                    }
+                    @foreach (var e in report.Exceptions)
+                    {
+                        <tr>
+                            <td>@e.CheckLabel</td>
+                            <td>@(e.PartnerCode ?? "—")</td>
+                            <td>@e.Reference</td>
+                            <td>@e.Description</td>
+                            <td class="num">@Money(e.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

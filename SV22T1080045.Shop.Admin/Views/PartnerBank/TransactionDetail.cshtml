@@ -1,0 +1,246 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Chi tiết giao dịch NH";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@{
+    var detail = (PartnerBankTransactionDetail)ViewBag.Detail;
+    var t = detail.Item;
+    var audit = (List<PartnerAuditLog>)ViewBag.Audit;
+    var partners = (List<Partner>)ViewBag.Partners;
+    var q = (string?)ViewBag.Q;
+    var candidates = (List<PartnerBankCandidate>?)ViewBag.Candidates;
+    var canMatch = User.HasPermission(PermissionConstants.MatchPartnerBank) || User.HasPermission(PermissionConstants.ManageSystem);
+    var canConfirm = User.HasPermission(PermissionConstants.ConfirmPartnerBank) || User.HasPermission(PermissionConstants.ManageSystem);
+    var canReject = User.HasPermission(PermissionConstants.RejectPartnerBank) || User.HasPermission(PermissionConstants.ManageSystem);
+    var linkable = t.Status is PartnerBankTxnStatuses.Imported or PartnerBankTxnStatuses.Suggested;
+
+    string StatusLabel(int s) => s switch
+    {
+        PartnerBankTxnStatuses.Imported => "Chờ xử lý",
+        PartnerBankTxnStatuses.Suggested => "Có gợi ý",
+        PartnerBankTxnStatuses.Matched => "Đã ghép",
+        PartnerBankTxnStatuses.Confirmed => "Đã xác nhận",
+        PartnerBankTxnStatuses.Rejected => "Đã từ chối",
+        PartnerBankTxnStatuses.Invalid => "Không hợp lệ",
+        _ => $"#{s}"
+    };
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = $"Giao dịch NH #{t.Id}",
+    Description = $"{t.TransactionDate:dd/MM/yyyy HH:mm} · {t.AccountIdentifier} · {(t.Direction == PartnerBankTxnDirections.Credit ? "Tiền vào" : "Tiền ra")} {t.Amount:N0}đ"
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <div class="adm-form-grid">
+                <div class="adm-field"><label class="adm-label">Trạng thái</label>
+                    <div><span class="adm-badge adm-badge-info">@StatusLabel(t.Status)</span></div></div>
+                <div class="adm-field"><label class="adm-label">Mã GD ngân hàng</label>
+                    <div>@(t.BankReference ?? "—")</div></div>
+                <div class="adm-field"><label class="adm-label">Đối tác chuyển</label>
+                    <div>@(t.Counterparty ?? "—")</div></div>
+                <div class="adm-field"><label class="adm-label">File import</label>
+                    <div>@(t.FileName ?? "—") (lô #@t.ImportBatchId)</div></div>
+                <div class="adm-field" style="grid-column:1/-1"><label class="adm-label">Nội dung chuyển khoản</label>
+                    <div>@t.Description</div></div>
+                @if (t.RejectionReason != null)
+                {
+                    <div class="adm-field" style="grid-column:1/-1"><label class="adm-label">Lý do</label>
+                        <div class="adm-text-danger">@t.RejectionReason</div></div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ===== GỢI Ý ===== *@
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <h3 class="adm-card-title">Gợi ý ghép tự động</h3>
+            @if (t.MatchMethod != null)
+            {
+                <p>
+                    Phương thức: <strong>@t.MatchMethod</strong><br />
+                    @t.MatchReason
+                </p>
+                @if (detail.SuggestedPartnerName != null)
+                {
+                    <p>Đối tác gợi ý: <strong>@detail.SuggestedPartnerName</strong>
+                        @if (detail.SuggestedPaymentCode != null) { <text>· Phiếu thu @detail.SuggestedPaymentCode</text> }</p>
+                }
+            }
+            else
+            {
+                <p class="adm-muted">Chưa có gợi ý — cần xử lý thủ công.</p>
+            }
+        </div>
+    </div>
+
+    @* ===== GHÉP / TẠO PHIẾU THU ===== *@
+    @if (canMatch && t.Direction == PartnerBankTxnDirections.Credit && t.Status != PartnerBankTxnStatuses.Invalid)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body">
+                <h3 class="adm-card-title">Ghép thủ công</h3>
+
+                @if (detail.PendingPayments.Count > 0)
+                {
+                    <p class="adm-muted">Phiếu thu Pending của @(t.PartnerName ?? detail.SuggestedPartnerName ?? "đối tác liên quan"):</p>
+                    <table class="adm-table">
+                        <thead><tr><th>Mã PT</th><th class="num">Số tiền</th><th>Ngày</th><th>Ref</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var p in detail.PendingPayments)
+                            {
+                                <tr>
+                                    <td>@p.PaymentCode</td>
+                                    <td class="num">@p.Amount.ToString("N0")đ</td>
+                                    <td>@p.PaidAt.ToString("dd/MM/yyyy")</td>
+                                    <td>@(p.ReferenceNo ?? "—")</td>
+                                    <td>
+                                        @if (linkable && p.Amount == t.Amount)
+                                        {
+                                            <form asp-action="LinkToPayment" method="post" class="adm-inline-form"
+                                                  data-adm-confirm="Ghép giao dịch này với phiếu thu @p.PaymentCode?">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@t.Id" />
+                                                <input type="hidden" name="paymentId" value="@p.PaymentId" />
+                                                <button type="submit" class="adm-btn adm-btn-primary adm-btn-sm">Ghép</button>
+                                            </form>
+                                        }
+                                        else if (p.Amount != t.Amount)
+                                        {
+                                            <span class="adm-muted adm-text-danger">Lệch số tiền</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                <h4 class="adm-card-title" style="margin-top:16px">Tìm đối tác / phiếu thu</h4>
+                <form asp-action="TransactionDetail" method="get" class="adm-filter-bar">
+                    <input type="hidden" name="id" value="@t.Id" />
+                    <div class="adm-field" style="flex:1">
+                        <input type="text" name="q" class="adm-input" value="@q"
+                               placeholder="Mã đối tác, tên đối tác, mã phiếu thu, reference..." />
+                    </div>
+                    <div class="adm-field"><button type="submit" class="adm-btn adm-btn-primary">Tìm</button></div>
+                </form>
+
+                @if (candidates != null)
+                {
+                    if (candidates.Count == 0)
+                    {
+                        <p class="adm-muted">Không tìm thấy ứng viên.</p>
+                    }
+                    else
+                    {
+                        <table class="adm-table">
+                            <thead><tr><th>Đối tác</th><th>Phiếu thu</th><th class="num">Số tiền</th><th>Lý do</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var c in candidates)
+                                {
+                                    <tr>
+                                        <td>@c.PartnerCode — @c.CompanyName</td>
+                                        <td>@(c.PaymentCode ?? "—")</td>
+                                        <td class="num">@(c.PaymentAmount?.ToString("N0") ?? "—")</td>
+                                        <td>@c.Reason</td>
+                                        <td>
+                                            @if (linkable && c.PaymentId != null && c.PaymentAmount == t.Amount)
+                                            {
+                                                <form asp-action="LinkToPayment" method="post" class="adm-inline-form"
+                                                      data-adm-confirm="Ghép giao dịch này với phiếu thu @c.PaymentCode?">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@t.Id" />
+                                                    <input type="hidden" name="paymentId" value="@c.PaymentId" />
+                                                    <button type="submit" class="adm-btn adm-btn-primary adm-btn-sm">Ghép</button>
+                                                </form>
+                                            }
+                                            else if (linkable && c.PaymentId == null)
+                                            {
+                                                <form asp-action="CreatePaymentAndLink" method="post" class="adm-inline-form"
+                                                      data-adm-confirm="Tạo phiếu thu Pending @t.Amount.ToString("N0")đ cho @c.CompanyName và ghép giao dịch này?">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@t.Id" />
+                                                    <input type="hidden" name="partnerId" value="@c.PartnerId" />
+                                                    <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm">Tạo phiếu thu &amp; ghép</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                }
+            </div>
+        </div>
+    }
+
+    @* ===== HÀNH ĐỘNG ===== *@
+    @if (t.Status != PartnerBankTxnStatuses.Confirmed && t.Status != PartnerBankTxnStatuses.Rejected && t.Status != PartnerBankTxnStatuses.Invalid)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body adm-form-grid">
+                @if (canConfirm && t.Status == PartnerBankTxnStatuses.Matched)
+                {
+                    <form asp-action="ConfirmTransaction" method="post" class="adm-inline-form"
+                          data-adm-confirm="Xác nhận phiếu thu liên kết với giao dịch ngân hàng này? Tiền sẽ được ghi nhận.">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@t.Id" />
+                        <button type="submit" class="adm-btn adm-btn-primary">Xác nhận đã đối soát</button>
+                    </form>
+                }
+                @if (canReject)
+                {
+                    <form asp-action="RejectTransaction" method="post" class="adm-form-grid"
+                          data-adm-confirm="Từ chối giao dịch ngân hàng này? Phiếu thu Pending liên kết cũng sẽ bị từ chối.">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@t.Id" />
+                        <div class="adm-field" style="flex:1">
+                            <input type="text" name="reason" class="adm-input" maxlength="500" required
+                                   placeholder="Lý do từ chối (bắt buộc)" />
+                        </div>
+                        <div class="adm-field"><button type="submit" class="adm-btn adm-btn-ghost">Từ chối</button></div>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+
+    @* ===== LỊCH SỬ XỬ LÝ ===== *@
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <h3 class="adm-card-title">Lịch sử xử lý</h3>
+            @if (audit.Count == 0)
+            {
+                <p class="adm-muted">Chưa có thao tác nào.</p>
+            }
+            else
+            {
+                <table class="adm-table">
+                    <thead><tr><th>Thời gian</th><th>Hành động</th><th>Người thực hiện</th><th>Lý do</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in audit)
+                        {
+                            <tr>
+                                <td>@a.CreatedTime.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td>@a.Action</td>
+                                <td>#@a.ActorId</td>
+                                <td>@(a.Reason ?? "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    <a asp-action="Index" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "arrow-left") Quay lại danh sách</a>
+</div>

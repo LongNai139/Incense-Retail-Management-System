@@ -1,0 +1,81 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Tạo phiếu thu";
+}
+@using SV22T1080045.Shop.DomainModels
+@{
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? selectedPartnerId = ViewBag.SelectedPartnerId;
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Tạo phiếu thu",
+    Description = "Phiếu thu được tạo ở trạng thái Chờ xác nhận — chưa ảnh hưởng công nợ."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Thông tin phiếu thu",
+            Body = @<form asp-action="CreateReceipt" method="post" class="adm-form-grid" data-adm-confirm="Tạo phiếu thu nháp này? Phiếu sẽ ở trạng thái chờ xác nhận.">
+                @Html.AntiForgeryToken()
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác <span class="adm-req">*</span></label>
+                    <select id="partnerId" name="partnerId" class="adm-select" required>
+                        <option value="">— Chọn đối tác —</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(selectedPartnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="amount">Số tiền <span class="adm-req">*</span></label>
+                    <input type="number" id="amount" name="amount" class="adm-input" min="1" step="1" required />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="paymentMethod">Phương thức</label>
+                    <select id="paymentMethod" name="paymentMethod" class="adm-select">
+                        <option value="1">Chuyển khoản</option>
+                        <option value="2">Tiền mặt</option>
+                        <option value="3">Khác</option>
+                    </select>
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="paidAt">Thời điểm nhận tiền</label>
+                    <input type="datetime-local" id="paidAt" name="paidAt" class="adm-input" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="referenceNo">Mã tham chiếu giao dịch</label>
+                    <input type="text" id="referenceNo" name="referenceNo" class="adm-input" maxlength="100" />
+                </div>
+                <div class="adm-field adm-field-wide">
+                    <label class="adm-label" for="note">Ghi chú</label>
+                    <input type="text" id="note" name="note" class="adm-input" maxlength="500" />
+                </div>
+                <div class="adm-field adm-field-wide">
+                    <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Tạo phiếu thu</button>
+                    <a asp-action="Receipts" class="adm-btn adm-btn-ghost">Hủy</a>
+                </div>
+            </form>
+        })
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target && event.target.closest ? event.target.closest('form[data-adm-confirm]') : null;
+        if (!form) return;
+        event.preventDefault();
+        adminConfirm(form.getAttribute('data-adm-confirm') || 'Xác nhận thao tác này?', {
+            title: 'Xác nhận',
+            confirmText: 'Đồng ý'
+        }).then(function (confirmed) {
+            if (confirmed) form.submit();
+        });
+    });
+</script>
+}

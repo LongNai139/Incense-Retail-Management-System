@@ -1,0 +1,136 @@
+@model SV22T1080045.Shop.Abstractions.Contracts.Partners.PartnerEmailNotificationDetail
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Chi tiết email thông báo";
+}
+@using SV22T1080045.Shop.Admin.Extensions.Authorizations
+@using SV22T1080045.Shop.DomainModels
+
+@{
+    var n = Model.Item;
+    string StatusLabel(int s) => s switch
+    {
+        PartnerEmailStatuses.Pending => "Chờ gửi",
+        PartnerEmailStatuses.Sending => "Đang gửi",
+        PartnerEmailStatuses.Sent => "Đã gửi",
+        PartnerEmailStatuses.RetryScheduled => "Chờ thử lại",
+        PartnerEmailStatuses.Failed => "Thất bại",
+        PartnerEmailStatuses.Cancelled => "Đã hủy",
+        _ => $"#{s}"
+    };
+    string StatusBadge(int s) => s switch
+    {
+        PartnerEmailStatuses.Sent => "success",
+        PartnerEmailStatuses.Pending or PartnerEmailStatuses.Sending => "info",
+        PartnerEmailStatuses.RetryScheduled => "warning",
+        _ => "danger"
+    };
+    string AttemptLabel(int r) => r switch
+    {
+        PartnerEmailAttemptResults.Success => "Thành công",
+        PartnerEmailAttemptResults.TemporaryFailure => "Lỗi tạm thời",
+        PartnerEmailAttemptResults.PermanentFailure => "Lỗi vĩnh viễn",
+        PartnerEmailAttemptResults.Interrupted => "Gián đoạn",
+        _ => $"#{r}"
+    };
+    var canRetry = n.Status == PartnerEmailStatuses.Failed
+        && (User.HasPermission(PermissionConstants.RetryPartnerEmail) || User.HasPermission(PermissionConstants.ManageSystem));
+    var canCancel = (n.Status == PartnerEmailStatuses.Pending || n.Status == PartnerEmailStatuses.RetryScheduled)
+        && (User.HasPermission(PermissionConstants.CancelPartnerEmail) || User.HasPermission(PermissionConstants.ManageSystem));
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = $"Email #{n.Id} — @n.EventTypeLabel",
+    Description = "Chi tiết thông báo email và lịch sử các lần gửi."
+})
+
+<div class="adm-stack">
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <div class="adm-form-grid">
+                <div class="adm-field"><label class="adm-label">Đối tác</label><div>@(n.PartnerCode ?? "—") — @(n.PartnerName ?? "")</div></div>
+                <div class="adm-field"><label class="adm-label">Người nhận (snapshot)</label><div>@(n.RecipientEmail ?? "—")</div></div>
+                <div class="adm-field"><label class="adm-label">Sự kiện</label><div>@n.EventTypeLabel (@n.EventType)</div></div>
+                <div class="adm-field"><label class="adm-label">Chủ đề</label><div>@n.Subject</div></div>
+                <div class="adm-field"><label class="adm-label">Trạng thái</label><div><span class="adm-badge adm-badge-@StatusBadge(n.Status)">@StatusLabel(n.Status)</span></div></div>
+                <div class="adm-field"><label class="adm-label">Lần thử</label><div>@n.AttemptCount / @n.MaxAttempts</div></div>
+                <div class="adm-field"><label class="adm-label">Tạo lúc</label><div>@n.CreatedTime.ToString("dd/MM/yyyy HH:mm:ss")</div></div>
+                <div class="adm-field"><label class="adm-label">Gửi lúc</label><div>@(n.SentAt?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</div></div>
+                <div class="adm-field"><label class="adm-label">Thử lại lúc</label><div>@(n.NextAttemptAt?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</div></div>
+                <div class="adm-field"><label class="adm-label">Thử gần nhất</label><div>@(n.LastAttemptAt?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</div></div>
+                <div class="adm-field"><label class="adm-label">Idempotency key</label><div class="adm-muted">@Model.IdempotencyKey</div></div>
+                @if (!string.IsNullOrWhiteSpace(n.LastError))
+                {
+                    <div class="adm-field" style="flex:1"><label class="adm-label">Lỗi gần nhất</label><div class="adm-text-danger">@n.LastError</div></div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (canRetry || canCancel)
+    {
+        <div class="adm-card">
+            <div class="adm-card-body adm-form-grid">
+                @if (canRetry)
+                {
+                    <form asp-action="Retry" method="post" class="adm-inline-form"
+                          data-adm-confirm="Đưa email này trở lại hàng đợi gửi?">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@n.Id" />
+                        <button type="submit" class="adm-btn adm-btn-primary">Gửi lại thủ công</button>
+                    </form>
+                }
+                @if (canCancel)
+                {
+                    <form asp-action="Cancel" method="post" class="adm-form-grid"
+                          data-adm-confirm="Hủy email đang chờ gửi này?">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@n.Id" />
+                        <div class="adm-field" style="flex:1">
+                            <input type="text" name="reason" class="adm-input" maxlength="500" required
+                                   placeholder="Lý do hủy (bắt buộc)" />
+                        </div>
+                        <div class="adm-field"><button type="submit" class="adm-btn adm-btn-ghost">Hủy email</button></div>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <h3 class="adm-card-title">Nội dung email (bản text)</h3>
+            <pre class="adm-muted" style="white-space:pre-wrap;font-family:inherit;">@Model.BodyText</pre>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <h3 class="adm-card-title">Lịch sử gửi (@Model.Attempts.Count)</h3>
+            @if (Model.Attempts.Count == 0)
+            {
+                <p class="adm-muted">Chưa có lần gửi nào.</p>
+            }
+            else
+            {
+                <table class="adm-table">
+                    <thead><tr><th>Lần</th><th>Kết quả</th><th>Thời gian</th><th>Lỗi</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Model.Attempts)
+                        {
+                            <tr>
+                                <td class="num">@a.AttemptNo</td>
+                                <td>@AttemptLabel(a.Result)</td>
+                                <td>@a.CreatedTime.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td class="adm-cell-clip" title="@a.Error">@(a.Error ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    <a asp-action="Index" class="adm-btn adm-btn-ghost">@await Html.PartialAsync("Admin/_Icon", "arrow-left") Quay lại danh sách</a>
+</div>

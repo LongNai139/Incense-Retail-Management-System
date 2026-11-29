@@ -17,16 +17,39 @@ namespace SV22T1080045.Shop.Admin.Controllers
     /// </summary>
     public partial class ManagementController
     {
-        private ManagementDashboardViewModel BuildDashboardModel(
-            string revenuePeriod = "day",
-            DateTime? revenueDate = null)
+        /// <summary>
+        /// Trang vận hành "Hôm nay shop cần làm gì?": cố định hôm nay (giờ VN,
+        /// BusinessTime), không bộ chọn kỳ. Doanh thu ghi nhận theo InvoicedAt,
+        /// mọi truy vấn đã chặn ngày tương lai ở tầng service/DAL.
+        /// </summary>
+        private ManagementDashboardViewModel BuildDashboardModel()
         {
             var dashboardData = _productService.GetManagementDashboardData();
             var categories = _categoryService.ListCategories();
 
-            var selectedRevenueDate = (revenueDate ?? DateTime.Today).Date;
-            var revenueData = _revenueReportService.GetRevenueReport(revenuePeriod, selectedRevenueDate);
-            var recentOrders = ToManagementOrders(_managementService.ListRecentOrders(10));
+            var today = BusinessTime.Today;
+            var revenueData = _revenueReportService.GetRevenueReportForRange(today, today.AddDays(1));
+
+            // Doanh thu theo giờ hôm nay; hôm qua chỉ cộng cùng khung giờ đã trôi qua
+            // (cạnh hiện tại), để so sánh công bằng trên cả KPI lẫn biểu đồ.
+            var hourlyToday = _revenueReportService.GetHourlyRevenueTotals(today);
+            var hourlyYesterday = _revenueReportService.GetHourlyRevenueTotals(today.AddDays(-1));
+            var currentHour = BusinessTime.Now.Hour;
+            var maxHourRevenue = hourlyToday.Count == 0 ? 0m : hourlyToday.Max(h => h.Revenue);
+            var revenuePoints = hourlyToday.Select((h, i) => new RevenuePointViewModel
+            {
+                Label = $"{h.Hour:00}:00",
+                Revenue = h.Revenue,
+                OrderCount = h.OrderCount,
+                PercentOfMax = maxHourRevenue <= 0 ? 0 : Math.Max(8, h.Revenue / maxHourRevenue * 100),
+                CompareRevenue = i <= currentHour ? hourlyYesterday[i].Revenue : null
+            }).ToList();
+            var yesterdaySameHoursRevenue = hourlyYesterday.Take(currentHour + 1).Sum(h => h.Revenue);
+
+            var revenueSummary = ToManagementSummary(revenueData.Summary);
+            revenueSummary.PreviousRevenue = yesterdaySameHoursRevenue;
+
+            var recentOrders = ToManagementOrders(_managementService.ListRecentOrders(5));
 
             return new ManagementDashboardViewModel
             {
@@ -44,15 +67,110 @@ namespace SV22T1080045.Shop.Admin.Controllers
                     Color = DashboardCategoryColor(index)
                 }).ToList(),
                 CategorySalesTotalRevenue = dashboardData.CategoryRevenueTotal,
-                BestRevenuePoint = ToRevenuePoints(revenueData.RevenuePoints).OrderByDescending(point => point.Revenue).FirstOrDefault(),
-                RevenuePeriod = revenueData.Period,
-                RevenueDate = selectedRevenueDate,
-                RevenueRangeStart = revenueData.StartDate,
-                RevenueRangeEnd = revenueData.EndDate,
-                RevenueSummary = ToManagementSummary(revenueData.Summary),
-                RevenuePoints = ToRevenuePoints(revenueData.RevenuePoints),
+                BestRevenuePoint = revenuePoints.OrderByDescending(point => point.Revenue).FirstOrDefault(),
+                RevenuePeriod = "day",
+                RevenueDate = today,
+                RevenueRangeStart = today,
+                RevenueRangeEnd = today.AddDays(1),
+                RevenueSummary = revenueSummary,
+                RevenuePoints = revenuePoints,
+                PeriodYear = today.Year,
+                NewOrdersTodayCount = _managementService.CountOrdersCreatedOn(today),
                 RecentOrders = recentOrders,
-                OrderStatusGroups = BuildOrderStatusGroups(recentOrders)
+                OrderStatusGroups = BuildOrderStatusGroups(recentOrders),
+                PendingOrderCount = _managementService.ListOrdersPaginated(1, 1, OrderStatuses.NeedsProcessing).TotalCount
+            };
+        }
+
+        private sealed class PeriodSelection
+        {
+            public string View { get; set; } = "year";
+            public int Year { get; set; }
+            public int? Quarter { get; set; }
+            public int? Month { get; set; }
+            public int? Day { get; set; }
+            public DateTime Start { get; set; }
+            public DateTime End { get; set; }
+        }
+
+        /// <summary>
+        /// Chuẩn hóa view/year/quarter/month/day → khoảng ngày [Start, End) và trạng thái
+        /// hiển thị cho _PeriodSwitcher. Năm không hợp lệ → năm hiện tại; ngày không hợp lệ
+        /// → bỏ qua (rơi về cấp trên). Kỳ tương lai vẫn trả khoảng ngày — dữ liệu sẽ = 0.
+        /// </summary>
+        private static PeriodSelection ResolvePeriodSelection(
+            string? view, int? year, int? quarter, int? month, int? day, DateTime today)
+        {
+            var selYear = year is >= 2000 and <= 2100 ? year.Value : today.Year;
+            var level = view switch { "quarter" => 2, "month" => 3, "day" => 4, _ => 1 };
+
+            // "Hôm nay" kẹp trong năm đang xem — làm mặc định cho các cấp sâu
+            // khi user mới chọn chế độ (Quý/Tháng/Ngày) mà chưa chọn kỳ cụ thể.
+            var clamped = today < new DateTime(selYear, 1, 1) ? new DateTime(selYear, 1, 1)
+                : today > new DateTime(selYear, 12, 31) ? new DateTime(selYear, 12, 31)
+                : today;
+
+            var selQuarter = quarter is >= 1 and <= 4 ? quarter : (int?)null;
+            var selMonth = month is >= 1 and <= 12 ? month : (int?)null;
+
+            // Tháng luôn thuộc một quý — suy ra để breadcrumb/link quý không bị khuyết.
+            if (selMonth.HasValue && !selQuarter.HasValue)
+                selQuarter = (selMonth.Value - 1) / 3 + 1;
+
+            // Cấp sâu được chọn nhưng thiếu kỳ → điền mặc định thay vì rơi về năm.
+            if (level >= 2 && !selQuarter.HasValue)
+                selQuarter = selMonth.HasValue ? (selMonth.Value - 1) / 3 + 1 : (clamped.Month - 1) / 3 + 1;
+            if (level >= 3 && !selMonth.HasValue)
+            {
+                var qStart = selQuarter.HasValue ? (selQuarter.Value - 1) * 3 + 1 : 1;
+                selMonth = clamped.Month >= qStart && clamped.Month <= qStart + 2
+                    ? clamped.Month
+                    : qStart;
+                selQuarter ??= (selMonth.Value - 1) / 3 + 1;
+            }
+
+            int? selDay = null;
+            if (selMonth.HasValue && day is >= 1 and <= 31
+                && day.Value <= DateTime.DaysInMonth(selYear, selMonth.Value))
+            {
+                selDay = day;
+            }
+
+            var depth = selDay.HasValue ? 4 : selMonth.HasValue ? 3 : selQuarter.HasValue ? 2 : 1;
+            var effective = Math.Min(level, depth);
+
+            DateTime start, end;
+            switch (effective)
+            {
+                case 4:
+                    start = new DateTime(selYear, selMonth!.Value, selDay!.Value);
+                    end = start.AddDays(1);
+                    break;
+                case 3:
+                    start = new DateTime(selYear, selMonth!.Value, 1);
+                    end = start.AddMonths(1);
+                    break;
+                case 2:
+                    start = new DateTime(selYear, (selQuarter!.Value - 1) * 3 + 1, 1);
+                    end = start.AddMonths(3);
+                    break;
+                default:
+                    start = new DateTime(selYear, 1, 1);
+                    end = start.AddYears(1);
+                    break;
+            }
+
+            return new PeriodSelection
+            {
+                // View = cấp user đang chọn (segmented highlight); các tham số sâu
+                // hơn effective bị cắt để lưới chọn/breadcrumb khớp dữ liệu đang hiển thị.
+                View = view switch { "quarter" => "quarter", "month" => "month", "day" => "day", _ => "year" },
+                Year = selYear,
+                Quarter = effective >= 2 ? selQuarter : null,
+                Month = effective >= 3 ? selMonth : null,
+                Day = effective == 4 ? selDay : null,
+                Start = start,
+                End = end
             };
         }
 
@@ -184,7 +302,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
             string reportPeriod = "month",
             DateTime? reportDate = null)
         {
-            var selectedReportDate = (reportDate ?? DateTime.Today).Date;
+            var selectedReportDate = (reportDate ?? BusinessTime.Today).Date;
             var reportData = _revenueReportService.GetRevenueReport(reportPeriod, selectedReportDate);
             var categories = _categoryService.ListCategories();
             var statusCounts = new[] { OrderStatuses.Pending, OrderStatuses.Preparing, OrderStatuses.Delivering, OrderStatuses.Completed, OrderStatuses.Cancelled }
@@ -213,6 +331,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
                     .ToList(),
                 ProductSalesReports = ToProductSalesReports(reportData.ProductRows),
                 TopCustomers = ToCustomerRows(reportData.CustomerRows.Take(5)),
+                TopPartners = ToPartnerRows(reportData.PartnerRows.Take(5)),
                 Categories = categories.Select(c => new ManagementCategoryOptionViewModel { Id = c.Id, CategoryName = c.CategoryName }).ToList()
             };
         }
@@ -304,6 +423,8 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 OrderCount = summary.OrderCount,
                 CompletedOrderCount = summary.CompletedOrderCount,
                 GuestOrderCount = summary.GuestOrderCount,
+                PartnerOrderCount = summary.PartnerOrderCount,
+                PartnerRevenue = summary.PartnerRevenue,
                 NewCustomerCount = summary.NewCustomerCount
             };
         }
@@ -357,8 +478,23 @@ namespace SV22T1080045.Shop.Admin.Controllers
             return rows.Select(row => new CustomerManagementRowViewModel
             {
                 Id = row.CustomerId,
+                CustomerType = row.CustomerType,
                 CustomerName = row.CustomerName,
                 Phone = row.Phone,
+                OrderCount = row.OrderCount,
+                TotalSpent = row.Revenue
+            }).ToList();
+        }
+
+        private static List<CustomerManagementRowViewModel> ToPartnerRows(IEnumerable<PartnerRevenueReportRow> rows)
+        {
+            return rows.Select(row => new CustomerManagementRowViewModel
+            {
+                Id = row.PartnerId,
+                CustomerType = OrderCustomerTypes.Partner,
+                CustomerName = string.IsNullOrWhiteSpace(row.PartnerCode)
+                    ? row.PartnerName
+                    : $"{row.PartnerCode} — {row.PartnerName}",
                 OrderCount = row.OrderCount,
                 TotalSpent = row.Revenue
             }).ToList();
@@ -384,7 +520,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 ProductId = row.ProductId,
                 ProductName = row.ProductName,
                 Quantity = row.Quantity,
-                Revenue = row.Revenue,
+                LineValue = row.LineValue,
                 OrderCount = row.OrderCount
             }).ToList();
         }

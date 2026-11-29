@@ -7,6 +7,12 @@ namespace SV22T1080045.Shop.DomainModels
     {
         public int CustomerId { get; set; }
 
+        /// <summary>Đơn đối tác (bán sỉ): CustomerId = 0 và PartnerId > 0.
+        /// NULL = đơn bán lẻ (Guest khi CustomerId &lt;= 0, Customer khi &gt; 0).</summary>
+        public int? PartnerId { get; set; }
+
+        public Partner? Partner { get; set; }
+
         public DateTime OrderDate { get; set; } = DateTime.Now;
         public decimal TotalAmount { get; set; } = 0;
 
@@ -31,7 +37,7 @@ namespace SV22T1080045.Shop.DomainModels
         public string ShippingAddress { get; set; } = "";
         public string? Note { get; set; }
 
-        // PaymentMethod: 1=COD, 2=VNPay, 3=MoMo, 4=Chuyển khoản QR.
+        // PaymentMethod: 1=COD, 2=VNPay, 3=MoMo, 4=Chuyển khoản QR, 5=Đối tác (bán sỉ).
         // PaymentStatus: 0=Chưa TT, 1=Đã TT, 2=Thất bại, 3=Đã thu một phần, 4=Chờ xác minh.
         public int PaymentMethod { get; set; } = 1;
         public int PaymentStatus { get; set; } = 0;

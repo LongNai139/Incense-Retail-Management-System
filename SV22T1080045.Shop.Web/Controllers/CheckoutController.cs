@@ -507,6 +507,10 @@ namespace SV22T1080045.Shop.Controllers
                 case 4:
                     error = "Chuyển khoản QR chưa được cấu hình tài khoản ngân hàng.";
                     return false;
+                case OrderPaymentMethods.Partner:
+                    // Đơn đối tác chỉ tạo từ khu quản trị — storefront không bao giờ nhận method này.
+                    error = "Phương thức thanh toán không hợp lệ.";
+                    return false;
                 default:
                     error = "Phương thức thanh toán không hợp lệ.";
                     return false;

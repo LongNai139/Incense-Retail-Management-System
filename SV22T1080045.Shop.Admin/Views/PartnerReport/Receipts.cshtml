@@ -1,0 +1,129 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Báo cáo phiếu thu đối tác";
+}
+@using System.Globalization
+@using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using SV22T1080045.Shop.DomainModels
+@{
+    var report = (PartnerReceiptReport)ViewBag.Report;
+    var partners = (List<Partner>)ViewBag.Partners;
+    int? partnerId = ViewBag.PartnerId;
+    DateTime? from = ViewBag.From;
+    DateTime? to = ViewBag.To;
+
+    string Money(decimal v) => v.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+}
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Đối tác",
+    Title = "Báo cáo phiếu thu &amp; số dư",
+    Description = "Chỉ phiếu thu Confirmed tính là tiền thực thu. Các cột phân bổ/ứng trước/ReturnCredit/refund " +
+        "là thành phần cấu thành số dư chưa phân bổ — không cộng gộp thành một con số tiền mặt duy nhất."
+})
+
+<div class="adm-stack">
+    @await Html.PartialAsync("_Tabs")
+
+    <div class="adm-card">
+        <div class="adm-card-body">
+            <form asp-action="Receipts" method="get" class="adm-filter-bar">
+                <div class="adm-field">
+                    <label class="adm-label" for="from">Từ ngày</label>
+                    <input type="date" id="from" name="from" class="adm-input" value="@(from?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="to">Đến ngày</label>
+                    <input type="date" id="to" name="to" class="adm-input" value="@(to?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="adm-field">
+                    <label class="adm-label" for="partnerId">Đối tác</label>
+                    <select id="partnerId" name="partnerId" class="adm-select">
+                        <option value="">Tất cả</option>
+                        @foreach (var p in partners)
+                        {
+                            <option value="@p.Id" selected="@(partnerId == p.Id ? "selected" : null)">@p.PartnerCode — @p.CompanyName</option>
+                        }
+                    </select>
+                </div>
+                <div class="adm-field adm-field-actions">
+                    <button type="submit" class="adm-btn adm-btn-primary">Lọc</button>
+                    <a asp-action="Receipts" class="adm-btn adm-btn-ghost">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Mã ĐT</th><th>Đối tác</th>
+                        <th class="num">Confirmed (SL/tiền)</th>
+                        <th class="num">Pending</th>
+                        <th class="num">Rejected</th>
+                        <th class="num">Voided</th>
+                        <th class="num">Đã phân bổ</th>
+                        <th class="num">Chuyển ứng trước</th>
+                        <th class="num">Legacy đã ghi nợ</th>
+                        <th class="num">Refund đang giữ</th>
+                        <th class="num">Chưa phân bổ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (report.Rows.Count == 0)
+                    {
+                        <tr><td colspan="11" class="adm-empty">Không có dữ liệu phiếu thu trong kỳ.</td></tr>
+                    }
+                    @foreach (var r in report.Rows)
+                    {
+                        <tr>
+                            <td>@r.PartnerCode</td>
+                            <td>@r.PartnerName</td>
+                            <td class="num">@r.ConfirmedCount / @Money(r.ConfirmedAmount)</td>
+                            <td class="num">@r.PendingCount / @Money(r.PendingAmount)</td>
+                            <td class="num">@r.RejectedCount / @Money(r.RejectedAmount)</td>
+                            <td class="num">@r.VoidedCount / @Money(r.VoidedAmount)</td>
+                            <td class="num">@Money(r.AllocatedAmount)</td>
+                            <td class="num">@Money(r.MovedToAdvanceAmount)</td>
+                            <td class="num">@Money(r.LegacyAppliedAmount)</td>
+                            <td class="num">@Money(r.RefundReservedAmount)</td>
+                            <td class="num"><strong>@Money(r.UnallocatedAmount)</strong></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <div class="adm-card-body adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Mã ĐT</th><th>Đối tác</th>
+                        <th class="num">Ứng trước khả dụng</th>
+                        <th class="num">ReturnCredit khả dụng</th>
+                        <th class="num">Refund đã hoàn (SL/tiền)</th>
+                        <th class="num">Refund chờ thực hiện</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in report.Rows)
+                    {
+                        <tr>
+                            <td>@r.PartnerCode</td>
+                            <td>@r.PartnerName</td>
+                            <td class="num">@Money(r.AdvanceAvailable)</td>
+                            <td class="num">@Money(r.ReturnCreditAvailable)</td>
+                            <td class="num">@r.RefundCompletedCount / @Money(r.RefundCompletedAmount)</td>
+                            <td class="num">@r.RefundReservedRequestCount / @Money(r.RefundReservedRequestAmount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="adm-muted">ReturnCredit là credit hàng trả — không phải tiền mặt, không tính vào ứng trước.</p>
+</div>

@@ -1,364 +1,338 @@
 @{
-    Layout = "_ManagementLayout";
+    Layout = "_AdminLayout";
 }
 
 @model SV22T1080045.Shop.Models.ViewModels.Management.ManagementDashboardViewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.Common.Helpers
+@using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Models.ViewModels.Management
 
 @{
-    ViewData["Title"] = "Tổng quan";
+    ViewData["Title"] = "Bảng điều khiển";
 
-    var bestSellers = Model.BestSellerProducts;
-    var lowStockProducts = Model.LowStockProducts;
-    var outOfStockCount = Model.OutOfStockCount;
     var revenueSummary = Model.RevenueSummary;
-    var bestRevenuePoint = Model.BestRevenuePoint;
-    var reportDateValue = Model.RevenueDate.ToString("yyyy-MM-dd");
-    string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
-    string FormatRange(DateTime start, DateTime end) => start.Date == end.AddDays(-1).Date
-        ? start.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))
-        : $"{start.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))} - {end.AddDays(-1).ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))}";
-    string FormatPercent(decimal value) => (value >= 0 ? "+" : "") + value.ToString("N1", CultureInfo.GetCultureInfo("vi-VN")) + "%";
-    string MaskPhone(string? phone) => string.IsNullOrWhiteSpace(phone) || phone.Length < 4 ? "***" : "***" + phone[^4..];
+    var lowStockCount = Model.LowStockProducts.Count;
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+
+    string FormatMoney(decimal value) => value.ToString("N0", culture) + "đ";
+    string FormatPercent(decimal value) => (value >= 0 ? "+" : "") + value.ToString("N1", culture) + "%";
     string StatusText(int status) => OrderStatusLabels.GetStatusText(status);
-    string StatusClass(int status) => status switch { OrderStatuses.Pending => "status-pending", OrderStatuses.Preparing => "status-ready", OrderStatuses.Delivering => "status-shipped", OrderStatuses.Completed => "status-done", OrderStatuses.Cancelled => "status-cancel", _ => "status-ready" };
-}
+    string StatusClass(int status) => status switch
+    {
+        OrderStatuses.Pending => "status-pending",
+        OrderStatuses.Preparing => "status-ready",
+        OrderStatuses.Delivering => "status-shipped",
+        OrderStatuses.Completed => "status-done",
+        OrderStatuses.Cancelled => "status-cancel",
+        _ => "status-ready"
+    };
 
-<section class="management-hero">
-    <div>
-        <div class="management-kicker">Precious Wood</div>
-        <h1>Trang tổng quan</h1>
-        <p>Khoảng thời gian: <strong>@FormatRange(Model.RevenueRangeStart, Model.RevenueRangeEnd)</strong> • Doanh thu kỳ này: <strong>@FormatMoney(revenueSummary.Revenue)</strong> (@FormatPercent(revenueSummary.RevenueChangePercent) so với kỳ trước)</p>
-    </div>
-    <div class="management-actions">
-        <button class="admin-btn" type="button" data-sound-toggle>
-            <i class="fa-solid fa-volume-high"></i> Âm báo
-        </button>
-        <select class="admin-select" data-sound-style style="min-width: 170px;">
-            <option value="classic">Âm: Classic</option>
-            <option value="soft">Âm: Soft</option>
-            <option value="sharp">Âm: Sharp</option>
-        </select>
-        <input class="admin-input" data-sound-volume type="range" min="0" max="100" step="1" value="35" style="width: 160px;" />
-        <a class="admin-btn primary" asp-controller="Management" asp-action="Products"><i class="fa-solid fa-plus"></i> Thêm sản phẩm</a>
-        <button class="admin-btn ghost" disabled title="Tính năng đang phát triển"><i class="fa-solid fa-file-import"></i> Import Excel</button>
-        <a class="admin-btn" asp-controller="Management" asp-action="ExportRevenueReport" asp-route-reportPeriod="@Model.RevenuePeriod" asp-route-reportDate="@reportDateValue"><i class="fa-solid fa-file-export"></i> Xuất báo cáo</a>
-    </div>
-</section>
+    var todayLabel = BusinessTime.Today.ToString("dd/MM/yyyy", culture);
+    var currentHour = BusinessTime.Now.Hour;
 
-<section class="admin-section">
-    <div class="admin-section-head">
-        <div class="admin-section-heading-block">
-            <h2>Trang tổng quan</h2>
-            <p class="admin-section-desc">Doanh thu theo ngày, tuần, tháng hoặc một ngày cụ thể. Khoảng đang xem: @FormatRange(Model.RevenueRangeStart, Model.RevenueRangeEnd).</p>
-            <form class="filter-fields" asp-controller="Management" asp-action="Index" method="get">
-                <div class="field">
-                    <label for="revenuePeriod">Kỳ báo cáo</label>
-                    <select class="admin-select" id="revenuePeriod" name="revenuePeriod">
-                        <option value="day" selected="@(Model.RevenuePeriod == "day" ? "selected" : null)">Theo ngày</option>
-                        <option value="week" selected="@(Model.RevenuePeriod == "week" ? "selected" : null)">Theo tuần</option>
-                        <option value="month" selected="@(Model.RevenuePeriod == "month" ? "selected" : null)">Theo tháng</option>
+    var revenueSpark = Model.RevenuePoints.Count >= 2
+        ? Model.RevenuePoints.Select(p => p.Revenue).ToList()
+        : null;
+    var hasChartData = Model.RevenuePoints.Any(p => p.Revenue > 0 || (p.CompareRevenue ?? 0) > 0);
+    var chartJson = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        labels = Model.RevenuePoints.Select(p => p.Label).ToArray(),
+        today = Model.RevenuePoints.Select(p => p.Revenue).ToArray(),
+        yesterday = Model.RevenuePoints.Select(p => p.CompareRevenue).ToArray(),
+        currentHour
+    });
+
+    Func<dynamic, object> headerActions = @<div class="adm-row">
+        <div class="adm-dropdown" data-adm-dropdown>
+            <button class="adm-btn adm-btn-sm" type="button" data-adm-dropdown-toggle aria-haspopup="true" aria-expanded="false">
+                @await Html.PartialAsync("Admin/_Icon", "volume-2") Âm báo
+                <span class="adm-caret">@await Html.PartialAsync("Admin/_Icon", "chevron-down")</span>
+            </button>
+            <div class="adm-dropdown-menu adm-popover" role="dialog" aria-label="Cài đặt âm báo">
+                <div class="adm-popover-title">Âm báo vận hành</div>
+                <button class="adm-btn adm-btn-sm adm-btn-block" type="button" data-sound-toggle>Âm báo</button>
+                <div class="adm-field">
+                    <label class="adm-label" for="soundStyle">Kiểu âm</label>
+                    <select class="adm-select" id="soundStyle" data-sound-style aria-label="Kiểu âm báo">
+                        <option value="classic">Classic</option>
+                        <option value="soft">Soft</option>
+                        <option value="sharp">Sharp</option>
                     </select>
                 </div>
-                <div class="field">
-                    <label for="revenueDate">Ngày</label>
-                    <input class="admin-input" id="revenueDate" type="date" name="revenueDate" value="@Model.RevenueDate.ToString("yyyy-MM-dd")" />
+                <div class="adm-field">
+                    <label class="adm-label" for="soundVolume">Âm lượng</label>
+                    <input class="adm-input" id="soundVolume" data-sound-volume type="range" min="0" max="100" step="1" value="35" />
                 </div>
-                <div class="field field-actions">
-                    <button class="admin-btn" type="submit"><i class="fa-solid fa-filter"></i> Xem doanh thu</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="kpi-grid">
-        <div class="kpi-card primary">
-            <div class="kpi-label">Doanh thu kỳ này</div>
-            <div class="kpi-value">@FormatMoney(revenueSummary.Revenue)</div>
-            <div class="kpi-note">@FormatPercent(revenueSummary.RevenueChangePercent) so với kỳ trước</div>
-        </div>
-        <div class="kpi-card secondary">
-            <div class="kpi-label">Doanh thu tổng</div>
-            <div class="kpi-value">@FormatMoney(revenueSummary.TotalRevenue)</div>
-            <div class="kpi-note">Tất cả thời gian</div>
-        </div>
-        <div class="kpi-card secondary">
-            <div class="kpi-label">Tổng đơn hàng</div>
-            <div class="kpi-value">@revenueSummary.OrderCount</div>
-            <div class="kpi-note">@revenueSummary.CompletedOrderCount hoàn thành</div>
-        </div>
-        <div class="kpi-card secondary">
-            <div class="kpi-label">Khách mới</div>
-            <div class="kpi-value">@revenueSummary.NewCustomerCount</div>
-            <div class="kpi-note">@revenueSummary.GuestOrderCount khách vãng lai</div>
-        </div>
-    </div>
-
-    <div class="dashboard-grid">
-        <div class="admin-panel">
-            <div class="panel-title">
-                <span>Tổng quan chi tiết</span>
-                <span class="status-badge status-ready">Dữ liệu gần đây</span>
             </div>
-            <div class="admin-table-wrap">
-                <table class="admin-table">
-                    <thead>
+        </div>
+        <a class="adm-btn adm-btn-primary" href="@Url.Action("RevenueDashboard", "Management")">
+            Xem xu hướng cả năm @await Html.PartialAsync("Admin/_Icon", "arrow-right")
+        </a>
+    </div>;
+
+    var hasStockIssue = lowStockCount > 0 || Model.OutOfStockCount > 0;
+    var stockNames = string.Join(", ", Model.LowStockProducts.Take(3).Select(p => p.ProductName));
+
+    Func<dynamic, object> tasksBody = @<div class="adm-task-list">
+        <div class="adm-task-item">
+            <span class="adm-task-icon">@await Html.PartialAsync("Admin/_Icon", "receipt")</span>
+            <div class="adm-task-body">
+                <div class="adm-task-title">@Model.PendingOrderCount đơn chờ xử lý</div>
+                <div class="adm-task-sub">Đơn mới và đang chuẩn bị hàng</div>
+            </div>
+            <span class="adm-task-count">@Model.PendingOrderCount.ToString("N0", culture)</span>
+            <a class="adm-link-underline" href="@Url.Action("Orders", "Management", new { status = OrderStatuses.NeedsProcessing })">Xem đơn hàng
+                @await Html.PartialAsync("Admin/_Icon", "arrow-right")</a>
+        </div>
+        @if (hasStockIssue)
+        {
+            <div class="adm-task-item">
+                <span class="adm-task-icon">@await Html.PartialAsync("Admin/_Icon", "package")</span>
+                <div class="adm-task-body">
+                    <div class="adm-task-title">@lowStockCount sản phẩm sắp hết hàng</div>
+                    <div class="adm-task-sub">
+                        @(stockNames.Length > 0 ? stockNames + (Model.LowStockProducts.Count > 3 ? "…" : "") : "")
+                        @if (Model.OutOfStockCount > 0)
+                        {
+                            <text>· @Model.OutOfStockCount đã hết hàng</text>
+                        }
+                    </div>
+                </div>
+                <span class="adm-task-count">@lowStockCount.ToString("N0", culture)</span>
+                <a class="adm-link-underline" href="@Url.Action("Index", "Warehouse")">Xem kho
+                    @await Html.PartialAsync("Admin/_Icon", "arrow-right")</a>
+            </div>
+        }
+        @if (Model.PendingOrderCount == 0 && !hasStockIssue)
+        {
+            <div class="adm-task-empty">
+                @await Html.PartialAsync("Admin/_Icon", "check") Không có việc cần xử lý lúc này.
+            </div>
+        }
+    </div>;
+
+    Func<dynamic, object> chartBody;
+    if (hasChartData)
+    {
+        chartBody = @<div class="adm-chart-wrap">
+            <canvas id="revenueChart" aria-label="Biểu đồ doanh thu hôm nay theo giờ"></canvas>
+        </div>;
+    }
+    else
+    {
+        chartBody = @<div>@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+        {
+            Icon = "chart-line",
+            Title = "Chưa có doanh thu hôm nay",
+            Message = "Doanh thu ghi nhận theo ngày xuất hóa đơn sẽ hiển thị tại đây khi có đơn hoàn thành."
+        })</div>;
+    }
+
+    var hasRevenueCompare = revenueSummary.Revenue != 0 || revenueSummary.PreviousRevenue != 0;
+
+    Func<dynamic, object> ordersBody;
+    if (Model.RecentOrders.Count > 0)
+    {
+        ordersBody = @<div class="adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Khách hàng</th>
+                        <th>Thời gian đặt</th>
+                        <th>Trạng thái</th>
+                        <th class="adm-num">Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.RecentOrders)
+                    {
                         <tr>
-                            <th>Mã đơn</th>
-                            <th>Khách hàng</th>
-                            <th>Sản phẩm</th>
-                            <th>Số lượng</th>
-                            <th class="adm-num">Tổng tiền</th>
-                            <th>Trạng thái</th>
-                            <th>Ngày đặt</th>
+                            <td><strong>@order.OrderCode</strong></td>
+                            <td>@order.CustomerName<div class="adm-text-muted">@order.CustomerPhone</div></td>
+                            <td class="adm-nowrap">@order.OrderDate.ToString("HH:mm dd/MM", culture)</td>
+                            <td><span class="status-badge @StatusClass(order.Status)">@StatusText(order.Status)</span></td>
+                            <td class="adm-num">@FormatMoney(order.TotalAmount)</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.RecentOrders.Any())
-                        {
-                            foreach (var order in Model.RecentOrders)
-                            {
-                                <tr>
-                                    <td>@order.OrderCode</td>
-                                    <td>@(order.IsGuest ? $"Guest {MaskPhone(order.CustomerPhone)}" : order.CustomerName)</td>
-                                    <td>@order.ProductTypeCount món</td>
-                                    <td class="adm-num">@order.ItemCount</td>
-                                    <td class="adm-num">@FormatMoney(order.TotalAmount)</td>
-                                    <td><span class="status-badge @StatusClass(order.Status)">@StatusText(order.Status)</span></td>
-                                    <td>@order.OrderDate.ToString("dd/MM/yyyy")</td>
-                                </tr>
-                            }
-                        }
-                        else
-                        {
-                            <tr>
-                                <td colspan="7">
-                                    <div class="empty-state">
-                                        <div class="empty-state-icon"><i class="fa-solid fa-receipt"></i></div>
-                                        <div class="empty-state-title">Chưa có đơn hàng</div>
-                                        <div class="empty-state-sub">Các đơn hàng của khách hàng sẽ hiển thị ở đây khi được tạo.</div>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="admin-panel">
-            <div class="panel-title">Alerts</div>
-            <div class="alert-box-red">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-                <div>
-                    <strong>Cảnh báo hệ thống</strong>
-                    <span>Có @lowStockProducts.Count sản phẩm sắp hết hàng cần xử lý</span>
-                </div>
-            </div>
-            <div class="alerts-list">
-                @if (lowStockProducts.Any())
-                {
-                    foreach (var item in lowStockProducts.Take(3))
-                    {
-                        <div class="alert-item warning">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                            <div>
-                                <strong>Lỗi kho</strong>
-                                <span>@item.ProductName còn @(item.Quantity ?? 0) chiếc</span>
-                            </div>
-                        </div>
                     }
-                }
-                @if (Model.RecentOrders.Any(o => o.Status == OrderStatuses.Pending))
-                {
-                    var pendingOrder = Model.RecentOrders.FirstOrDefault(o => o.Status == OrderStatuses.Pending);
-                    if (pendingOrder != null)
-                    {
-                        <div class="alert-item warning">
-                            <i class="fa-solid fa-clock"></i>
-                            <div>
-                                <strong>Đơn hàng @pendingOrder.OrderCode chờ xác nhận</strong>
-                                <span>Khách hàng @(pendingOrder.IsGuest ? "vãng lai" : pendingOrder.CustomerName)</span>
-                            </div>
-                        </div>
-                    }
-                }
-                @if (!lowStockProducts.Any() && !Model.RecentOrders.Any(o => o.Status == OrderStatuses.Pending))
-                {
-                    <div class="item-meta">Không có cảnh báo nào.</div>
-                }
-            </div>
-        </div>
-    </div>
+                </tbody>
+            </table>
+        </div>;
+    }
+    else
+    {
+        ordersBody = @<div>@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+        {
+            Icon = "receipt",
+            Title = "Chưa có đơn hàng",
+            Message = "Đơn hàng mới nhất sẽ hiển thị tại đây."
+        })</div>;
+    }
+}
 
-    <div class="dashboard-grid">
-        <div class="admin-panel">
-            <div class="panel-title">
-                <span>Biểu đồ doanh thu</span>
-                <span class="status-badge status-ready">@FormatRange(Model.RevenueRangeStart, Model.RevenueRangeEnd)</span>
-            </div>
-            <div class="chart-container" style="padding: 16px;">
-                <canvas id="revenueBarChart" height="220"></canvas>
-            </div>
-            <div class="chart-guide" style="margin-top: 16px;">
-                <strong>Kết luận nhanh:</strong>
-                @if (bestRevenuePoint != null && bestRevenuePoint.Revenue > 0)
-                {
-                    <span>@bestRevenuePoint.Label bán tốt nhất với @FormatMoney(bestRevenuePoint.Revenue) từ @bestRevenuePoint.OrderCount đơn.</span>
-                }
-                else
-                {
-                    <span>Khoảng này chưa có doanh thu.</span>
-                }
-            </div>
-        </div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Bảng điều khiển",
+    Title = "Hôm nay shop cần làm gì?",
+    Description = $"{todayLabel} (giờ Việt Nam) · doanh thu ghi nhận theo ngày xuất hóa đơn",
+    Actions = headerActions
+})
 
-        <div class="admin-panel">
-            <div class="panel-title">Tỷ lệ danh mục sản phẩm</div>
-            <div class="donut-chart-container">
-                <div class="donut-chart">
-                    @{
-                        var categoryData = Model.CategorySales;
-                        var totalRevenue = Model.CategorySalesTotalRevenue;
-                    }
-                    @if (categoryData.Any())
-                    {
-                        var conicGradient = "";
-                        var currentPercentage = 0.0m;
+<div class="adm-stack">
+<div class="adm-kpi-grid">
+    @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+    {
+        Label = "Doanh thu hôm nay",
+        Value = FormatMoney(revenueSummary.Revenue),
+        TrendText = hasRevenueCompare ? FormatPercent(revenueSummary.RevenueChangePercent) : null,
+        TrendDirection = revenueSummary.RevenueChangePercent >= 0 ? "up" : "down",
+        Note = hasRevenueCompare ? "So với cùng khung giờ hôm qua" : "Chưa có dữ liệu để so sánh",
+        Spark = revenueSpark,
+        Url = Url.Action("RevenueDashboard", "Management"),
+        UrlText = "Xem xu hướng cả năm"
+    })
+    @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+    {
+        Label = "Đơn mới hôm nay",
+        Value = Model.NewOrdersTodayCount.ToString("N0", culture),
+        Note = $"{revenueSummary.OrderCount} đơn đã xuất hóa đơn",
+        Url = Url.Action("Orders", "Management", new { status = OrderStatuses.NeedsProcessing }),
+        UrlText = "Xem đơn hàng"
+    })
+    @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+    {
+        Label = "Đơn chờ xử lý",
+        Value = Model.PendingOrderCount.ToString("N0", culture),
+        Note = "Chờ xử lý + đang chuẩn bị",
+        Url = Url.Action("Orders", "Management", new { status = OrderStatuses.NeedsProcessing }),
+        UrlText = "Xem đơn hàng"
+    })
+    @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+    {
+        Label = "Sản phẩm sắp hết",
+        Value = (lowStockCount + Model.OutOfStockCount).ToString("N0", culture),
+        Note = $"{Model.OutOfStockCount} đã hết hàng",
+        Url = Url.Action("Index", "Warehouse"),
+        UrlText = "Xem kho"
+    })
+</div>
 
-                        foreach (var category in categoryData)
-                        {
-                            var percentage = category.RevenueShare;
-                            var color = category.Color;
-                            var nextPercentage = currentPercentage + percentage;
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    Title = "Cần xử lý",
+    Icon = "clipboard-list",
+    Body = tasksBody
+})
 
-                            conicGradient += $"{color} {currentPercentage}% {nextPercentage}%, ";
-                            currentPercentage = nextPercentage;
-                        }
-
-                        conicGradient = conicGradient.TrimEnd(',', ' ');
-
-                        <div class="donut-segment" style="background: conic-gradient(@conicGradient);"></div>
-                        <div class="donut-hole"></div>
-                        <div class="donut-text">@FormatMoney(totalRevenue)</div>
-                    }
-                    else
-                    {
-                        <div class="empty-state" style="padding: var(--space-xl);">
-                            <div class="empty-state-icon"><i class="fa-solid fa-chart-pie"></i></div>
-                            <div class="empty-state-title">Chưa có dữ liệu</div>
-                            <div class="empty-state-sub">Số liệu thống kê sẽ hiển thị khi có đủ dữ liệu.</div>
-                        </div>
-                    }
-                </div>
-                <div class="donut-legend">
-                    @if (categoryData.Any())
-                    {
-                        foreach (var category in categoryData.Take(5))
-                        {
-                            var percentage = category.RevenueShare;
-                            var color = category.Color;
-
-                            <div class="legend-item">
-                                <div class="legend-color" style="background: @color;"></div>
-                                <div class="legend-text">@category.CategoryName</div>
-                                <div class="legend-value">@percentage.ToString("0.1")%</div>
-                            </div>
-
-                        }
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="dashboard-grid">
-        <div class="admin-panel">
-            <div class="panel-title">Low Stock Items</div>
-            <div class="warning-list">
-                @if (lowStockProducts.Any())
-                {
-                    foreach (var item in lowStockProducts)
-                    {
-                        <div class="warning-item">
-                            <div>
-                                <div class="item-name">@item.ProductName</div>
-                                <div class="item-meta">@item.Origin</div>
-                            </div>
-                            <div class="warning-count">@(item.Quantity ?? 0)</div>
-                        </div>
-                    }
-                }
-                else
-                {
-                    <div class="item-meta">Không có sản phẩm nào dưới 5 tồn kho.</div>
-                }
-            </div>
-        </div>
-    </div>
-</section>
+<div class="adm-grid-main-side">
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Doanh thu hôm nay theo giờ",
+        Icon = "chart-line",
+        Description = "Đến giờ hiện tại so với cùng khung giờ hôm qua · ghi nhận theo ngày xuất hóa đơn",
+        Actions = @<a class="adm-link-underline" href="@Url.Action("RevenueHierarchy", "Management", new { year = BusinessTime.Today.Year, quarter = (BusinessTime.Today.Month - 1) / 3 + 1, month = BusinessTime.Today.Month, day = BusinessTime.Today.Day })">Sổ doanh thu ngày</a>,
+        Body = chartBody,
+        Footer = $"Hôm qua cùng khung giờ (đến {currentHour:00}:00): {FormatMoney(revenueSummary.PreviousRevenue)}"
+    })
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "5 đơn mới nhất",
+        Icon = "receipt",
+        Actions = @<a class="adm-link-underline" href="@Url.Action("Orders", "Management")">Tất cả đơn hàng</a>,
+        Body = ordersBody,
+        FlushBody = true
+    })
+</div>
+</div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script>
-        (function () {
-            const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenuePoints.OrderBy(p => p.Label).Select(p => p.Label)));
-            const values = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenuePoints.OrderBy(p => p.Label).Select(p => p.Revenue)));
-            const canvas = document.getElementById('revenueBarChart');
-            if (!canvas || typeof Chart === 'undefined') {
-                console.error('Chart.js chưa được tải');
-                return;
-            }
-            new Chart(canvas.getContext('2d'), {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Doanh thu',
-                        data: values,
-                        backgroundColor: '#c9a961'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: 'rgba(45, 31, 20, 0.95)',
-                            borderColor: '#6b4f2e',
-                            borderWidth: 1,
-                            padding: 12,
-                            titleColor: '#f5e6c8',
-                            bodyColor: '#e8d9b8'
-                        }
+    @if (hasChartData)
+    {
+        <script>
+            (function () {
+                var canvas = document.getElementById('revenueChart');
+                if (!canvas || typeof Chart === 'undefined') return;
+                var data = @Html.Raw(chartJson);
+                var css = getComputedStyle(document.documentElement);
+                var accent = css.getPropertyValue('--adm-accent-strong').trim() || '#8A6224';
+                var muted = css.getPropertyValue('--adm-text-muted').trim() || '#8A7868';
+                var gridColor = css.getPropertyValue('--adm-border').trim() || '#E8DDCC';
+                var textMuted = css.getPropertyValue('--adm-text-muted').trim() || '#8A7868';
+                var fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+                // Khung giờ tương lai của hôm qua = null → Chart.js để hở (spanGaps:false).
+                var yesterdayData = data.yesterday.map(function (v, i) {
+                    return i <= data.currentHour ? v : null;
+                });
+
+                new Chart(canvas, {
+                    type: 'line',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: 'Hôm nay',
+                            data: data.today,
+                            borderColor: accent,
+                            backgroundColor: 'transparent',
+                            fill: false,
+                            tension: 0.3,
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            pointHoverRadius: 4
+                        }, {
+                            label: 'Hôm qua (cùng khung giờ)',
+                            data: yesterdayData,
+                            borderColor: muted,
+                            borderDash: [5, 4],
+                            fill: false,
+                            tension: 0.3,
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            pointHoverRadius: 4,
+                            spanGaps: false
+                        }]
                     },
-                    scales: {
-                        x: {
-                            ticks: { color: '#e8d9b5', font: { size: 11 } },
-                            grid: { display: false }
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: textMuted, font: { size: 11 }, boxWidth: 14, boxHeight: 2 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (item) {
+                                        if (item.parsed.y === null) return null;
+                                        return ' ' + item.dataset.label + ': ' + fmt.format(item.parsed.y) + 'đ';
+                                    }
+                                }
+                            }
                         },
-                        y: {
-                            beginAtZero: true,
-                            ticks: { color: '#e8d9b5', font: { size: 11 } },
-                            grid: { display: false }
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: textMuted, font: { size: 11 }, maxTicksLimit: 12 }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: gridColor },
+                                ticks: {
+                                    color: textMuted,
+                                    font: { size: 11 },
+                                    callback: function (v) { return fmt.format(v); }
+                                }
+                            }
                         }
                     }
-                }
-            });
-        })();
-    </script>
-    <script>
-        document.querySelectorAll('.management-nav a').forEach(function (link) {
-            link.addEventListener('click', function () {
-                document.querySelectorAll('.management-nav a').forEach(function (item) {
-                    item.classList.remove('active');
                 });
-                link.classList.add('active');
-            });
-        });
-    </script>
+            })();
+        </script>
+    }
     <script>
         window.operationalAlertsConfig = {
             feedUrl: '@Url.Action("Feed", "OperationalAlerts")',

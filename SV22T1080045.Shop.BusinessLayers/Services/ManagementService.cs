@@ -76,7 +76,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (voucher == null)
                 return new VoucherDeleteResult { Message = "Không tìm thấy mã giảm giá." };
 
-            // Soft delete - just mark as deleted
+            // Xóa mềm — chỉ đánh dấu đã xóa
             voucher.IsDeleted = true;
             if (!_managementDAL.SetVoucherDeleted(voucher.Id, true))
                 return new VoucherDeleteResult { Message = "Không thể xóa mã giảm giá." };
@@ -94,6 +94,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
         public (List<ManagementOrderData> Orders, int TotalCount) ListOrdersPaginated(int page, int pageSize, int? status = null) =>
             _managementDAL.ListOrdersPaginated(page, pageSize, status);
+
+        public int CountOrdersCreatedOn(DateTime date) => _managementDAL.CountOrdersCreatedOn(date);
 
         public List<CustomerManagementData> ListCustomers() => _managementDAL.ListCustomers();
 

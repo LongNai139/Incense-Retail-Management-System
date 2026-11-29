@@ -113,7 +113,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                                   ? item.Customer.Phone
                                   : (!string.IsNullOrWhiteSpace(item.Order.ShippingPhone) ? item.Order.ShippingPhone : ""),
                               ShippingAddress = item.Order.ShippingAddress,
-                              IsGuest = item.Customer == null || item.Order.CustomerId <= 0
+                              IsGuest = item.Order.PartnerId == null && (item.Customer == null || item.Order.CustomerId <= 0)
                           }).ToList();
 
             var orderIds = orders.Select(o => o.Id).ToArray();

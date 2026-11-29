@@ -1,0 +1,170 @@
+@{
+    Layout = "_AdminLayout";
+}
+
+@model List<SV22T1080045.Shop.DomainModels.RevenueTarget>
+@using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.DomainModels
+
+@{
+    ViewData["Title"] = "Mục tiêu doanh thu";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var currentYear = DateTime.Today.Year;
+
+    string PeriodLabel(RevenueTarget t) => t.PeriodType switch
+    {
+        RevenueTargetPeriodTypes.Month => $"Tháng {t.Period:00}/{t.Year}",
+        RevenueTargetPeriodTypes.Quarter => $"Quý {t.Period}/{t.Year}",
+        _ => $"Năm {t.Year}"
+    };
+    string TypeLabel(RevenueTarget t) => t.PeriodType switch
+    {
+        RevenueTargetPeriodTypes.Month => "Tháng",
+        RevenueTargetPeriodTypes.Quarter => "Quý",
+        _ => "Năm"
+    };
+}
+
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Báo cáo doanh thu",
+    Title = "Mục tiêu doanh thu KPI",
+    Description = "Nhập mục tiêu doanh thu theo tháng, quý hoặc năm. Tỷ lệ hoàn thành được tính tự động trên trang báo cáo tổng hợp."
+})
+
+<div class="adm-stack">
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    Title = "Thêm / cập nhật mục tiêu",
+    Icon = "target",
+    Body = @<form method="post" action="@Url.Action("SaveRevenueTarget", "Management")" class="adm-form-grid">
+        @Html.AntiForgeryToken()
+        <div class="adm-field">
+            <label class="adm-label" for="rt-type">Loại kỳ</label>
+            <select class="adm-select" id="rt-type" name="periodType" data-rt-type>
+                <option value="@RevenueTargetPeriodTypes.Month">Tháng</option>
+                <option value="@RevenueTargetPeriodTypes.Quarter">Quý</option>
+                <option value="@RevenueTargetPeriodTypes.Year">Năm</option>
+            </select>
+        </div>
+        <div class="adm-field">
+            <label class="adm-label" for="rt-year">Năm</label>
+            <input class="adm-input" id="rt-year" name="year" type="number" min="2000" max="2100" value="@currentYear" required />
+        </div>
+        <div class="adm-field" data-rt-period-wrap>
+            <label class="adm-label" for="rt-period">Kỳ trong năm</label>
+            <select class="adm-select" id="rt-period" name="period" data-rt-period></select>
+        </div>
+        <div class="adm-field">
+            <label class="adm-label" for="rt-amount">Mục tiêu (đ)</label>
+            <input class="adm-input" id="rt-amount" name="targetAmount" type="number" min="1" step="1" placeholder="Ví dụ: 5000000000" required />
+        </div>
+        <div class="adm-field adm-field-wide">
+            <label class="adm-label" for="rt-note">Ghi chú</label>
+            <input class="adm-input" id="rt-note" name="note" type="text" maxlength="500" placeholder="Tùy chọn" />
+        </div>
+        <div class="adm-field adm-field-wide">
+            <button class="adm-btn adm-btn-primary" type="submit">Lưu mục tiêu</button>
+            <span class="adm-form-hint">Cùng loại kỳ + năm + kỳ sẽ được cập nhật thay vì tạo trùng.</span>
+        </div>
+    </form>
+})
+})
+
+@await Html.PartialAsync("Admin/_Card", new AdminCardModel
+{
+    Title = "Danh sách mục tiêu",
+    Icon = "clipboard-list",
+    FlushBody = true,
+    Body = @<div class="adm-table-wrap">
+        @if (Model.Count == 0)
+        {
+            <div class="adm-card-body">@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+            {
+                Icon = "target",
+                Title = "Chưa có mục tiêu nào",
+                Message = "Nhập mục tiêu tháng/quý/năm ở form phía trên để biểu đồ doanh thu hiển thị đường mục tiêu và tỷ lệ hoàn thành."
+            })</div>
+        }
+        else
+        {
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Loại kỳ</th>
+                        <th>Kỳ</th>
+                        <th class="adm-num">Mục tiêu</th>
+                        <th>Ghi chú</th>
+                        <th>Ngày tạo</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model)
+                    {
+                        <tr>
+                            <td>@TypeLabel(t)</td>
+                            <td>@PeriodLabel(t)</td>
+                            <td class="adm-num">@t.TargetAmount.ToString("N0", culture)đ</td>
+                            <td>@(t.Note ?? "—")</td>
+                            <td>@t.CreatedTime.ToString("dd/MM/yyyy", culture)</td>
+                            <td class="adm-nowrap">
+                                <form method="post" action="@Url.Action("DeleteRevenueTarget", "Management")" class="js-delete-target" data-period="@PeriodLabel(t)">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@t.Id" />
+                                    <button class="adm-btn adm-btn-sm adm-btn-ghost" type="submit">Xóa</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+})
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var typeSelect = document.querySelector('[data-rt-type]');
+            var periodSelect = document.querySelector('[data-rt-period]');
+            var periodWrap = document.querySelector('[data-rt-period-wrap]');
+            if (!typeSelect || !periodSelect) return;
+
+            function renderPeriods() {
+                var type = typeSelect.value;
+                periodSelect.innerHTML = '';
+                if (type === '3') {
+                    periodWrap.style.display = 'none';
+                    var hidden = document.createElement('option');
+                    hidden.value = '0';
+                    hidden.textContent = '—';
+                    periodSelect.appendChild(hidden);
+                    return;
+                }
+                periodWrap.style.display = '';
+                var max = type === '1' ? 12 : 4;
+                var label = type === '1' ? 'Tháng ' : 'Quý ';
+                for (var i = 1; i <= max; i++) {
+                    var opt = document.createElement('option');
+                    opt.value = i;
+                    opt.textContent = label + (type === '1' ? String(i).padStart(2, '0') : i);
+                    periodSelect.appendChild(opt);
+                }
+            }
+            typeSelect.addEventListener('change', renderPeriods);
+            renderPeriods();
+
+            document.querySelectorAll('.js-delete-target').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var period = form.getAttribute('data-period') || '';
+                    adminConfirm('Xóa mục tiêu ' + period + '?', { title: 'Xóa mục tiêu', confirmText: 'Xóa' })
+                        .then(function (ok) { if (ok) form.submit(); });
+                });
+            });
+        })();
+    </script>
+}

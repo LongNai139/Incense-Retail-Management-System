@@ -17,7 +17,7 @@
     var o = Model.Order;
     string Money(decimal value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
     string StatusText(int s) => OrderStatusLabels.GetStatusText(s);
-    string PaymentMethodText(int m) => m switch { OrderPaymentMethods.Cod => "COD", OrderPaymentMethods.VnPay => "VNPay", OrderPaymentMethods.QrTransfer => "Chuyển khoản", _ => $"PP{m}" };
+    string PaymentMethodText(int m) => m switch { OrderPaymentMethods.Cod => "COD", OrderPaymentMethods.VnPay => "VNPay", OrderPaymentMethods.QrTransfer => "Chuyển khoản", OrderPaymentMethods.Partner => "Đối tác", _ => $"PP{m}" };
     string PaymentStatusText(int s) => s switch { OrderPaymentStatuses.Unpaid => "Chưa thu", OrderPaymentStatuses.Paid => "Đã thanh toán", OrderPaymentStatuses.Failed => "Thất bại", OrderPaymentStatuses.PartiallyPaid => "Thu một phần", OrderPaymentStatuses.PendingVerification => "Chờ xác minh", _ => $"TT{s}" };
     string ActionText(string a) => a switch { LegacyOrderAuditActions.StatusChange => "Đổi trạng thái", LegacyOrderAuditActions.Cancel => "Hủy đơn", LegacyOrderAuditActions.FlagReview => "Đánh dấu đối soát", _ => a };
 

@@ -37,6 +37,30 @@ namespace SV22T1080045.Shop.DataLayers
         public DbSet<ProductReview> ProductReviews { get; set; }
         public DbSet<OrderActionLog> OrderActionLogs { get; set; }
         public DbSet<LoginTicket> LoginTickets { get; set; }
+        public DbSet<RevenueTarget> RevenueTargets { get; set; }
+        public DbSet<RevenueLedgerNote> RevenueLedgerNotes { get; set; }
+
+        // Dữ liệu gốc Partner (Phase 1A)
+        public DbSet<Partner> Partners { get; set; }
+        public DbSet<PartnerPrice> PartnerPrices { get; set; }
+        public DbSet<PartnerAuditLog> PartnerAuditLogs { get; set; }
+        public DbSet<PartnerInvoice> PartnerInvoices { get; set; }
+        public DbSet<PartnerInvoiceDetail> PartnerInvoiceDetails { get; set; }
+        public DbSet<PartnerPayment> PartnerPayments { get; set; }
+        public DbSet<PartnerPaymentAllocation> PartnerPaymentAllocations { get; set; }
+        public DbSet<PartnerAdvanceLot> PartnerAdvanceLots { get; set; }
+        public DbSet<PartnerAdvanceTransaction> PartnerAdvanceTransactions { get; set; }
+        public DbSet<PartnerDebtEntry> PartnerDebtEntries { get; set; }
+        public DbSet<PartnerReturn> PartnerReturns { get; set; }
+        public DbSet<PartnerReturnLine> PartnerReturnLines { get; set; }
+        public DbSet<PartnerRefundRequest> PartnerRefundRequests { get; set; }
+        public DbSet<PartnerRefundSource> PartnerRefundSources { get; set; }
+        public DbSet<PartnerRefundExecution> PartnerRefundExecutions { get; set; }
+        public DbSet<PartnerBankImportBatch> PartnerBankImportBatches { get; set; }
+        public DbSet<PartnerBankTransaction> PartnerBankTransactions { get; set; }
+        public DbSet<PartnerEmailNotification> PartnerEmailNotifications { get; set; }
+        public DbSet<PartnerEmailNotificationAttempt> PartnerEmailNotificationAttempts { get; set; }
+
 
         public DbSet<Role> Roles { get; set; }
         public DbSet<Permission> Permissions { get; set; }
@@ -69,6 +93,14 @@ namespace SV22T1080045.Shop.DataLayers
             modelBuilder.Entity<Order>()
                 .HasIndex(o => new { o.Status, o.OrderDate })
                 .HasDatabaseName("IX_Orders_Status_OrderDate");
+            modelBuilder.Entity<Order>()
+                .HasIndex(o => o.PartnerId)
+                .HasDatabaseName("IX_Orders_PartnerId");
+            modelBuilder.Entity<Order>()
+                .HasOne(o => o.Partner)
+                .WithMany()
+                .HasForeignKey(o => o.PartnerId)
+                .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<OrderDetail>()
                 .HasIndex(od => od.OrderId)
                 .HasDatabaseName("IX_OrderDetails_OrderId");
@@ -77,6 +109,25 @@ namespace SV22T1080045.Shop.DataLayers
             modelBuilder.Entity<Product>().Property(p => p.DiscountPercent).HasColumnType("decimal(5,2)");
             modelBuilder.Entity<Product>().Property(p => p.OriginalPrice).HasColumnType("decimal(18,2)");
             modelBuilder.Entity<Product>().Property(p => p.PriceAfterDiscount).HasColumnType("decimal(18,2)");
+
+            modelBuilder.Entity<RevenueTarget>(e =>
+            {
+                e.Property(t => t.TargetAmount).HasColumnType("decimal(18,2)");
+                e.Property(t => t.Note).HasMaxLength(500);
+                e.HasIndex(t => new { t.PeriodType, t.Year, t.Period })
+                    .IsUnique()
+                    .HasDatabaseName("UX_RevenueTargets_Period")
+                    .HasFilter("[IsDeleted] = 0");
+            });
+
+            modelBuilder.Entity<RevenueLedgerNote>(e =>
+            {
+                e.Property(n => n.Note).HasMaxLength(500);
+                e.HasIndex(n => n.NoteDate)
+                    .IsUnique()
+                    .HasDatabaseName("UX_RevenueLedgerNotes_Date")
+                    .HasFilter("[IsDeleted] = 0");
+            });
 
             modelBuilder.Entity<ProductInventory>(e =>
             {
@@ -522,6 +573,381 @@ namespace SV22T1080045.Shop.DataLayers
             // Cập nhật Customer để hỗ trợ các FK mới
             modelBuilder.Entity<Customer>()
                 .HasIndex(x => x.RoleId);
+
+            // ============================================================================
+            // Dữ liệu gốc Partner — Thiết kế kỹ thuật §3.1, §3.2, §3.11
+            // ============================================================================
+            modelBuilder.Entity<Partner>(e =>
+            {
+                e.ToTable("Partners");
+                e.Property(x => x.PartnerCode).HasMaxLength(20).IsRequired();
+                e.Property(x => x.CompanyName).HasMaxLength(200).IsRequired();
+                e.Property(x => x.TaxCode).HasMaxLength(20);
+                e.Property(x => x.ContactName).HasMaxLength(100);
+                e.Property(x => x.Phone).HasMaxLength(20);
+                e.Property(x => x.Email).HasMaxLength(200);
+                e.Property(x => x.Address).HasMaxLength(500);
+                e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+                e.Property(x => x.CreditLimit).HasPrecision(18, 2);
+                e.Property(x => x.DefaultPaymentArrangement).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Notes).HasMaxLength(1000);
+
+                e.HasIndex(x => x.PartnerCode)
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")
+                    .HasDatabaseName("UX_Partners_PartnerCode");
+                e.HasIndex(x => x.TaxCode)
+                    .IsUnique()
+                    .HasFilter("[TaxCode] IS NOT NULL AND [IsDeleted] = 0")
+                    .HasDatabaseName("UX_Partners_TaxCode");
+                e.HasIndex(x => x.Phone);
+                e.HasIndex(x => x.Status);
+            });
+
+            modelBuilder.Entity<PartnerPrice>(e =>
+            {
+                e.ToTable("PartnerPrices");
+                e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+
+                e.HasIndex(x => new { x.ProductId, x.PartnerId, x.EffectiveFrom })
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")
+                    .HasDatabaseName("UX_PartnerPrices_Product_Partner_EffectiveFrom");
+                e.HasIndex(x => new { x.ProductId, x.PartnerId, x.EffectiveFrom, x.EffectiveTo })
+                    .HasDatabaseName("IX_PartnerPrices_Overlap");
+                e.HasIndex(x => x.PartnerId);
+
+                e.HasOne(x => x.Product)
+                    .WithMany()
+                    .HasForeignKey(x => x.ProductId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerAuditLog>(e =>
+            {
+                e.ToTable("PartnerAuditLogs");
+                e.Property(x => x.Action).HasMaxLength(50).IsRequired();
+                e.Property(x => x.EntityType).HasMaxLength(50).IsRequired();
+                e.Property(x => x.Reason).HasMaxLength(500);
+                e.Property(x => x.Result).HasMaxLength(20).IsRequired();
+                e.Property(x => x.BeforeData).HasColumnType("nvarchar(max)");
+                e.Property(x => x.AfterData).HasColumnType("nvarchar(max)");
+
+                e.HasIndex(x => new { x.PartnerId, x.CreatedTime })
+                    .HasDatabaseName("IX_PartnerAuditLogs_Partner_Time");
+                e.HasIndex(x => new { x.EntityType, x.EntityId })
+                    .HasDatabaseName("IX_PartnerAuditLogs_Entity");
+                e.HasIndex(x => new { x.Action, x.CreatedTime })
+                    .HasDatabaseName("IX_PartnerAuditLogs_Action_Time");
+            });
+
+            // Tài chính Partner — Phase 3: hóa đơn, thanh toán, sổ công nợ append-only
+            modelBuilder.Entity<PartnerInvoice>(e =>
+            {
+                e.ToTable("PartnerInvoices");
+                e.Property(x => x.InvoiceCode).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Note).HasMaxLength(500);
+                e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+                e.Property(x => x.TotalAmount).HasPrecision(18, 2);
+
+                e.HasIndex(x => x.InvoiceCode)
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")
+                    .HasDatabaseName("UX_PartnerInvoices_InvoiceCode");
+                e.HasIndex(x => x.OrderId)
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0 AND [Status] <> -1")
+                    .HasDatabaseName("UX_PartnerInvoices_OrderId");
+                e.HasIndex(x => x.IdempotencyKey)
+                    .IsUnique()
+                    .HasFilter("[IdempotencyKey] IS NOT NULL")
+                    .HasDatabaseName("UX_PartnerInvoices_IdempotencyKey");
+                e.HasIndex(x => new { x.PartnerId, x.Status, x.InvoiceDate })
+                    .HasDatabaseName("IX_PartnerInvoices_Partner_Status_Date");
+
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerInvoiceDetail>(e =>
+            {
+                e.ToTable("PartnerInvoiceDetails");
+                e.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+                e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+                e.Property(x => x.LineTotal).HasPrecision(18, 2);
+
+                e.HasIndex(x => x.InvoiceId).HasDatabaseName("IX_PartnerInvoiceDetails_InvoiceId");
+                e.HasOne(x => x.Invoice).WithMany(i => i.Details).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PartnerPayment>(e =>
+            {
+                e.ToTable("PartnerPayments");
+                e.Property(x => x.PaymentCode).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.ReferenceNo).HasMaxLength(100);
+                e.Property(x => x.StatusReason).HasMaxLength(500);
+                e.Property(x => x.Note).HasMaxLength(500);
+                e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+                // Phase 4: dữ liệu cũ (Phase 3) mặc định Confirmed
+                e.Property(x => x.Status).HasDefaultValue(PartnerReceiptStatuses.Confirmed);
+
+                e.HasIndex(x => x.PaymentCode)
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")
+                    .HasDatabaseName("UX_PartnerPayments_PaymentCode");
+                e.HasIndex(x => x.IdempotencyKey)
+                    .IsUnique()
+                    .HasFilter("[IdempotencyKey] IS NOT NULL")
+                    .HasDatabaseName("UX_PartnerPayments_IdempotencyKey");
+                e.HasIndex(x => new { x.PartnerId, x.PaidAt })
+                    .HasDatabaseName("IX_PartnerPayments_Partner_PaidAt");
+                e.HasIndex(x => new { x.PartnerId, x.Status })
+                    .HasDatabaseName("IX_PartnerPayments_Partner_Status");
+
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerPaymentAllocation>(e =>
+            {
+                e.ToTable("PartnerPaymentAllocations");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.ReversalReason).HasMaxLength(500);
+
+                e.HasIndex(x => x.PaymentId).HasDatabaseName("IX_PartnerPaymentAllocations_PaymentId");
+                e.HasIndex(x => x.InvoiceId).HasDatabaseName("IX_PartnerPaymentAllocations_InvoiceId");
+                e.HasIndex(x => new { x.PaymentId, x.InvoiceId })
+                    .HasDatabaseName("IX_PartnerPaymentAllocations_Payment_Invoice");
+
+                e.HasOne(x => x.Payment).WithMany(p => p.Allocations)
+                    .HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Invoice).WithMany()
+                    .HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerAdvanceLot>(e =>
+            {
+                e.ToTable("PartnerAdvanceLots");
+                e.Property(x => x.OriginalAmount).HasPrecision(18, 2);
+                e.Property(x => x.ReversalReason).HasMaxLength(500);
+                e.Property(x => x.SourceType).HasDefaultValue(PartnerCreditSources.Advance);
+
+                e.HasIndex(x => x.PaymentId).HasDatabaseName("IX_PartnerAdvanceLots_PaymentId");
+                e.HasIndex(x => new { x.PartnerId, x.SourceType, x.CreatedTime })
+                    .HasDatabaseName("IX_PartnerAdvanceLots_Partner_Source_Time");
+
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Payment).WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerAdvanceTransaction>(e =>
+            {
+                e.ToTable("PartnerAdvanceTransactions");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.Reason).HasMaxLength(500);
+                e.Property(x => x.SourceType).HasDefaultValue(PartnerCreditSources.Advance);
+
+                e.HasIndex(x => x.LotId).HasDatabaseName("IX_PartnerAdvanceTransactions_LotId");
+                e.HasIndex(x => new { x.PartnerId, x.CreatedTime })
+                    .HasDatabaseName("IX_PartnerAdvanceTransactions_Partner_Time");
+                e.HasIndex(x => x.InvoiceId).HasDatabaseName("IX_PartnerAdvanceTransactions_InvoiceId");
+                e.HasIndex(x => x.RelatedTxnId).HasDatabaseName("IX_PartnerAdvanceTransactions_RelatedTxn");
+
+                e.HasOne(x => x.Lot).WithMany().HasForeignKey(x => x.LotId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerDebtEntry>(e =>
+            {
+                e.ToTable("PartnerDebtEntries");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.ReferenceType).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Reason).HasMaxLength(500);
+                e.Property(x => x.IdempotencyKey).HasMaxLength(100);
+
+                // Append-only: không duy nhất trên IdempotencyKey NULL trùng nhau —
+                // filtered duy nhất chỉ chặn key trùng khi cùng có giá trị.
+                e.HasIndex(x => x.IdempotencyKey)
+                    .IsUnique()
+                    .HasFilter("[IdempotencyKey] IS NOT NULL")
+                    .HasDatabaseName("UX_PartnerDebtEntries_IdempotencyKey");
+                e.HasIndex(x => new { x.PartnerId, x.CreatedTime })
+                    .HasDatabaseName("IX_PartnerDebtEntries_Partner_Time");
+                e.HasIndex(x => new { x.ReferenceType, x.ReferenceId })
+                    .HasDatabaseName("IX_PartnerDebtEntries_Reference");
+                e.HasIndex(x => x.RelatedEntryId)
+                    .HasDatabaseName("IX_PartnerDebtEntries_RelatedEntry");
+
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerReturn>(e =>
+            {
+                e.ToTable("PartnerReturns");
+                e.Property(x => x.ReturnCode).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+                e.Property(x => x.FinanceNote).HasMaxLength(500);
+                e.Property(x => x.UpdatedTime);
+
+                e.HasIndex(x => x.ReturnCode).IsUnique();
+                e.HasIndex(x => new { x.PartnerId, x.Status })
+                    .HasDatabaseName("IX_PartnerReturns_Partner_Status");
+                e.HasIndex(x => x.OrderId)
+                    .HasDatabaseName("IX_PartnerReturns_OrderId");
+                e.HasIndex(x => x.PartnerInvoiceId)
+                    .HasDatabaseName("IX_PartnerReturns_InvoiceId");
+
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.PartnerInvoice).WithMany().HasForeignKey(x => x.PartnerInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerReturnLine>(e =>
+            {
+                e.ToTable("PartnerReturnLines");
+                e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+                e.Property(x => x.CreditAmount).HasPrecision(18, 2);
+
+                e.HasIndex(x => x.OrderDetailId)
+                    .HasDatabaseName("IX_PartnerReturnLines_OrderDetailId");
+                e.HasIndex(x => x.PartnerReturnId)
+                    .HasDatabaseName("IX_PartnerReturnLines_PartnerReturnId");
+
+                e.HasOne(x => x.PartnerReturn).WithMany(r => r.Lines)
+                    .HasForeignKey(x => x.PartnerReturnId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.OrderDetail).WithMany().HasForeignKey(x => x.OrderDetailId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerRefundRequest>(e =>
+            {
+                e.ToTable("PartnerRefundRequests");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.Reason).HasMaxLength(500);
+
+                e.HasIndex(x => x.PartnerReturnId)
+                    .HasDatabaseName("IX_PartnerRefundRequests_PartnerReturnId");
+                e.HasIndex(x => x.PartnerId)
+                    .HasDatabaseName("IX_PartnerRefundRequests_PartnerId");
+
+                e.HasOne(x => x.PartnerReturn).WithMany().HasForeignKey(x => x.PartnerReturnId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerRefundSource>(e =>
+            {
+                e.ToTable("PartnerRefundSources");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+
+                e.HasIndex(x => x.RefundRequestId)
+                    .HasDatabaseName("IX_PartnerRefundSources_RefundRequestId");
+                e.HasIndex(x => x.PaymentId)
+                    .HasDatabaseName("IX_PartnerRefundSources_PaymentId");
+
+                e.HasOne(x => x.RefundRequest).WithMany(r => r.Sources)
+                    .HasForeignKey(x => x.RefundRequestId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Payment).WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerRefundExecution>(e =>
+            {
+                e.ToTable("PartnerRefundExecutions");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.ReferenceNo).HasMaxLength(100);
+                e.Property(x => x.Note).HasMaxLength(500);
+
+                e.HasIndex(x => x.RefundRequestId)
+                    .HasDatabaseName("IX_PartnerRefundExecutions_RefundRequestId");
+
+                e.HasOne(x => x.RefundRequest).WithMany(r => r.Executions)
+                    .HasForeignKey(x => x.RefundRequestId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // ============================================================================
+            // Đối soát ngân hàng Partner (Phase 7)
+            // ============================================================================
+            modelBuilder.Entity<PartnerBankImportBatch>(e =>
+            {
+                e.ToTable("PartnerBankImportBatches");
+                e.Property(x => x.FileName).HasMaxLength(260).IsRequired();
+                e.Property(x => x.AccountIdentifier).HasMaxLength(100).IsRequired();
+                e.HasIndex(x => x.AccountIdentifier)
+                    .HasDatabaseName("IX_PartnerBankImportBatches_Account");
+            });
+
+            modelBuilder.Entity<PartnerBankTransaction>(e =>
+            {
+                e.ToTable("PartnerBankTransactions");
+                e.Property(x => x.Amount).HasPrecision(18, 2);
+                e.Property(x => x.AccountIdentifier).HasMaxLength(100).IsRequired();
+                e.Property(x => x.BankReference).HasMaxLength(100);
+                e.Property(x => x.Description).HasMaxLength(1000);
+                e.Property(x => x.Counterparty).HasMaxLength(500);
+                e.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired();
+                e.Property(x => x.MatchMethod).HasMaxLength(30);
+                e.Property(x => x.MatchReason).HasMaxLength(500);
+                e.Property(x => x.RejectionReason).HasMaxLength(500);
+
+                // Chống import trùng: cùng tài khoản + cùng fingerprint chỉ một bản ghi.
+                e.HasIndex(x => new { x.AccountIdentifier, x.Fingerprint })
+                    .IsUnique()
+                    .HasDatabaseName("UX_PartnerBankTransactions_Account_Fingerprint");
+                e.HasIndex(x => x.Status)
+                    .HasDatabaseName("IX_PartnerBankTransactions_Status");
+                e.HasIndex(x => x.TransactionDate)
+                    .HasDatabaseName("IX_PartnerBankTransactions_TransactionDate");
+                e.HasIndex(x => x.PartnerPaymentId)
+                    .HasDatabaseName("IX_PartnerBankTransactions_PartnerPaymentId");
+                e.HasIndex(x => x.ImportBatchId)
+                    .HasDatabaseName("IX_PartnerBankTransactions_ImportBatchId");
+
+                e.HasOne(x => x.ImportBatch).WithMany().HasForeignKey(x => x.ImportBatchId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.PartnerPayment).WithMany().HasForeignKey(x => x.PartnerPaymentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // ============================================================================
+            // Email thông báo Partner (Phase 8 — outbox)
+            // ============================================================================
+            modelBuilder.Entity<PartnerEmailNotification>(e =>
+            {
+                e.ToTable("PartnerEmailNotifications");
+                e.Property(x => x.EventType).HasMaxLength(50).IsRequired();
+                e.Property(x => x.EntityType).HasMaxLength(50).IsRequired();
+                e.Property(x => x.IdempotencyKey).HasMaxLength(120).IsRequired();
+                e.Property(x => x.RecipientEmail).HasMaxLength(256);
+                e.Property(x => x.Subject).HasMaxLength(500).IsRequired();
+                e.Property(x => x.LastError).HasMaxLength(500);
+
+                // Chống tạo notification trùng cho cùng một sự kiện nghiệp vụ.
+                e.HasIndex(x => x.IdempotencyKey)
+                    .IsUnique()
+                    .HasDatabaseName("UX_PartnerEmailNotifications_IdempotencyKey");
+                e.HasIndex(x => new { x.Status, x.NextAttemptAt })
+                    .HasDatabaseName("IX_PartnerEmailNotifications_Status_NextAttempt");
+                e.HasIndex(x => x.PartnerId)
+                    .HasDatabaseName("IX_PartnerEmailNotifications_PartnerId");
+                e.HasIndex(x => x.EntityType)
+                    .HasDatabaseName("IX_PartnerEmailNotifications_EntityType");
+
+                e.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PartnerEmailNotificationAttempt>(e =>
+            {
+                e.ToTable("PartnerEmailNotificationAttempts");
+                e.Property(x => x.Error).HasMaxLength(500);
+
+                e.HasIndex(x => x.NotificationId)
+                    .HasDatabaseName("IX_PartnerEmailNotificationAttempts_NotificationId");
+
+                e.HasOne(x => x.Notification).WithMany(n => n.Attempts)
+                    .HasForeignKey(x => x.NotificationId).OnDelete(DeleteBehavior.Cascade);
+            });
 
             // ============================================================================
             // Phòng ban / DepartmentAssignment (G0 — Tổ chức)
