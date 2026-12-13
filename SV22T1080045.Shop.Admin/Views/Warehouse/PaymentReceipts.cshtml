@@ -145,6 +145,8 @@
         })
     }
 
+    <div class="adm-card">
+        <div class="adm-card-body">
     <form method="get" asp-action="PaymentReceipts" class="adm-filter-bar">
         <div class="adm-field">
             <label class="adm-label" for="rcFilterCustomer">Khách hàng</label>
@@ -161,6 +163,8 @@
             <a class="adm-btn adm-btn-ghost" asp-action="PaymentReceipts">Đặt lại</a>
         </div>
     </form>
+        </div>
+    </div>
 
     @await Html.PartialAsync("Admin/_Card", new AdminCardModel
     {
@@ -344,8 +348,64 @@
         var receiptCustomers = @Html.Raw(customersJson);
     </script>
     <script>
+        function createOption(value, text, selected) {
+            var option = document.createElement('option');
+            option.value = value;
+            option.textContent = text;
+            option.selected = !!selected;
+            return option;
+        }
+
+        function setPanelMessage(container, message) {
+            container.replaceChildren();
+            var messageBox = document.createElement('div');
+            messageBox.className = 'adm-text-muted';
+            messageBox.style.padding = '8px';
+            messageBox.textContent = message;
+            container.appendChild(messageBox);
+        }
+
+        function setTableMessage(body, message, colSpan) {
+            body.replaceChildren();
+            var row = document.createElement('tr');
+            var cell = document.createElement('td');
+            cell.colSpan = colSpan;
+            cell.textContent = message;
+            row.appendChild(cell);
+            body.appendChild(row);
+        }
+
+        function appendCell(row, text, className) {
+            var cell = document.createElement('td');
+            if (className) cell.className = className;
+            cell.textContent = text;
+            row.appendChild(cell);
+            return cell;
+        }
+
+        function createDataTable(headers, headerClasses) {
+            var table = document.createElement('table');
+            table.className = 'adm-table';
+
+            var thead = document.createElement('thead');
+            var headRow = document.createElement('tr');
+            headers.forEach(function (header, index) {
+                var th = document.createElement('th');
+                var className = headerClasses && headerClasses[index];
+                if (className) th.className = className;
+                th.textContent = header;
+                headRow.appendChild(th);
+            });
+            thead.appendChild(headRow);
+
+            var tbody = document.createElement('tbody');
+            table.appendChild(thead);
+            table.appendChild(tbody);
+            return { table: table, body: tbody };
+        }
+
         (function () {
-            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ'; }
             function newRequestKey() {
                 return 'RC-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
             }
@@ -370,21 +430,20 @@
 
             function renderCustomerOptions(keyword) {
                 var kw = (keyword || '').trim().toLowerCase();
-                var html = '<option value="">— Chọn khách hàng —</option>';
+                var selectedId = customerSelect.value;
+                customerSelect.replaceChildren(createOption('', '— Chọn khách hàng —', false));
                 receiptCustomers.forEach(function (c) {
                     if (!kw || c.text.toLowerCase().indexOf(kw) >= 0 || c.id.indexOf(kw) >= 0) {
-                        var selected = customerSelect.value === c.id ? ' selected' : '';
-                        html += '<option value="' + c.id + '"' + selected + '>' + c.text + '</option>';
+                        customerSelect.appendChild(createOption(c.id, c.text, c.id === selectedId));
                     }
                 });
-                customerSelect.innerHTML = html;
             }
             customerSearch.addEventListener('input', function () { renderCustomerOptions(customerSearch.value); });
 
             function loadOpenDebts(customerId) {
-                manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Đang tải...</div>';
+                setPanelMessage(manualList, 'Đang tải...');
                 if (!customerId) {
-                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Chọn khách hàng trước.</div>';
+                    setPanelMessage(manualList, 'Chọn khách hàng trước.');
                     manualHint.textContent = '';
                     return;
                 }
@@ -392,20 +451,35 @@
                     headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 }).then(function (r) { return r.json(); }).then(function (debts) {
                     if (!debts || debts.length === 0) {
-                        manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Khách hàng không có công nợ đang mở.</div>';
+                        setPanelMessage(manualList, 'Khách hàng không có công nợ đang mở.');
                         manualHint.textContent = '';
                         return;
                     }
-                    var html = '<table class="adm-table"><thead><tr><th>Khoản nợ</th><th>Hạn</th><th class="adm-num">Còn phải thu</th><th class="adm-num">Phân bổ (VND)</th></tr></thead><tbody>';
+                    var table = createDataTable(
+                        ['Khoản nợ', 'Hạn', 'Còn phải thu', 'Phân bổ (VND)'],
+                        ['', '', 'adm-num', 'adm-num']);
                     debts.forEach(function (d) {
-                        html += '<tr><td>' + d.orderCode + '</td><td>' + d.dueDate + '</td><td class="adm-num">' + fmtMoney(d.remaining) + '</td>' +
-                            '<td class="adm-num"><input class="adm-input alloc-amount" type="number" min="0" step="1" data-debt-id="' + d.debtId + '" data-remaining="' + d.remaining + '" placeholder="0" style="width:140px;" /></td></tr>';
+                        var row = document.createElement('tr');
+                        appendCell(row, d.orderCode);
+                        appendCell(row, d.dueDate);
+                        appendCell(row, fmtMoney(d.remaining), 'adm-num');
+                        var amountCell = appendCell(row, '', 'adm-num');
+                        var input = document.createElement('input');
+                        input.className = 'adm-input alloc-amount';
+                        input.type = 'number';
+                        input.min = '0';
+                        input.step = '1';
+                        input.setAttribute('data-debt-id', d.debtId);
+                        input.setAttribute('data-remaining', d.remaining);
+                        input.placeholder = '0';
+                        input.style.width = '140px';
+                        amountCell.appendChild(input);
+                        table.body.appendChild(row);
                     });
-                    html += '</tbody></table>';
-                    manualList.innerHTML = html;
+                    manualList.replaceChildren(table.table);
                     manualHint.textContent = 'Tổng phân bổ không vượt số tiền thực thu; phần dư là tiền ứng trước.';
                 }).catch(function () {
-                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Không tải được danh sách công nợ.</div>';
+                    setPanelMessage(manualList, 'Không tải được danh sách công nợ.');
                 });
             }
 
@@ -482,26 +556,34 @@
             if (!modal) return;
             var infoBox = document.getElementById('receiptDetailsInfo');
             var body = document.getElementById('receiptDetailsBody');
-            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ'; }
 
             document.querySelectorAll('[data-receipt-details]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     var id = btn.getAttribute('data-receipt-id');
-                    body.innerHTML = '<tr><td colspan="5">Đang tải...</td></tr>';
+                    setTableMessage(body, 'Đang tải...', 5);
                     modal.classList.add('active');
                     fetch('/Warehouse/ReceiptDetails?receiptId=' + encodeURIComponent(id), {
                         headers: { 'X-Requested-With': 'XMLHttpRequest' }
                     }).then(function (r) { return r.json(); }).then(function (d) {
                         infoBox.textContent = d.ReceiptCode + ' · ' + (d.CustomerName || '') + ' · Thực thu ' + fmtMoney(d.TotalAmount) + ' · ' + d.PaymentMethod + (d.Reference ? ' · Ref: ' + d.Reference : '') + ' · ' + (d.Status === 'Voided' ? 'Đã hủy' : 'Đang hiệu lực') +
                             (d.VoidedAt ? ' · Hủy lúc ' + d.VoidedAt + (d.VoidReason ? ' · Lý do: ' + d.VoidReason : '') : '');
-                        var html = '';
-                        (d.allocations || []).forEach(function (a) {
-                            html += '<tr><td>' + a.orderCode + '</td><td class="adm-num">' + fmtMoney(a.Amount) + '</td><td class="adm-num">' + fmtMoney(a.debtRemaining) + '</td>' +
-                                '<td>' + (a.Status === 'Reversed' ? 'Đã đảo' : 'Đang hiệu lực') + '</td><td class="adm-text-muted adm-text-xs">' + (a.AllocationKey || '') + '</td></tr>';
+                        if (!d.allocations || !d.allocations.length) {
+                            setTableMessage(body, 'Phiếu thu chưa phân bổ khoản nợ nào (tiền ứng trước).', 5);
+                            return;
+                        }
+                        body.replaceChildren();
+                        d.allocations.forEach(function (a) {
+                            var row = document.createElement('tr');
+                            appendCell(row, a.orderCode);
+                            appendCell(row, fmtMoney(a.Amount), 'adm-num');
+                            appendCell(row, fmtMoney(a.debtRemaining), 'adm-num');
+                            appendCell(row, a.Status === 'Reversed' ? 'Đã đảo' : 'Đang hiệu lực');
+                            appendCell(row, a.AllocationKey || '', 'adm-text-muted adm-text-xs');
+                            body.appendChild(row);
                         });
-                        body.innerHTML = html || '<tr><td colspan="5">Phiếu thu chưa phân bổ khoản nợ nào (tiền ứng trước).</td></tr>';
                     }).catch(function () {
-                        body.innerHTML = '<tr><td colspan="5">Không tải được chi tiết.</td></tr>';
+                        setTableMessage(body, 'Không tải được chi tiết.', 5);
                     });
                 });
             });
@@ -515,7 +597,7 @@
             var customerSelect = document.getElementById('crCustomerSelect');
             if (!customerSelect) return;
 
-            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ'; }
             function newKey() { return 'CR-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
 
             var creditForm = document.getElementById('creditForm');
@@ -547,9 +629,9 @@
             }
 
             function loadDebts(customerId) {
-                manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Đang tải...</div>';
+                setPanelMessage(manualList, 'Đang tải...');
                 if (!customerId) {
-                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Chọn khách hàng trước.</div>';
+                    setPanelMessage(manualList, 'Chọn khách hàng trước.');
                     manualHint.textContent = '';
                     return;
                 }
@@ -557,20 +639,35 @@
                     headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 }).then(function (r) { return r.json(); }).then(function (debts) {
                     if (!debts || debts.length === 0) {
-                        manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Khách hàng không có công nợ đang mở.</div>';
+                        setPanelMessage(manualList, 'Khách hàng không có công nợ đang mở.');
                         manualHint.textContent = '';
                         return;
                     }
-                    var html = '<table class="adm-table"><thead><tr><th>Khoản nợ</th><th>Hạn</th><th class="adm-num">Còn phải thu</th><th class="adm-num">Sử dụng (VND)</th></tr></thead><tbody>';
+                    var table = createDataTable(
+                        ['Khoản nợ', 'Hạn', 'Còn phải thu', 'Sử dụng (VND)'],
+                        ['', '', 'adm-num', 'adm-num']);
                     debts.forEach(function (d) {
-                        html += '<tr><td>' + d.orderCode + '</td><td>' + d.dueDate + '</td><td class="adm-num">' + fmtMoney(d.remaining) + '</td>' +
-                            '<td class="adm-num"><input class="adm-input cr-alloc-amount" type="number" min="0" step="1" data-debt-id="' + d.debtId + '" data-remaining="' + d.remaining + '" placeholder="0" style="width:140px;" /></td></tr>';
+                        var row = document.createElement('tr');
+                        appendCell(row, d.orderCode);
+                        appendCell(row, d.dueDate);
+                        appendCell(row, fmtMoney(d.remaining), 'adm-num');
+                        var amountCell = appendCell(row, '', 'adm-num');
+                        var input = document.createElement('input');
+                        input.className = 'adm-input cr-alloc-amount';
+                        input.type = 'number';
+                        input.min = '0';
+                        input.step = '1';
+                        input.setAttribute('data-debt-id', d.debtId);
+                        input.setAttribute('data-remaining', d.remaining);
+                        input.placeholder = '0';
+                        input.style.width = '140px';
+                        amountCell.appendChild(input);
+                        table.body.appendChild(row);
                     });
-                    html += '</tbody></table>';
-                    manualList.innerHTML = html;
+                    manualList.replaceChildren(table.table);
                     manualHint.textContent = 'Tổng phân bổ phải bằng số tiền sử dụng; không vượt số dư tín dụng và số dư từng khoản nợ.';
                 }).catch(function () {
-                    manualList.innerHTML = '<div class="adm-text-muted" style="padding:8px;">Không tải được danh sách công nợ.</div>';
+                    setPanelMessage(manualList, 'Không tải được danh sách công nợ.');
                 });
             }
 
@@ -656,29 +753,32 @@
             historyBtn.addEventListener('click', function () {
                 var customerId = customerSelect.value;
                 if (!customerId) return;
-                hBody.innerHTML = '<tr><td colspan="5">Đang tải...</td></tr>';
+                setTableMessage(hBody, 'Đang tải...', 5);
                 hModal.classList.add('active');
                 fetch('/Warehouse/CustomerCreditHistory?customerId=' + encodeURIComponent(customerId), {
                     headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 }).then(function (r) { return r.json(); }).then(function (d) {
                     var items = d.items || [];
                     if (!items.length) {
-                        hBody.innerHTML = '<tr><td colspan="5">Chưa có giao dịch tín dụng nào.</td></tr>';
+                        setTableMessage(hBody, 'Chưa có giao dịch tín dụng nào.', 5);
                         return;
                     }
-                    hBody.innerHTML = items.map(function (t) {
+                    hBody.replaceChildren();
+                    items.forEach(function (t) {
                         var isUsed = t.TransactionType === 'CreditUsed';
                         var delta = (isUsed ? '-' : (t.TransactionType === 'CreditAdjusted' && t.Amount < 0 ? '' : '+')) + fmtMoney(Math.abs(t.Amount));
                         var desc = t.Description || '';
                         if (t.Reference) desc += (desc ? ' · ' : '') + t.Reference;
-                        return '<tr><td>' + t.TransactionDate + '</td>' +
-                            '<td>' + (typeText[t.TransactionType] || t.TransactionType) + '</td>' +
-                            '<td class="adm-num">' + delta + '</td>' +
-                            '<td class="adm-num">' + fmtMoney(t.BalanceAfter) + '</td>' +
-                            '<td>' + desc + '</td></tr>';
-                    }).join('');
+                        var row = document.createElement('tr');
+                        appendCell(row, t.TransactionDate);
+                        appendCell(row, typeText[t.TransactionType] || t.TransactionType);
+                        appendCell(row, delta, 'adm-num');
+                        appendCell(row, fmtMoney(t.BalanceAfter), 'adm-num');
+                        appendCell(row, desc);
+                        hBody.appendChild(row);
+                    });
                 }).catch(function () {
-                    hBody.innerHTML = '<tr><td colspan="5">Không tải được lịch sử.</td></tr>';
+                    setTableMessage(hBody, 'Không tải được lịch sử.', 5);
                 });
             });
             function closeHistory() { hModal.classList.remove('active'); }
@@ -690,7 +790,7 @@
         (function () {
             var modal = document.getElementById('voidReceiptModal');
             if (!modal) return;
-            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN') + 'đ'; }
+            function fmtMoney(v) { return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ'; }
             function newKey() { return 'VD-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
 
             var infoBox = document.getElementById('voidReceiptInfo');

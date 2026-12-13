@@ -168,7 +168,7 @@
                             <span class="order-status-pill ${statusBadgeClass(order.status)}">${order.statusText}</span>
                         </div>
                         <div class="order-list-card-foot">
-                            <strong class="order-list-amount">${Number(order.total).toLocaleString('vi-VN')}đ</strong>
+                            <strong class="order-list-amount">${Number(order.total).toLocaleString('vi-VN', { maximumFractionDigits: 0 })}đ</strong>
                             <a href="${order.trackUrl}" class="commerce-btn primary">Theo dõi đơn</a>
                         </div>
                     </article>`;

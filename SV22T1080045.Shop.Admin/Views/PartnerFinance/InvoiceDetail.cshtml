@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var inv = (PartnerInvoice)ViewBag.Invoice;
     bool canConfirm = User.HasAnyPermission(PermissionConstants.ConfirmPartnerInvoice, PermissionConstants.ManageSystem);
     bool canManage = User.HasAnyPermission(PermissionConstants.ManagePartnerInvoice, PermissionConstants.ManageSystem);
@@ -85,13 +87,13 @@
                             <tr>
                                 <td>@d.ProductName</td>
                                 <td class="adm-num">@d.Quantity</td>
-                                <td class="adm-num">@d.UnitPrice.ToString("N0")đ</td>
-                                <td class="adm-num">@d.LineTotal.ToString("N0")đ</td>
+                                <td class="adm-num">@d.UnitPrice.ToString("N0", culture)đ</td>
+                                <td class="adm-num">@d.LineTotal.ToString("N0", culture)đ</td>
                             </tr>
                         }
                         <tr>
                             <td colspan="3" class="adm-num"><strong>Tổng cộng</strong></td>
-                            <td class="adm-num"><strong>@inv.TotalAmount.ToString("N0")đ</strong></td>
+                            <td class="adm-num"><strong>@inv.TotalAmount.ToString("N0", culture)đ</strong></td>
                         </tr>
                     </tbody>
                 </table>
@@ -107,12 +109,12 @@
         <div class="adm-card">
             <div class="adm-card-body">
                 <h3 class="adm-card-title">Tình trạng thanh toán</h3>
-                <p>Tổng tiền: <strong>@inv.TotalAmount.ToString("N0")đ</strong></p>
-                <p>Đã phân bổ (phiếu thu + ứng trước): <strong>@attributed.ToString("N0")đ</strong></p>
-                <p>Còn phải thu: <strong>@outstanding.ToString("N0")đ</strong></p>
+                <p>Tổng tiền: <strong>@inv.TotalAmount.ToString("N0", culture)đ</strong></p>
+                <p>Đã phân bổ (phiếu thu + ứng trước): <strong>@attributed.ToString("N0", culture)đ</strong></p>
+                <p>Còn phải thu: <strong>@outstanding.ToString("N0", culture)đ</strong></p>
                 @if (legacyUnattributed > 0)
                 {
-                    <p class="adm-muted">Lưu ý: đối tác có @legacyUnattributed.ToString("N0")đ thanh toán ghi nhận trực tiếp vào sổ công nợ (dữ liệu cũ, chưa gán hóa đơn). Số liệu trên chỉ phản ánh phần đã phân bổ theo hóa đơn — không suy đoán payment cũ thuộc hóa đơn nào.</p>
+                    <p class="adm-muted">Lưu ý: đối tác có @legacyUnattributed.ToString("N0", culture)đ thanh toán ghi nhận trực tiếp vào sổ công nợ (dữ liệu cũ, chưa gán hóa đơn). Số liệu trên chỉ phản ánh phần đã phân bổ theo hóa đơn — không suy đoán payment cũ thuộc hóa đơn nào.</p>
                 }
             </div>
         </div>

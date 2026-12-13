@@ -33,7 +33,7 @@
         var abs = Math.abs(v);
         if (abs >= 1e9) return (v / 1e9).toLocaleString(culture, { maximumFractionDigits: 2 }) + ' Tỷ';
         if (abs >= 1e6) return (v / 1e6).toLocaleString(culture, { maximumFractionDigits: 1 }) + ' Tr';
-        return Math.round(v).toLocaleString(culture) + 'đ';
+        return Math.round(v).toLocaleString(culture, { maximumFractionDigits: 0 }) + 'đ';
     }
     function pct1(v) { return v === null || v === undefined ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%'; }
 

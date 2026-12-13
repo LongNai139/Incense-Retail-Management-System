@@ -5,8 +5,10 @@
 @using SV22T1080045.Shop.Admin.Ui
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var partners = ViewBag.Partners as List<Partner> ?? new();
     var editing = ViewBag.EditingPartner as Partner;
     var auditLogs = ViewBag.AuditLogs as List<PartnerAuditLog>;
@@ -47,7 +49,7 @@
         </div>
     </div>
 
-    <div class="adm-grid-2">
+    <div class="adm-stack-sm">
         @if (User.HasAnyPermission(PermissionConstants.ManagePartner, PermissionConstants.ManageSystem))
         {
             @await Html.PartialAsync("Admin/_Card", new AdminCardModel
@@ -93,7 +95,7 @@
                     <div class="adm-field">
                         <label class="adm-label" for="creditLimit">Hạn mức công nợ (để trống = không giới hạn)</label>
                         <input type="number" id="creditLimit" name="request.CreditLimit" class="adm-input" min="0" step="1000"
-                               value="@editing?.CreditLimit?.ToString("0")" placeholder="VD: 50000000" />
+                               value="@editing?.CreditLimit?.ToString("0.##", CultureInfo.InvariantCulture)" placeholder="VD: 50000000" />
                     </div>
                     <div class="adm-field">
                         <label class="adm-label" for="paymentTermDays">Số ngày thanh toán (trống = mặc định)</label>
@@ -172,7 +174,7 @@
                                 <td>@p.CompanyName</td>
                                 <td>@(p.TaxCode ?? "—")</td>
                                 <td>@(p.ContactName ?? p.Phone ?? "—")</td>
-                                <td class="adm-num">@(p.CreditLimit.HasValue ? p.CreditLimit.Value.ToString("N0") + "đ" : "Không giới hạn")</td>
+                                <td class="adm-num">@(p.CreditLimit.HasValue ? p.CreditLimit.Value.ToString("N0", culture) + "đ" : "Không giới hạn")</td>
                                 <td>@p.DefaultPaymentArrangement</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", badge)</td>
                                 <td>

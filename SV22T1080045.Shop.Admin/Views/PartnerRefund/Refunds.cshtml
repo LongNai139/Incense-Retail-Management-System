@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var refunds = (List<PartnerRefundRequest>)ViewBag.Refunds;
     var partners = (List<Partner>)ViewBag.Partners;
     int? partnerId = ViewBag.PartnerId;
@@ -100,7 +102,7 @@
                                 <td class="adm-num">@r.Id</td>
                                 <td>@r.Partner?.PartnerCode — @r.Partner?.CompanyName</td>
                                 <td class="adm-num">@(r.PartnerReturn?.ReturnCode ?? $"#{r.PartnerReturnId}")</td>
-                                <td class="adm-num">@r.Amount.ToString("N0")đ</td>
+                                <td class="adm-num">@r.Amount.ToString("N0", culture)đ</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(StatusLabel(r.Status), StatusBadge(r.Status)))</td>
                                 <td>@r.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td><a asp-action="RefundDetail" asp-route-id="@r.Id" class="adm-link-underline">Chi tiết</a></td>

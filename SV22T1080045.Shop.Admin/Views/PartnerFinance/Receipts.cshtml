@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var receipts = (List<PartnerPayment>)ViewBag.Receipts;
     var partners = (List<Partner>)ViewBag.Partners;
     int? partnerId = ViewBag.PartnerId;
@@ -117,7 +119,7 @@
                                 <td>@p.PaidAt.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>@MethodLabel(p.PaymentMethod)</td>
                                 <td>@(p.ReferenceNo ?? "—")</td>
-                                <td class="adm-num">@p.Amount.ToString("N0")đ</td>
+                                <td class="adm-num">@p.Amount.ToString("N0", culture)đ</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(StatusLabel(p.Status), StatusBadge(p.Status)))</td>
                                 <td><a asp-action="ReceiptDetail" asp-route-id="@p.Id" class="adm-link-underline">Chi tiết</a></td>
                             </tr>

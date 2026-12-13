@@ -5,7 +5,10 @@
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string M(decimal v) => v.ToString("N0", culture) + "đ";
     var partners = (List<Partner>)ViewBag.Partners;
     int? selectedPartnerId = ViewBag.SelectedPartnerId;
     var summaries = (List<PartnerAdvanceSummary>)ViewBag.Summaries;
@@ -85,8 +88,8 @@
                             {
                                 <tr>
                                     <td>@s.PartnerCode — @s.CompanyName</td>
-                                    <td class="adm-num">@s.Available.ToString("N0")đ</td>
-                                    <td class="adm-num">@s.Used.ToString("N0")đ</td>
+                                    <td class="adm-num">@s.Available.ToString("N0", culture)đ</td>
+                                    <td class="adm-num">@s.Used.ToString("N0", culture)đ</td>
                                     <td class="adm-num">@s.LotCount</td>
                                     <td><a asp-action="Advance" asp-route-partnerId="@s.PartnerId" class="adm-link-underline">Chi tiết</a></td>
                                 </tr>
@@ -103,14 +106,13 @@
         <div class="adm-card">
             <div class="adm-card-body">
                 <p><strong>@partner?.PartnerCode — @partner?.CompanyName</strong></p>
-                <p>Số dư khả dụng: <strong>@(summary?.Available.ToString("N0") ?? "0")đ</strong> · Đã sử dụng: @(summary?.Used.ToString("N0") ?? "0")đ</p>
+                <p>Số dư khả dụng: <strong>@(summary?.Available.ToString("N0", culture) ?? "0")đ</strong> · Đã sử dụng: @(summary?.Used.ToString("N0", culture) ?? "0")đ</p>
             </div>
         </div>
 
         @if (canUse && invoices.Count > 0)
         {
-            <div class="adm-card">
-                @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
                 {
                     Title = "Dùng ứng trước trả hóa đơn",
                     Description = "Chọn hóa đơn còn số dư phải thu; hệ thống trừ lot cũ nhất trước (FIFO).",
@@ -123,7 +125,7 @@
                             <select id="uaInvoiceId" name="invoiceId" class="adm-select" required>
                                 @foreach (var inv in invoices)
                                 {
-                                    <option value="@inv.InvoiceId">@inv.InvoiceCode — còn @inv.Outstanding.ToString("N0")đ</option>
+                                    <option value="@inv.InvoiceId">@inv.InvoiceCode — còn @inv.Outstanding.ToString("N0", culture)đ</option>
                                 }
                             </select>
                         </div>
@@ -136,7 +138,6 @@
                         </div>
                     </form>
                 })
-            </div>
         }
 
         <div class="adm-card">
@@ -163,7 +164,7 @@
                                 <tr>
                                     <td class="adm-num">#@l.Id</td>
                                     <td class="adm-num">@(l.Payment != null ? l.Payment.PaymentCode : $"#{l.PaymentId}")</td>
-                                    <td class="adm-num">@l.OriginalAmount.ToString("N0")đ</td>
+                                    <td class="adm-num">@l.OriginalAmount.ToString("N0", culture)đ</td>
                                     <td>@l.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
                                     <td>@(l.ReversedAt != null
                                         ? await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Đã đảo", "neutral"))
@@ -217,7 +218,7 @@
                                 <tr>
                                     <td>@t.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
                                     <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(TxnLabel(t.TxnType), TxnBadge(t.TxnType)))</td>
-                                    <td class="adm-num">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0")đ</td>
+                                    <td class="adm-num">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0", culture)đ</td>
                                     <td class="adm-num">@(t.InvoiceId.HasValue ? $"#{t.InvoiceId}" : "—")</td>
                                     <td>@(t.Reason ?? "—")</td>
                                     <td>@t.ActorId</td>
@@ -225,7 +226,7 @@
                                         @if (isDebitReversible)
                                         {
                                             <form asp-action="ReverseAdvanceUsage" method="post" class="adm-inline-form"
-                                                  data-adm-confirm="Đảo giao dịch dùng ứng trước @((-t.Amount).ToString("N0"))đ? Tiền hoàn về lot và nợ hóa đơn được phục hồi.">
+                                                  data-adm-confirm="Đảo giao dịch dùng ứng trước @M(-t.Amount)? Tiền hoàn về lot và nợ hóa đơn được phục hồi.">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="txnId" value="@t.Id" />
                                                 <input type="hidden" name="partnerId" value="@selectedPartnerId" />
@@ -246,16 +247,15 @@
         <div class="adm-card">
             <div class="adm-card-body">
                 <h3 class="adm-card-title">Tín dụng từ hàng trả (ReturnCredit)</h3>
-                <p>Số dư khả dụng: <strong>@(creditSummary?.Available.ToString("N0") ?? "0")đ</strong>
-                    · Đã sử dụng: @(creditSummary?.Used.ToString("N0") ?? "0")đ
+                <p>Số dư khả dụng: <strong>@(creditSummary?.Available.ToString("N0", culture) ?? "0")đ</strong>
+                    · Đã sử dụng: @(creditSummary?.Used.ToString("N0", culture) ?? "0")đ
                     · <span class="adm-muted">Dùng trước số dư ứng trước khi thanh toán hóa đơn.</span></p>
             </div>
         </div>
 
         @if (canCredit && invoices.Count > 0)
         {
-            <div class="adm-card">
-                @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
                 {
                     Title = "Dùng credit trả hóa đơn",
                     Description = "Hệ thống trừ ReturnCredit trước, sau đó đến ứng trước (FIFO từng nguồn).",
@@ -268,7 +268,7 @@
                             <select id="ucInvoiceId" name="invoiceId" class="adm-select" required>
                                 @foreach (var inv in invoices)
                                 {
-                                    <option value="@inv.InvoiceId">@inv.InvoiceCode — còn @inv.Outstanding.ToString("N0")đ</option>
+                                    <option value="@inv.InvoiceId">@inv.InvoiceCode — còn @inv.Outstanding.ToString("N0", culture)đ</option>
                                 }
                             </select>
                         </div>
@@ -281,7 +281,6 @@
                         </div>
                     </form>
                 })
-            </div>
         }
 
         <div class="adm-card">
@@ -308,7 +307,7 @@
                                 <tr>
                                     <td class="adm-num">#@l.Id</td>
                                     <td>@(l.SourceId.HasValue && returnCodes.TryGetValue(l.SourceId.Value, out var rc) ? rc : $"#{l.SourceId}")</td>
-                                    <td class="adm-num">@l.OriginalAmount.ToString("N0")đ</td>
+                                    <td class="adm-num">@l.OriginalAmount.ToString("N0", culture)đ</td>
                                     <td>@l.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
                                     <td>@(l.ReversedAt != null
                                         ? await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Đã đảo", "neutral"))
@@ -366,7 +365,7 @@
                                         : t.TxnType == PartnerAdvanceTxnTypes.Debit ? "Dùng ReturnCredit" : "Đảo giao dịch",
                                         t.TxnType == PartnerAdvanceTxnTypes.Credit ? "success"
                                         : t.TxnType == PartnerAdvanceTxnTypes.Debit ? "warning" : "danger"))</td>
-                                    <td class="adm-num">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0")đ</td>
+                                    <td class="adm-num">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0", culture)đ</td>
                                     <td class="adm-num">@(t.InvoiceId.HasValue ? $"#{t.InvoiceId}" : "—")</td>
                                     <td>@(t.Reason ?? "—")</td>
                                     <td>@t.ActorId</td>
@@ -374,7 +373,7 @@
                                         @if (isCreditDebitReversible)
                                         {
                                             <form asp-action="ReverseAdvanceUsage" method="post" class="adm-inline-form"
-                                                  data-adm-confirm="Đảo giao dịch dùng credit @((-t.Amount).ToString("N0"))đ? Tiền hoàn về lot và nợ hóa đơn được phục hồi.">
+                                                  data-adm-confirm="Đảo giao dịch dùng credit @M(-t.Amount)? Tiền hoàn về lot và nợ hóa đơn được phục hồi.">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="txnId" value="@t.Id" />
                                                 <input type="hidden" name="partnerId" value="@selectedPartnerId" />

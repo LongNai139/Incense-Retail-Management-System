@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var invoices = (List<PartnerInvoice>)ViewBag.Invoices;
     var partners = (List<Partner>)ViewBag.Partners;
     int? partnerId = ViewBag.PartnerId;
@@ -97,10 +99,10 @@
                             <tr>
                                 <td class="adm-num">@inv.InvoiceCode</td>
                                 <td>@(inv.Partner != null ? $"{inv.Partner.PartnerCode} — {inv.Partner.CompanyName}" : $"#{inv.PartnerId}")</td>
-                                <td class="adm-num">#TH@inv.OrderId.ToString("D6")</td>
+                                <td class="adm-num">@($"#TH{inv.OrderId:D6}")</td>
                                 <td>@inv.InvoiceDate.ToString("dd/MM/yyyy")</td>
                                 <td>@(inv.ConfirmedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                <td class="adm-num">@inv.TotalAmount.ToString("N0")đ</td>
+                                <td class="adm-num">@inv.TotalAmount.ToString("N0", culture)đ</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", badge)</td>
                                 <td><a asp-action="InvoiceDetail" asp-route-id="@inv.Id" class="adm-link-underline">Chi tiết</a></td>
                             </tr>

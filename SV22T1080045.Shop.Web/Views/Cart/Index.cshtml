@@ -247,7 +247,7 @@
 @section Scripts {
     <script>
         (() => {
-            const fmt = value => new Intl.NumberFormat('vi-VN').format(Math.max(0, value)) + 'đ';
+            const fmt = value => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) + 'đ';
             let currentSubtotal = Number(@totalAmount.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             const toast = document.getElementById('toast');

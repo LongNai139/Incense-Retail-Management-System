@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var ret = (PartnerReturn)ViewBag.Return;
     decimal creditTotal = ViewBag.CreditTotal;
     bool canManage = User.HasAnyPermission(PermissionConstants.ManagePartnerReturn, PermissionConstants.ManageSystem);
@@ -91,12 +93,12 @@
                         {
                             <tr>
                                 <td>@(l.OrderDetail?.ProductName ?? $"#{l.ProductId}")</td>
-                                <td class="adm-num">@l.UnitPrice.ToString("N0")đ</td>
+                                <td class="adm-num">@l.UnitPrice.ToString("N0", culture)đ</td>
                                 <td class="adm-num">@l.RequestedQuantity</td>
                                 <td class="adm-num">@Qty(l.ReceivedQuantity)</td>
                                 <td class="adm-num">@Qty(l.AcceptedQuantity)</td>
                                 <td class="adm-num">@Qty(l.RejectedQuantity)</td>
-                                <td class="adm-num">@(l.CreditAmount?.ToString("N0") ?? "—")đ</td>
+                                <td class="adm-num">@(l.CreditAmount?.ToString("N0", culture) ?? "—")đ</td>
                             </tr>
                         }
                     </tbody>
@@ -105,7 +107,7 @@
                         <tfoot>
                             <tr>
                                 <td colspan="6" class="adm-num"><strong>Tổng giá trị chấp nhận</strong></td>
-                                <td class="adm-num"><strong>@creditTotal.ToString("N0")đ</strong></td>
+                                <td class="adm-num"><strong>@creditTotal.ToString("N0", culture)đ</strong></td>
                             </tr>
                         </tfoot>
                     }
@@ -171,8 +173,7 @@
     @* ===== GHI NHẬN HÀNG THỰC TẾ ===== *@
     @if (ret.Status == PartnerReturnStatuses.Approved && canReceive)
     {
-        <div class="adm-card">
-            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
             {
                 Title = "Ghi nhận hàng thực tế nhận",
                 Description = "Nhập số lượng thực nhận từng dòng (≤ số lượng yêu cầu).",
@@ -211,14 +212,12 @@
                     </div>
                 </form>
             })
-        </div>
     }
 
     @* ===== KIỂM HÀNG / CHẤP NHẬN ===== *@
     @if (ret.Status == PartnerReturnStatuses.Received && canReceive)
     {
-        <div class="adm-card">
-            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
             {
                 Title = "Kiểm hàng & chấp nhận nhập kho",
                 Description = "Chỉ số lượng Accepted mới nhập kho; phần còn lại tính là từ chối. Giá trị credit = Accepted × giá gốc.",
@@ -257,16 +256,14 @@
                     </div>
                 </form>
             })
-        </div>
     }
 
     @* ===== QUYẾT ĐỊNH TÀI CHÍNH ===== *@
     @if (ret.Status == PartnerReturnStatuses.Accepted && canDecide)
     {
-        <div class="adm-card">
-            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+                    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
             {
-                Title = $"Chốt tài chính — @{creditTotal.ToString("N0")}đ",
+                Title = $"Chốt tài chính — @{creditTotal.ToString("N0", culture)}đ",
                 Description = "OffsetDebt: bù trừ công nợ. ReturnCredit: tạo credit dùng trước ứng trước. Refund: chỉ tạo yêu cầu hoàn tiền chờ Phase 6.",
                 Body = @<form asp-action="DecideFinance" method="post" class="adm-form-grid"
                       data-adm-confirm="Xác nhận chốt phương án tài chính @ret.ReturnCode?">
@@ -289,7 +286,6 @@
                     </div>
                 </form>
             })
-        </div>
     }
 </div>
 

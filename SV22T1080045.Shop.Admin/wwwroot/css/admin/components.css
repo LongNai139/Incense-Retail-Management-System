@@ -203,8 +203,6 @@ a.adm-kpi:hover { border-color: var(--adm-border-strong); color: var(--adm-text)
 
 .adm-table-wrap {
     overflow-x: auto;
-    border: 1px solid var(--adm-border);
-    border-radius: var(--adm-radius);
 }
 .adm-table {
     width: 100%;
@@ -212,17 +210,18 @@ a.adm-kpi:hover { border-color: var(--adm-border-strong); color: var(--adm-text)
     font-size: 13px;
 }
 .adm-table thead th {
-    padding: 11px 14px;
+    padding: 11px var(--adm-space-5);
     background: var(--adm-bg-subtle);
     color: var(--adm-text-muted);
     font-size: 12px;
     font-weight: 600;
-    text-align: left;
+    text-align: center;
     white-space: nowrap;
     border-bottom: 1px solid var(--adm-border);
 }
+.adm-table thead th.adm-num { text-align: center; }
 .adm-table tbody td {
-    padding: 12px 14px;
+    padding: 12px var(--adm-space-5);
     border-bottom: 1px solid var(--adm-border);
     vertical-align: middle;
 }
@@ -232,7 +231,7 @@ a.adm-kpi:hover { border-color: var(--adm-border-strong); color: var(--adm-text)
 .adm-table .adm-num { text-align: right; }
 .adm-table .adm-nowrap { white-space: nowrap; }
 .adm-table tfoot td {
-    padding: 11px 14px;
+    padding: 11px var(--adm-space-5);
     background: var(--adm-bg-subtle);
     font-weight: 600;
     border-top: 1px solid var(--adm-border);
@@ -295,11 +294,6 @@ a.adm-kpi:hover { border-color: var(--adm-border-strong); color: var(--adm-text)
     align-items: flex-end;
     gap: var(--adm-space-3);
     flex-wrap: wrap;
-    padding: var(--adm-space-4) var(--adm-space-5);
-    background: var(--adm-bg-card);
-    border: 1px solid var(--adm-border);
-    border-radius: var(--adm-radius);
-    box-shadow: var(--adm-shadow-card);
 }
 .adm-filter-bar .adm-field { min-width: 150px; }
 .adm-filter-actions { display: flex; align-items: center; gap: var(--adm-space-2); margin-left: auto; }
@@ -773,24 +767,24 @@ a.adm-kpi:hover { border-color: var(--adm-border-strong); color: var(--adm-text)
     font-weight: 700; color: var(--adm-text);
     border-top: 2px solid var(--adm-border);
 }
-.ledger-sec-quarter td { color: #0563c1; border-top: 3px double var(--adm-border); }
+.ledger-sec-quarter td { color: var(--adm-excel-blue); border-top: 3px double var(--adm-border); }
 
-/* Dòng tổng kỳ: 3 ô tiền cuối tô vàng đậm, ô cuối cùng chữ đỏ */
+/* Dòng tổng kỳ: 3 ô tiền cuối tô nền accent nhạt, ô cuối cùng chữ accent đậm */
 .ledger-total td { border-top: 2px solid var(--adm-border); font-weight: 700; }
-.ledger-total .ledger-money { background: #ffff00; }
-.ledger-total .ledger-money.ledger-last { color: #ff0000; }
+.ledger-total .ledger-money { background: var(--adm-accent-soft); }
+.ledger-total .ledger-money.ledger-last { color: var(--adm-accent-strong); }
 .ledger-quarter-total td { border-top: 3px double var(--adm-border); }
 .ledger-year-total td { border-top: 3px solid var(--adm-border); }
 
 /* Tô màu ngày theo Excel */
-.ledger-day-sun td { background: #ddebf7; }
-.ledger-day-holiday td { background: #ffb6c1; }
-.ledger-day-holiday-open td { background: #90ee90; }
-.ledger-day.is-selected td { outline: 2px solid #0563c1; outline-offset: -2px; }
+.ledger-day-sun td { background: var(--adm-excel-blue-bg); }
+.ledger-day-holiday td { background: var(--adm-excel-holiday-bg); }
+.ledger-day-holiday-open td { background: var(--adm-excel-holiday-open-bg); }
+.ledger-day.is-selected td { outline: 2px solid var(--adm-excel-blue); outline-offset: -2px; }
 
 .ledger-explain { font-style: italic; color: var(--adm-text-muted); }
 .ledger-order-notes {
-    font-size: 12px; color: #0563c1; margin-bottom: 4px;
+    font-size: 12px; color: var(--adm-excel-blue); margin-bottom: 4px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px;
 }
 .ledger-note-form { display: flex; gap: 6px; align-items: center; }

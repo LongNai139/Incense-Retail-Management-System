@@ -34,20 +34,19 @@
 <div class="adm-stack">
     <div class="adm-grid-list-side">
         <div>
-            <div class="adm-card">
-                <div class="adm-card-body">
-                    <div class="adm-search-inline">
-                        <input class="adm-input" type="search" id="customerSearchInput" placeholder="Tìm khách theo tên, SĐT, email..." autocomplete="off" />
-                        <button class="adm-icon-btn" type="button" aria-label="Tìm kiếm">@await Html.PartialAsync("Admin/_Icon", "search")</button>
-                    </div>
-                </div>
-            </div>
             @await Html.PartialAsync("Admin/_Card", new AdminCardModel
             {
+                Title = "Danh sách khách hàng",
                 FlushBody = true,
                 Body = @<div>
-                    <div class="adm-table-wrap">
-                        <table class="adm-table">
+                    <div class="adm-card-body" style="padding-bottom:0;">
+                        <div class="adm-search-inline">
+                            <input class="adm-input" type="search" id="customerSearchInput" placeholder="Tìm khách theo tên, SĐT, email..." autocomplete="off" />
+                            <button class="adm-icon-btn" type="button" aria-label="Tìm kiếm">@await Html.PartialAsync("Admin/_Icon", "search")</button>
+                        </div>
+                    </div>
+                    <div class="adm-table-wrap" id="customerTableWrap">
+                        <table class="adm-table" id="customerTable">
                             <thead>
                                 <tr>
                                     <th class="adm-num">Mã KH</th>
@@ -90,6 +89,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <div class="adm-pagination" id="customerPager" style="padding:12px 16px;"></div>
                 </div>
             })
         </div>
@@ -247,7 +247,7 @@
 @section Scripts {
     <script>
         function formatMoneyVnd(value) {
-            return new Intl.NumberFormat('vi-VN').format(value || 0) + 'đ';
+            return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value || 0) + 'đ';
         }
 
         function escapeHtml(value) {
@@ -423,16 +423,70 @@
             });
         }
 
+        // Lọc tìm kiếm + phân trang phía client cho bảng khách hàng
         var customerSearchInput = document.getElementById('customerSearchInput');
+        var customerPager = document.getElementById('customerPager');
+        var PAGE_SIZE = 20;
+        var currentPage = 1;
+        var filteredRows = [];
+
+        function escapePagerHtml(text) {
+            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function renderCustomerPager() {
+            var totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+            if (currentPage > totalPages) { currentPage = totalPages; }
+            if (!customerPager) { return; }
+
+            var visible = filteredRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+            document.querySelectorAll('[data-customer-row]').forEach(function (row) {
+                row.classList.toggle('is-hidden', visible.indexOf(row) < 0);
+            });
+
+            if (totalPages <= 1) {
+                customerPager.innerHTML = filteredRows.length
+                    ? '<span class="adm-text-muted">' + filteredRows.length + ' khách hàng</span>'
+                    : '';
+                return;
+            }
+
+            var html = '<span class="adm-text-muted">' + filteredRows.length + ' khách hàng</span>';
+            var start = Math.max(1, currentPage - 2);
+            var end = Math.min(totalPages, currentPage + 2);
+            if (start > 1) { html += '<a href="#" data-page="1">1</a><span class="adm-pagination-dots">…</span>'; }
+            for (var i = start; i <= end; i++) {
+                html += '<a href="#" class="' + (i === currentPage ? 'is-current' : '') + '" data-page="' + i + '">' + i + '</a>';
+            }
+            if (end < totalPages) { html += '<span class="adm-pagination-dots">…</span><a href="#" data-page="' + totalPages + '">' + totalPages + '</a>'; }
+            customerPager.innerHTML = html;
+        }
+
+        function applyCustomerFilter() {
+            var keyword = customerSearchInput ? customerSearchInput.value.trim().toLowerCase() : '';
+            filteredRows = [];
+            document.querySelectorAll('#customerTable tbody tr[data-customer-row]').forEach(function (row) {
+                var searchText = row.getAttribute('data-customer-search') || '';
+                var visible = keyword ? searchText.indexOf(keyword) >= 0 : true;
+                row.classList.toggle('is-hidden', !visible);
+                if (visible) { filteredRows.push(row); }
+            });
+            currentPage = 1;
+            renderCustomerPager();
+        }
+
         if (customerSearchInput) {
-            customerSearchInput.addEventListener('input', function () {
-                var keyword = customerSearchInput.value.trim().toLowerCase();
-                document.querySelectorAll('[data-customer-row]').forEach(function (row) {
-                    var searchText = row.getAttribute('data-customer-search') || '';
-                    var visible = keyword ? searchText.indexOf(keyword) >= 0 : true;
-                    row.classList.toggle('is-hidden', !visible);
-                });
+            customerSearchInput.addEventListener('input', applyCustomerFilter);
+        }
+        if (customerPager) {
+            customerPager.addEventListener('click', function (event) {
+                var link = event.target.closest('a[data-page]');
+                if (!link) { return; }
+                event.preventDefault();
+                currentPage = parseInt(link.getAttribute('data-page'), 10);
+                renderCustomerPager();
             });
         }
+        applyCustomerFilter();
     </script>
 }

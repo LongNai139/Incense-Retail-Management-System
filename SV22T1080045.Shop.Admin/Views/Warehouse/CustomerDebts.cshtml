@@ -217,7 +217,8 @@
     {
         Title = "Thêm công nợ mới",
         Description = "Tạo công nợ mới cho khách hàng.",
-        Body = @<form asp-action="AddCustomerDebt" method="post" class="adm-form-grid">
+        Body = @<form asp-action="AddCustomerDebt" method="post" class="adm-form-grid" id="addDebtForm">
+            <input type="hidden" name="requestKey" id="debtRequestKey" />
             <div class="adm-field">
                 <label class="adm-label" for="debtCustomerSearch">Khách hàng</label>
                 <input class="adm-input" type="search" id="debtCustomerSearch" placeholder="Tìm theo tên hoặc SĐT..." autocomplete="off" />
@@ -342,6 +343,21 @@
         var debtCustomers = @Html.Raw(debtCustomersJson);
     </script>
     <script>
+        // Idempotency key cho form tạo công nợ: giữ nguyên khi double-submit/retry,
+        // đổi khi người dùng sửa dữ liệu (request mới hợp lệ).
+        (function () {
+            var form = document.getElementById('addDebtForm');
+            var keyInput = document.getElementById('debtRequestKey');
+            if (!form || !keyInput) return;
+            function newKey() {
+                keyInput.value = 'MD-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+            }
+            newKey();
+            form.addEventListener('input', newKey);
+            form.addEventListener('change', newKey);
+        })();
+    </script>
+    <script>
         (function () {
             var modal = document.getElementById('payDebtModal');
             var historyModal = document.getElementById('debtHistoryModal');
@@ -351,7 +367,7 @@
             var submitting = false;
 
             function fmtMoney(value) {
-                return Number(value).toLocaleString('vi-VN') + 'đ';
+                return Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ';
             }
 
             function openModal(btn) {
@@ -380,16 +396,41 @@
             var orderPicker = document.getElementById('debtOrderPicker');
             var orderCodeInput = document.getElementById('debtOrderCode');
 
+            function createOption(value, text, selected) {
+                var option = document.createElement('option');
+                option.value = value;
+                option.textContent = text;
+                option.selected = !!selected;
+                return option;
+            }
+
+            function setTableMessage(body, message, colSpan) {
+                body.replaceChildren();
+                var row = document.createElement('tr');
+                var cell = document.createElement('td');
+                cell.colSpan = colSpan;
+                cell.textContent = message;
+                row.appendChild(cell);
+                body.appendChild(row);
+            }
+
+            function appendCell(row, text, className) {
+                var cell = document.createElement('td');
+                if (className) cell.className = className;
+                cell.textContent = text;
+                row.appendChild(cell);
+                return cell;
+            }
+
             function renderCustomerOptions(keyword) {
                 var kw = (keyword || '').trim().toLowerCase();
-                var html = '<option value="">— Chọn khách hàng —</option>';
+                var selectedId = customerSelect.value;
+                customerSelect.replaceChildren(createOption('', '— Chọn khách hàng —', false));
                 debtCustomers.forEach(function (c) {
                     if (!kw || c.text.toLowerCase().indexOf(kw) >= 0 || c.id.indexOf(kw) >= 0) {
-                        var selected = customerSelect.value === c.id ? ' selected' : '';
-                        html += '<option value="' + c.id + '"' + selected + '>' + c.text + '</option>';
+                        customerSelect.appendChild(createOption(c.id, c.text, c.id === selectedId));
                     }
                 });
-                customerSelect.innerHTML = html;
             }
 
             if (customerSearch && customerSelect) {
@@ -400,10 +441,10 @@
 
             // ---- Nạp đơn hàng theo khách đã chọn ----
             function loadCustomerOrders(customerId) {
-                orderPicker.innerHTML = '<option value="">— Đang tải... —</option>';
+                orderPicker.replaceChildren(createOption('', '— Đang tải... —', false));
                 orderPicker.disabled = true;
                 if (!customerId) {
-                    orderPicker.innerHTML = '<option value="">— Chọn khách hàng trước —</option>';
+                    orderPicker.replaceChildren(createOption('', '— Chọn khách hàng trước —', false));
                     return;
                 }
                 fetch('/Warehouse/CustomerOrdersForDebt?customerId=' + encodeURIComponent(customerId), {
@@ -411,15 +452,17 @@
                 })
                 .then(function (r) { return r.json(); })
                 .then(function (orders) {
-                    var html = '<option value="">— Không gắn đơn / nhập tay —</option>';
+                    orderPicker.replaceChildren(createOption('', '— Không gắn đơn / nhập tay —', false));
                     (orders || []).forEach(function (o) {
-                        html += '<option value="' + o.code + '">' + o.code + ' · ' + o.date + ' · ' + fmtMoney(o.amount) + '</option>';
+                        orderPicker.appendChild(createOption(
+                            o.code,
+                            o.code + ' · ' + o.date + ' · ' + fmtMoney(o.amount),
+                            false));
                     });
-                    orderPicker.innerHTML = html;
                     orderPicker.disabled = false;
                 })
                 .catch(function () {
-                    orderPicker.innerHTML = '<option value="">— Không tải được đơn hàng —</option>';
+                    orderPicker.replaceChildren(createOption('', '— Không tải được đơn hàng —', false));
                 });
             }
 
@@ -448,7 +491,7 @@
                 document.getElementById('debtHistoryTarget').textContent =
                     (btn.getAttribute('data-customer') || '') + ' · ' + (btn.getAttribute('data-order-code') || '');
                 var body = document.getElementById('debtHistoryBody');
-                body.innerHTML = '<tr><td colspan="5">Đang tải...</td></tr>';
+                setTableMessage(body, 'Đang tải...', 5);
                 historyModal.classList.add('active');
 
                 fetch('/Warehouse/DebtTransactions?debtId=' + encodeURIComponent(debtId), {
@@ -457,26 +500,27 @@
                 .then(function (r) { return r.json(); })
                 .then(function (items) {
                     if (!items || !items.length) {
-                        body.innerHTML = '<tr><td colspan="5">Chưa có giao dịch nào.</td></tr>';
+                        setTableMessage(body, 'Chưa có giao dịch nào.', 5);
                         return;
                     }
-                    body.innerHTML = items.map(function (t) {
+                    body.replaceChildren();
+                    items.forEach(function (t) {
                         var isDebit = t.TransactionType === 'DEBIT';
                         var typeText = isDebit ? 'Tăng nợ' : 'Giảm nợ';
                         var amountText = (isDebit ? '+' : '-') + fmtMoney(t.Amount);
                         var desc = t.Description || '';
                         if (t.Reference) desc += (desc ? ' · ' : '') + t.Reference;
-                        return '<tr>' +
-                            '<td>' + t.TransactionDate + '</td>' +
-                            '<td>' + typeText + '</td>' +
-                            '<td class="adm-num">' + amountText + '</td>' +
-                            '<td class="adm-num">' + fmtMoney(t.BalanceAfter) + '</td>' +
-                            '<td>' + desc + '</td>' +
-                            '</tr>';
-                    }).join('');
+                        var row = document.createElement('tr');
+                        appendCell(row, t.TransactionDate);
+                        appendCell(row, typeText);
+                        appendCell(row, amountText, 'adm-num');
+                        appendCell(row, fmtMoney(t.BalanceAfter), 'adm-num');
+                        appendCell(row, desc);
+                        body.appendChild(row);
+                    });
                 })
                 .catch(function () {
-                    body.innerHTML = '<tr><td colspan="5">Không tải được lịch sử.</td></tr>';
+                    setTableMessage(body, 'Không tải được lịch sử.', 5);
                 });
             }
 

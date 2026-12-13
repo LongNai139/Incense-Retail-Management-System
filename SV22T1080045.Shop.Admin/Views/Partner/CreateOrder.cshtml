@@ -69,7 +69,7 @@
             </div>
         })
 
-        <form asp-action="CreateOrder" method="post" id="partnerOrderForm"
+        <form asp-action="CreateOrder" method="post" id="partnerOrderForm" class="adm-stack"
               data-adm-confirm="Xác nhận tạo đơn đối tác @partner.PartnerCode? Kiểm tra lại tổng tiền trước khi xác nhận.">
             @Html.AntiForgeryToken()
             <input type="hidden" name="PartnerId" value="@partner.Id" />
@@ -150,12 +150,6 @@
                                 i++;
                             }
                         </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="4" class="adm-num"><strong>Tổng cộng</strong></td>
-                                <td class="adm-num"><strong id="orderGrandTotal">0đ</strong></td>
-                            </tr>
-                        </tfoot>
                     </table>
                 </div>
             })
@@ -183,7 +177,7 @@
     (function () {
         var table = document.getElementById('partnerOrderTable');
         if (!table) return;
-        var fmt = new Intl.NumberFormat('vi-VN');
+        var fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
         function refresh() {
             var grand = 0;
@@ -197,8 +191,8 @@
                 grand += total;
             });
             var label = fmt.format(grand) + 'đ';
-            document.getElementById('orderGrandTotal').textContent = label;
-            document.getElementById('orderGrandTotalFooter').textContent = label;
+            var footerEl = document.getElementById('orderGrandTotalFooter');
+            if (footerEl) footerEl.textContent = label;
         }
 
         table.addEventListener('input', function (e) {

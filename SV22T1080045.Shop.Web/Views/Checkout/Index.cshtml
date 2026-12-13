@@ -225,7 +225,7 @@
     }
     <script>
         (() => {
-            const fmt = value => new Intl.NumberFormat('vi-VN').format(Math.max(0, value)) + 'đ';
+            const fmt = value => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) + 'đ';
             const subtotal = @Model.TotalAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
             const voucherInput = document.querySelector('[name="Input.VoucherCode"]');
             const applyBtn = document.getElementById('applyVoucherBtn');

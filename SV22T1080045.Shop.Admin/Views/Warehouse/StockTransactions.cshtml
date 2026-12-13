@@ -55,6 +55,8 @@
     <!-- TAB 1: Lịch sử giao dịch -->
     <div class="adm-tab-panel @(activeTab == "history" ? "is-active" : "")" data-panel="history">
         <div class="adm-stack">
+            <div class="adm-card">
+                <div class="adm-card-body">
             <form asp-action="StockTransactions" method="get" class="adm-filter-bar">
                 <div class="adm-field">
                     <label class="adm-label" for="transactionTypeFilter">Loại giao dịch</label>
@@ -99,6 +101,8 @@
                     }
                 </div>
             </form>
+                </div>
+            </div>
 
             <div class="adm-row" style="gap:6px;">
                 <span class="adm-text-muted adm-text-xs">Nhanh:</span>
@@ -438,7 +442,7 @@
             Adjustment: 'Điều chỉnh tồn cho khớp thực tế: số dương cộng thêm, số âm trừ đi (VD: -2 giảm 2 sản phẩm, +3 tăng 3 sản phẩm). Bắt buộc lý do.'
         };
 
-        const formatVnd = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
+        const formatVnd = n => Math.round(n).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ';
 
         function refreshTransactionForm() {
             const type = txType.value;

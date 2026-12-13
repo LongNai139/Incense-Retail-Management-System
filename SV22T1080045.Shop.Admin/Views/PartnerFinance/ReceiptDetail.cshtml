@@ -4,7 +4,10 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string M(decimal v) => v.ToString("N0", culture) + "đ";
     var p = (PartnerPayment)ViewBag.Receipt;
     decimal unallocated = ViewBag.Unallocated;
     bool canConfirm = User.HasAnyPermission(PermissionConstants.ConfirmPartnerReceipt, PermissionConstants.ManageSystem);
@@ -46,8 +49,8 @@
             <div class="adm-grid-2">
                 <div>
                     <p><strong>Trạng thái:</strong> @await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(StatusLabel(p.Status), StatusBadge(p.Status)))</p>
-                    <p><strong>Số tiền:</strong> @p.Amount.ToString("N0")đ</p>
-                    <p><strong>Chưa phân bổ:</strong> @unallocated.ToString("N0")đ</p>
+                    <p><strong>Số tiền:</strong> @p.Amount.ToString("N0", culture)đ</p>
+                    <p><strong>Chưa phân bổ:</strong> @unallocated.ToString("N0", culture)đ</p>
                     <p><strong>Phương thức:</strong> @MethodLabel(p.PaymentMethod)</p>
                     <p><strong>Thời điểm nhận:</strong> @p.PaidAt.ToString("dd/MM/yyyy HH:mm")</p>
                     @if (!string.IsNullOrWhiteSpace(p.ReferenceNo))
@@ -72,7 +75,7 @@
                     @if (p.Status == PartnerReceiptStatuses.Pending && canConfirm)
                     {
                         <form asp-action="ConfirmReceipt" asp-route-id="@p.Id" method="post" class="adm-inline-form"
-                              data-adm-confirm="Xác nhận đã nhận đủ @p.Amount.ToString("N0")đ? Tiền sẽ sẵn sàng phân bổ.">
+                              data-adm-confirm="Xác nhận đã nhận đủ @M(p.Amount)? Tiền sẽ sẵn sàng phân bổ.">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Xác nhận đã nhận tiền</button>
                         </form>
@@ -106,7 +109,7 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="paymentId" value="@p.Id" />
                             <div class="adm-field">
-                                <label class="adm-label" for="advAmount">Chuyển sang ứng trước (tối đa @unallocated.ToString("N0")đ)</label>
+                                <label class="adm-label" for="advAmount">Chuyển sang ứng trước (tối đa @unallocated.ToString("N0", culture)đ)</label>
                                 <input type="number" id="advAmount" name="amount" class="adm-input" min="1" max="@unallocated" step="1" required />
                             </div>
                             <button type="submit" class="adm-btn adm-btn-ghost">Chuyển ứng trước</button>
@@ -141,7 +144,7 @@
                         {
                             <tr>
                                 <td class="adm-num">@(a.Invoice != null ? a.Invoice.InvoiceCode : $"#{a.InvoiceId}")</td>
-                                <td class="adm-num">@a.Amount.ToString("N0")đ</td>
+                                <td class="adm-num">@a.Amount.ToString("N0", culture)đ</td>
                                 <td>@a.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>@a.ActorId</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of("Hiệu lực", "success"))</td>
@@ -149,7 +152,7 @@
                                     @if (canAllocate)
                                     {
                                         <form asp-action="ReverseAllocation" method="post" class="adm-inline-form"
-                                              data-adm-confirm="Đảo phân bổ @a.Amount.ToString("N0")đ? Tiền trở lại chưa phân bổ của phiếu thu.">
+                                              data-adm-confirm="Đảo phân bổ @M(a.Amount)? Tiền trở lại chưa phân bổ của phiếu thu.">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="allocationId" value="@a.Id" />
                                             <input type="hidden" name="paymentId" value="@p.Id" />
@@ -164,7 +167,7 @@
                         {
                             <tr>
                                 <td class="adm-num">@(a.Invoice != null ? a.Invoice.InvoiceCode : $"#{a.InvoiceId}")</td>
-                                <td class="adm-num">@a.Amount.ToString("N0")đ</td>
+                                <td class="adm-num">@a.Amount.ToString("N0", culture)đ</td>
                                 <td>@a.CreatedTime.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>@a.ActorId</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of($"Đã đảo @{a.ReversedAt?.ToString("dd/MM")}", "neutral"))</td>

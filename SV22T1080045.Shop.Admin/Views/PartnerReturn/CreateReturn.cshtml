@@ -5,7 +5,9 @@
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var partners = (List<Partner>)ViewBag.Partners;
     int? selectedPartnerId = ViewBag.SelectedPartnerId;
     var orders = (List<PartnerReturnableOrder>)ViewBag.Orders;
@@ -42,7 +44,7 @@
                             @foreach (var o in orders)
                             {
                                 <option value="@o.OrderId" selected="@(selectedOrderId == o.OrderId ? "selected" : null)">
-                                    @o.OrderCode — @o.OrderDate.ToString("dd/MM/yyyy") — @o.TotalAmount.ToString("N0")đ (@o.ReturnableLineCount dòng còn trả được)
+                                    @o.OrderCode — @o.OrderDate.ToString("dd/MM/yyyy") — @o.TotalAmount.ToString("N0", culture)đ (@o.ReturnableLineCount dòng còn trả được)
                                 </option>
                             }
                         </select>
@@ -90,7 +92,7 @@
                                         <td class="adm-num">@l.OrderedQuantity</td>
                                         <td class="adm-num">@l.CommittedQuantity</td>
                                         <td class="adm-num">@l.RemainingQuantity</td>
-                                        <td class="adm-num">@l.UnitPrice.ToString("N0")đ</td>
+                                        <td class="adm-num">@l.UnitPrice.ToString("N0", culture)đ</td>
                                         <td class="adm-num">
                                             <input type="number" name="quantities[@i]" class="adm-input"
                                                    min="0" max="@l.RemainingQuantity" value="0" style="width:6rem;" />

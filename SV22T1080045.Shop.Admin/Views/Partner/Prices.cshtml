@@ -5,8 +5,10 @@
 @using SV22T1080045.Shop.Admin.Ui
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using System.Globalization
 
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var prices = ViewBag.Prices as List<PartnerPrice> ?? new();
     var products = ViewBag.Products as List<Product> ?? new();
     var partners = ViewBag.Partners as List<Partner> ?? new();
@@ -106,8 +108,7 @@
         </div>
     </div>
 
-    <div class="adm-card">
-        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
         {
             Title = "Danh sách bảng giá",
             Description = $"{prices.Count} bản ghi",
@@ -138,7 +139,7 @@
                             <tr>
                                 <td>@(price.Product?.ProductName ?? $"#{price.ProductId}")</td>
                                 <td>@(price.Partner == null ? "Giá sỉ mặc định" : $"{price.Partner.PartnerCode} — {price.Partner.CompanyName}")</td>
-                                <td class="adm-num">@price.UnitPrice.ToString("N0")đ</td>
+                                <td class="adm-num">@price.UnitPrice.ToString("N0", culture)đ</td>
                                 <td>@price.EffectiveFrom.ToString("dd/MM/yyyy")</td>
                                 <td>@(price.EffectiveTo?.ToString("dd/MM/yyyy") ?? "Hiện hành")</td>
                                 <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.Of(isCurrent ? "Hiện hành" : "Hết hạn", isCurrent ? "success" : "neutral"))</td>
@@ -161,7 +162,6 @@
                 </table>
             </div>
         })
-    </div>
 </div>
 
 @section Scripts {

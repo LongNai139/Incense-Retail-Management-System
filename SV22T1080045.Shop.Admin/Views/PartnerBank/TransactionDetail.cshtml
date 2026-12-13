@@ -5,7 +5,10 @@
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string M(decimal v) => v.ToString("N0", culture) + "đ";
     var detail = (PartnerBankTransactionDetail)ViewBag.Detail;
     var t = detail.Item;
     var audit = (List<PartnerAuditLog>)ViewBag.Audit;
@@ -32,7 +35,7 @@
 {
     Eyebrow = "Trầm Hương Shop · Đối tác",
     Title = $"Giao dịch NH #{t.Id}",
-    Description = $"{t.TransactionDate:dd/MM/yyyy HH:mm} · {t.AccountIdentifier} · {(t.Direction == PartnerBankTxnDirections.Credit ? "Tiền vào" : "Tiền ra")} {t.Amount:N0}đ"
+    Description = $"{t.TransactionDate:dd/MM/yyyy HH:mm} · {t.AccountIdentifier} · {(t.Direction == PartnerBankTxnDirections.Credit ? "Tiền vào" : "Tiền ra")} {t.Amount.ToString("N0", culture)}đ"
 })
 
 <div class="adm-stack">
@@ -98,7 +101,7 @@
                             {
                                 <tr>
                                     <td>@p.PaymentCode</td>
-                                    <td class="num">@p.Amount.ToString("N0")đ</td>
+                                    <td class="num">@p.Amount.ToString("N0", culture)đ</td>
                                     <td>@p.PaidAt.ToString("dd/MM/yyyy")</td>
                                     <td>@(p.ReferenceNo ?? "—")</td>
                                     <td>
@@ -149,7 +152,7 @@
                                     <tr>
                                         <td>@c.PartnerCode — @c.CompanyName</td>
                                         <td>@(c.PaymentCode ?? "—")</td>
-                                        <td class="num">@(c.PaymentAmount?.ToString("N0") ?? "—")</td>
+                                        <td class="num">@(c.PaymentAmount?.ToString("N0", culture) ?? "—")</td>
                                         <td>@c.Reason</td>
                                         <td>
                                             @if (linkable && c.PaymentId != null && c.PaymentAmount == t.Amount)
@@ -165,7 +168,7 @@
                                             else if (linkable && c.PaymentId == null)
                                             {
                                                 <form asp-action="CreatePaymentAndLink" method="post" class="adm-inline-form"
-                                                      data-adm-confirm="Tạo phiếu thu Pending @t.Amount.ToString("N0")đ cho @c.CompanyName và ghép giao dịch này?">
+                                                      data-adm-confirm="Tạo phiếu thu Pending @M(t.Amount) cho @c.CompanyName và ghép giao dịch này?">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="id" value="@t.Id" />
                                                     <input type="hidden" name="partnerId" value="@c.PartnerId" />

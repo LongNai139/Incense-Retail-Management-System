@@ -176,9 +176,13 @@
                     foreach (var customer in Model.TopCustomers)
                     {
                         rank++;
-                        var initials = string.Join("", customer.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(part => part[..1])).ToUpperInvariant();
+                        var initials = string.Concat(customer.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                            .TakeLast(2)
+                            .Select(w => w.FirstOrDefault(char.IsLetter))
+                            .Where(c => c != default)
+                            .Select(char.ToUpperInvariant));
                         <div class="adm-row" style="justify-content:space-between;">
-                            <span class="adm-row"><span style="width:34px;height:34px;border-radius:50%;background:var(--adm-bg-subtle,#f3e9d7);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">@initials</span>
+                            <span class="adm-row"><span style="width:34px;height:34px;border-radius:50%;background:var(--adm-bg-subtle,#f3e9d7);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">@(initials.Length > 0 ? initials : "?")</span>
                                 <span><strong>@customer.CustomerName</strong>
                                     @if (customer.CustomerType == SV22T1080045.Shop.Abstractions.Models.Reports.OrderCustomerTypes.Partner)
                                     {
@@ -266,7 +270,7 @@
                         tooltip: {
                             ...tooltipStyle,
                             callbacks: {
-                                label: item => ' ' + new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(item.parsed.y),
+                                label: item => ' ' + new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(item.parsed.y) + 'đ',
                                 afterLabel: item => ' ' + (orderCounts[item.dataIndex] || 0) + ' đơn hàng'
                             }
                         }

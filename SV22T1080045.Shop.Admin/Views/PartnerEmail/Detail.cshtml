@@ -41,7 +41,7 @@
 @await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
 {
     Eyebrow = "Trầm Hương Shop · Đối tác",
-    Title = $"Email #{n.Id} — @n.EventTypeLabel",
+    Title = $"Email #{n.Id} — {n.EventTypeLabel}",
     Description = "Chi tiết thông báo email và lịch sử các lần gửi."
 })
 

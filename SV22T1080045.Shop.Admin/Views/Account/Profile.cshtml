@@ -2,7 +2,9 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
+@using SV22T1080045.Shop.Admin.Ui
 @{
+    Layout = "_AdminLayout";
     ViewData["Title"] = "Hồ sơ cá nhân";
     var storefrontUrl = (Configuration["AppHosts:StorefrontUrl"] ?? "https://localhost:7126").TrimEnd('/');
     var isStaff = User.IsInRole(CustomerRoles.Staff);
@@ -11,130 +13,82 @@
     var staffHomeUrl = Url.Action("Index", "Staff");
 }
 
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Tài khoản",
+    Title = "Hồ sơ cá nhân",
+    Description = $"{Model.CustomerName} · {Model.Phone}"
+})
 
-<div class="profile-page-wrapper">
-    <div class="profile-grid-container">
-
-        <!-- SIDEBAR TRÁI -->
-        <aside class="profile-sidebar">
-            <div class="profile-sidebar-card">
-                <div class="profile-head-info">
-                    <div class="avatar-circle-custom">
-                        @((Model.CustomerName.FirstOrDefault() == default(char) ? 'K' : Model.CustomerName.First()).ToString().ToUpper())
-                    </div>
-                    <h2 class="profile-name-txt">@Model.CustomerName</h2>
-                    <p class="profile-phone-txt">@Model.Phone</p>
-                    <span class="badge-member-tag">Thành viên thân thiết</span>
-                </div>
-
-                <div class="profile-stats-grid">
-                    <div class="stat-box">
-                        <span class="stat-num">@Model.TotalOrders</span>
-                        <span class="stat-lbl">Tổng đơn</span>
-                    </div>
-                    <div class="stat-box">
-                        <span class="stat-num">@Model.InTransitOrders</span>
-                        <span class="stat-lbl">Đang giao</span>
-                    </div>
-                    <div class="stat-box">
-                        <span class="stat-num">@Model.Points.ToString("N0")</span>
-                        <span class="stat-lbl">Điểm</span>
-                    </div>
-                </div>
-
-                <nav class="profile-menu-vertical">
-                    <a asp-controller="Account" asp-action="Profile" class="menu-link-item active-link">
-                        <i class="fa-regular fa-user"></i>
-                        <span>Thông tin tài khoản</span>
-                    </a>
-                    @if (isStaff)
-                    {
-                        @if (canViewStaffOrders)
-                        {
-                            <a href="@staffOrdersUrl" class="menu-link-item">
-                                <i class="fa-solid fa-box-archive"></i>
-                                <span>Lịch sử đơn hàng</span>
-                            </a>
-                            <a href="@staffOrdersUrl" class="menu-link-item">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                                <span>Tra cứu đơn hàng</span>
-                            </a>
-                        }
-                    }
-                    else
-                    {
-                        <a href="@($"{storefrontUrl}/MyOrders")" target="_blank" rel="noopener" class="menu-link-item">
-                            <i class="fa-solid fa-box-archive"></i>
-                            <span>Lịch sử đơn hàng</span>
-                        </a>
-                        <a href="@($"{storefrontUrl}/tra-cuu-don-hang")" target="_blank" rel="noopener" class="menu-link-item">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                            <span>Tra cứu đơn hàng</span>
-                        </a>
-                    }
-                    <div class="menu-divider-line"></div>
-                    <a asp-controller="Account" asp-action="Logout" class="menu-link-item logout-link">
-                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                        <span>Đăng xuất</span>
-                    </a>
-                </nav>
-            </div>
-        </aside>
-
-        <!-- FORM PHẢI -->
-        <main class="profile-main">
-            <div class="profile-main-card">
-                <div class="form-head-title">
-                    <h1 class="title-txt">Thông tin cá nhân</h1>
-                    <p class="subtitle-txt">Quản lý thông tin tài khoản và địa chỉ giao hàng mặc định.</p>
-                </div>
-
-                <form asp-controller="Account" asp-action="Profile" method="post" class="profile-form-body">
-                    @Html.AntiForgeryToken()
-                    <div asp-validation-summary="ModelOnly" class="error-summary-msg"></div>
-
-                    <div class="form-fields-grid">
-                        <div class="form-group-item">
-                            <label asp-for="CustomerName" class="form-label-txt">Họ và tên <span class="req-mark">*</span></label>
-                            <input asp-for="CustomerName" class="form-input-ctrl" placeholder="Nhập họ và tên..." />
-                            <span asp-validation-for="CustomerName" class="form-field-err"></span>
-                        </div>
-
-                        <div class="form-group-item">
-                            <label asp-for="Phone" class="form-label-txt">Số điện thoại</label>
-                            <input asp-for="Phone" class="form-input-ctrl disabled-input" readonly tabindex="-1" />
-                            <small class="form-hint-txt">Số điện thoại dùng làm tài khoản (Không thể sửa)</small>
-                        </div>
-
-                        <div class="form-group-item full-col">
-                            <label asp-for="Email" class="form-label-txt">Địa chỉ Email</label>
-                            <input asp-for="Email" class="form-input-ctrl" placeholder="example@gmail.com" />
-                            <span asp-validation-for="Email" class="form-field-err"></span>
-                        </div>
-
-                        <div class="form-group-item full-col">
-                            <label asp-for="Address" class="form-label-txt">Địa chỉ giao hàng mặc định</label>
-                            <textarea asp-for="Address" class="form-textarea-ctrl" rows="3" placeholder="Nhập địa chỉ nhận hàng cố định..."></textarea>
-                            <span asp-validation-for="Address" class="form-field-err"></span>
-                        </div>
-                    </div>
-
-                    <div class="form-actions-footer">
-                        @if (isStaff)
-                        {
-                            <a href="@staffHomeUrl" class="btn-back-link">Về khu làm việc</a>
-                        }
-                        else
-                        {
-                            <a href="@storefrontUrl" target="_blank" rel="noopener" class="btn-back-link">Về cửa hàng</a>
-                        }
-                        <button type="submit" class="btn-submit-main">Lưu thay đổi</button>
-                    </div>
-                </form>
-            </div>
-        </main>
-
+<div class="adm-stack">
+    <div class="adm-grid-3">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Tổng đơn", Value = Model.TotalOrders.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Đang giao", Value = Model.InTransitOrders.ToString() })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel { Label = "Điểm thưởng", Value = Model.Points.ToString("N0") })
     </div>
+
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Thông tin cá nhân",
+        Description = "Quản lý thông tin tài khoản và địa chỉ giao hàng mặc định.",
+        Body = @<form asp-controller="Account" asp-action="Profile" method="post" class="adm-stack-sm">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="adm-alert adm-alert-danger" role="alert"></div>
+
+            <div class="adm-form-grid">
+                <div class="adm-field">
+                    <label asp-for="CustomerName" class="adm-label">Họ và tên <span class="adm-req">*</span></label>
+                    <input asp-for="CustomerName" class="adm-input" />
+                    <span asp-validation-for="CustomerName" class="adm-hint"></span>
+                </div>
+                <div class="adm-field">
+                    <label asp-for="Phone" class="adm-label">Số điện thoại</label>
+                    <input asp-for="Phone" class="adm-input" readonly tabindex="-1" />
+                    <span class="adm-hint">Số điện thoại dùng làm tài khoản (không thể sửa)</span>
+                </div>
+                <div class="adm-field adm-field-wide">
+                    <label asp-for="Email" class="adm-label">Địa chỉ email</label>
+                    <input asp-for="Email" class="adm-input" placeholder="example@gmail.com" />
+                    <span asp-validation-for="Email" class="adm-hint"></span>
+                </div>
+                <div class="adm-field adm-field-wide">
+                    <label asp-for="Address" class="adm-label">Địa chỉ giao hàng mặc định</label>
+                    <textarea asp-for="Address" class="adm-textarea" rows="3" placeholder="Nhập địa chỉ nhận hàng cố định..."></textarea>
+                    <span asp-validation-for="Address" class="adm-hint"></span>
+                </div>
+            </div>
+
+            <div class="adm-row" style="justify-content:flex-end;gap:8px;">
+                @if (isStaff)
+                {
+                    <a href="@staffHomeUrl" class="adm-btn adm-btn-ghost">Về khu làm việc</a>
+                }
+                else
+                {
+                    <a href="@storefrontUrl" target="_blank" rel="noopener" class="adm-btn adm-btn-ghost">Về cửa hàng</a>
+                }
+                <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "save") Lưu thay đổi</button>
+            </div>
+        </form>
+    })
+
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        Title = "Liên kết nhanh",
+        Body = @<div class="adm-row" style="gap:8px;flex-wrap:wrap;">
+            @if (isStaff && canViewStaffOrders)
+            {
+                <a class="adm-btn" href="@staffOrdersUrl">@await Html.PartialAsync("Admin/_Icon", "receipt") Lịch sử đơn hàng</a>
+                <a class="adm-btn" href="@staffOrdersUrl">@await Html.PartialAsync("Admin/_Icon", "search") Tra cứu đơn hàng</a>
+            }
+            else if (!isStaff)
+            {
+                <a class="adm-btn" href="@($"{storefrontUrl}/MyOrders")" target="_blank" rel="noopener">@await Html.PartialAsync("Admin/_Icon", "receipt") Lịch sử đơn hàng</a>
+                <a class="adm-btn" href="@($"{storefrontUrl}/tra-cuu-don-hang")" target="_blank" rel="noopener">@await Html.PartialAsync("Admin/_Icon", "search") Tra cứu đơn hàng</a>
+            }
+            <a class="adm-btn adm-btn-danger-ghost" asp-controller="Account" asp-action="Logout">@await Html.PartialAsync("Admin/_Icon", "log-out") Đăng xuất</a>
+        </div>
+    })
 </div>
 
 @section Scripts {

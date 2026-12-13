@@ -10,7 +10,7 @@
 @{
     ViewData["Title"] = "Sổ doanh thu";
     var culture = CultureInfo.GetCultureInfo("vi-VN");
-    string Money(decimal v) => v.ToString("N0", culture);
+    string Money(decimal v) => v.ToString("N0", culture) + "đ";
     string DiễnGiải(RevenueLedgerEntry e) => e.Revenue > 0 && e.Collected > 0 ? "Bán ra, Thu vào"
         : e.Revenue > 0 ? "Bán ra"
         : e.Collected > 0 ? "Thu vào" : "";

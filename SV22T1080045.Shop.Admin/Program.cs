@@ -8,7 +8,11 @@ using SV22T1080045.Shop.Admin.Extensions;
 using SV22T1080045.Shop.Admin.Extensions.FileLogger;
 using SV22T1080045.Shop.Admin.Extensions.Authorizations;
 using SV22T1080045.Shop.Abstractions;
+using System.Globalization;
 using System.Security.Claims;
+
+CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("vi-VN");
+CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("vi-VN");
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,7 +49,13 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = cookieSecurePolicy;
 });
-builder.Services.AddDataProtection().SetApplicationName("TramHuongShop.Backoffice");
+// Key ring DataProtection (mã hóa auth/antiforgery cookie): Production phải trỏ
+// DataProtection:KeyPath tới thư mục persistent được backup — nếu không, mỗi lần
+// redeploy/đổi máy mọi phiên đăng nhập và token antiforgery đều mất hiệu lực.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("TramHuongShop.Backoffice");
+var dpKeyPath = builder.Configuration["DataProtection:KeyPath"];
+if (!string.IsNullOrWhiteSpace(dpKeyPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(dpKeyPath));
 
 builder.Services.AddSession(options =>
 {
@@ -137,6 +147,8 @@ app.MapGet("/", (HttpContext context) =>
 
     return Results.Redirect(user.Identity?.IsAuthenticated == true ? "/Account/AccessDenied" : "/Account/Login");
 });
+
+app.MapGet("/Warehouse", () => Results.Redirect("/Warehouse/Index"));
 
 app.MapGet("/Home", () => Results.Redirect(storefrontUrl.TrimEnd('/')));
 

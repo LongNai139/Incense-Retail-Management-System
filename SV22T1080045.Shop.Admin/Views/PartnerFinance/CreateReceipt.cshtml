@@ -15,8 +15,7 @@
 })
 
 <div class="adm-stack">
-    <div class="adm-card">
-        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+            @await Html.PartialAsync("Admin/_Card", new AdminCardModel
         {
             Title = "Thông tin phiếu thu",
             Body = @<form asp-action="CreateReceipt" method="post" class="adm-form-grid" data-adm-confirm="Tạo phiếu thu nháp này? Phiếu sẽ ở trạng thái chờ xác nhận.">
@@ -61,7 +60,6 @@
                 </div>
             </form>
         })
-    </div>
 </div>
 
 @section Scripts {

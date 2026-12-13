@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var partners = (List<Partner>)ViewBag.Partners;
     int? selectedPartnerId = ViewBag.SelectedPartnerId;
     var orders = (List<PartnerInvoiceableOrder>)ViewBag.Orders;
@@ -67,7 +69,7 @@
                                     <td>@(o.DeliveredAt?.ToString("dd/MM/yyyy") ?? "—")</td>
                                     <td>@o.ShippingName</td>
                                     <td class="adm-num">@o.ItemCount</td>
-                                    <td class="adm-num">@o.TotalAmount.ToString("N0")đ</td>
+                                    <td class="adm-num">@o.TotalAmount.ToString("N0", culture)đ</td>
                                     <td>
                                         <form asp-action="CreateInvoice" method="post" class="adm-inline-form"
                                               data-adm-confirm="Tạo hóa đơn nháp cho đơn @o.OrderCode?">

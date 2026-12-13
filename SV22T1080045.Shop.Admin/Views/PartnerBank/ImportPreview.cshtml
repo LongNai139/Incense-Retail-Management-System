@@ -4,7 +4,9 @@
 }
 @using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var parse = (PartnerBankParseResult)ViewBag.Parse;
     var fileName = (string)ViewBag.FileName;
     var account = (string)ViewBag.AccountIdentifier;
@@ -52,7 +54,7 @@
                         <tr class="@(r.Error != null ? "adm-row-danger" : "")">
                             <td>@r.RowNumber</td>
                             <td>@r.Date.ToString("dd/MM/yyyy HH:mm")</td>
-                            <td class="num">@r.Amount.ToString("N0")</td>
+                            <td class="num">@r.Amount.ToString("N0", culture)đ</td>
                             <td>@(r.Direction == PartnerBankTxnDirections.Credit ? "Tiền vào" : "Tiền ra")</td>
                             <td class="adm-cell-clip" title="@r.Description">@r.Description</td>
                             <td>@(r.Reference ?? "—")</td>

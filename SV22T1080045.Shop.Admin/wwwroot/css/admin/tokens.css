@@ -91,10 +91,10 @@
 
     /* Chuyển động */
     --adm-transition: 150ms ease;
-}
 
     /* Sổ doanh thu kiểu Excel: header kỳ xanh dương, dòng có ghi chú nền hồng nhạt */
     --adm-excel-blue: #0563C1;
     --adm-excel-blue-bg: #DDEBF7;
     --adm-excel-holiday-bg: #F6D3D9;
     --adm-excel-holiday-open-bg: #D9ECD2;
+}

@@ -11,6 +11,10 @@
     ViewData["Title"] = "Quản lý mã giảm giá";
 
     string FormatMoney(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string FormatDiscountValue(ManagementVoucherViewModel voucher) => voucher.DiscountType == ManagementVoucherDiscountType.Percent
+        ? voucher.DiscountValue.ToString("0.##", CultureInfo.GetCultureInfo("vi-VN")) + "%"
+        : FormatMoney(voucher.DiscountValue);
+    string FormatUsage(ManagementVoucherViewModel voucher) => $"Đã dùng {voucher.UsedCount}{(voucher.MaxUsage.HasValue ? "/" + voucher.MaxUsage.Value : "")} lượt · Hạn {(voucher.ExpiresAt.HasValue ? voucher.ExpiresAt.Value.ToString("dd/MM/yyyy") : "không giới hạn")}";
 
     Func<dynamic, object> headerActions = @<button class="adm-btn adm-btn-primary" type="button" id="generateCouponCode">@await Html.PartialAsync("Admin/_Icon", "plus") Tạo mã giảm giá</button>;
 }
@@ -35,9 +39,10 @@
                     <div class="adm-card-body adm-row">
                         <span class="adm-voucher-icon">@await Html.PartialAsync("Admin/_Icon", "gift")</span>
                         <div style="min-width:0;">
-                            <div class="adm-voucher-title">@(voucher.DiscountType == ManagementVoucherDiscountType.Percent ? $"Giảm {voucher.DiscountValue}%" : $"Giảm {FormatMoney(voucher.DiscountValue)}")</div>
+                            <div class="adm-voucher-title">Giảm @FormatDiscountValue(voucher)</div>
                             <div class="adm-voucher-code">@voucher.Code</div>
-                            <div class="adm-voucher-desc">@voucher.Description</div>
+                            <div class="adm-voucher-desc">@(string.IsNullOrWhiteSpace(voucher.Description) ? "Mã khuyến mãi" : voucher.Description)</div>
+                            <div class="adm-voucher-desc">@FormatUsage(voucher)</div>
                         </div>
                     </div>
                 </div>
@@ -65,10 +70,11 @@
                 <table class="adm-table">
                     <thead>
                         <tr>
-                            <th>Mã</th>
-                            <th>Tên</th>
+                            <th>Mã giảm giá</th>
+                            <th>Tên / Mô tả</th>
                             <th class="adm-num">Giá trị</th>
                             <th>Hạn dùng</th>
+                            <th>Lượt dùng</th>
                             <th>Trạng thái</th>
                             <th>Thao tác</th>
                         </tr>
@@ -80,10 +86,11 @@
                             {
                                 var isExpired = voucher.ExpiresAt.HasValue && voucher.ExpiresAt.Value < DateTime.Today;
                                 <tr>
-                                    <td class="adm-num">@voucher.Id.ToString("D6")</td>
-                                    <td><strong>@voucher.Code</strong></td>
-                                    <td class="adm-num">@voucher.DiscountValue</td>
+                                    <td><strong class="adm-mono">@voucher.Code</strong></td>
+                                    <td>@(string.IsNullOrWhiteSpace(voucher.Description) ? "—" : voucher.Description)</td>
+                                    <td class="adm-num"><strong>@FormatDiscountValue(voucher)</strong></td>
                                     <td>@(voucher.ExpiresAt.HasValue ? voucher.ExpiresAt.Value.ToString("dd/MM/yyyy") : "Không giới hạn")</td>
+                                    <td class="adm-num">@voucher.UsedCount@(voucher.MaxUsage.HasValue ? $"/{voucher.MaxUsage.Value}" : "")</td>
                                     <td>
                                         <span class="adm-badge @(voucher.IsActive && !isExpired ? "adm-badge-success" : "adm-badge-neutral")">@(voucher.IsActive ? "Đang dùng" : "Ngừng")</span>
                                         @if (isExpired)
@@ -99,12 +106,10 @@
                                                 <button class="adm-btn adm-btn-sm @(voucher.IsActive && !isExpired ? "adm-btn-primary" : "")" type="submit" data-voucher-toggle-button title="@(voucher.IsActive ? "Ngừng mã" : "Bật mã")">
                                                     <span data-voucher-icon-on hidden="@(voucher.IsActive ? null : "hidden")">@await Html.PartialAsync("Admin/_Icon", "check")</span>
                                                     <span data-voucher-icon-off hidden="@(voucher.IsActive ? "hidden" : null)">@await Html.PartialAsync("Admin/_Icon", "x")</span>
+                                                    <span>@(voucher.IsActive && !isExpired ? "Ngừng" : "Bật")</span>
                                                 </button>
                                             </form>
-                                            @if (isExpired)
-                                            {
-                                                <button class="adm-icon-btn adm-icon-btn-sm" type="button" data-delete-voucher data-voucher-id="@voucher.Id" title="Xóa mã giảm giá" aria-label="Xóa mã giảm giá">@await Html.PartialAsync("Admin/_Icon", "trash-2")</button>
-                                            }
+                                            <button class="adm-icon-btn adm-icon-btn-sm" type="button" data-delete-voucher data-voucher-id="@voucher.Id" title="Xóa mã giảm giá" aria-label="Xóa mã giảm giá">@await Html.PartialAsync("Admin/_Icon", "trash-2")</button>
                                         </div>
                                     </td>
                                 </tr>
@@ -113,7 +118,7 @@
                         else
                         {
                             <tr>
-                                <td colspan="6">
+                                <td colspan="7">
                                     @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
                                     {
                                         Icon = "ticket",

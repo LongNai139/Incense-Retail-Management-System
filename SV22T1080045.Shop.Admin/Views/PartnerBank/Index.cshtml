@@ -5,7 +5,9 @@
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
     var txns = (List<PartnerBankTransactionItem>)ViewBag.Transactions;
     var partners = (List<Partner>)ViewBag.Partners;
     var accounts = (List<string>)ViewBag.Accounts;
@@ -126,7 +128,7 @@
                             <td>@(t.BankReference ?? "—")</td>
                             <td class="adm-cell-clip" title="@t.Description">@t.Description</td>
                             <td class="num @(t.Direction == PartnerBankTxnDirections.Debit ? "adm-text-danger" : "")">
-                                @(t.Direction == PartnerBankTxnDirections.Debit ? "−" : "")@t.Amount.ToString("N0")đ
+                                @(t.Direction == PartnerBankTxnDirections.Debit ? "−" : "")@t.Amount.ToString("N0", culture)đ
                             </td>
                             <td>
                                 @(t.PartnerName ?? "—")

@@ -37,6 +37,8 @@
 <div class="adm-stack">
     <div class="adm-flash-host" id="productFlashHost"></div>
 
+    <div class="adm-card">
+        <div class="adm-card-body">
     <form class="adm-filter-bar" method="get" asp-controller="Management" asp-action="Products">
         <div class="adm-field">
             <input class="adm-input" type="search" name="searchValue" value="@Model.SearchValue" placeholder="Tìm theo tên, danh mục, xuất xứ..." />
@@ -63,6 +65,8 @@
             <a class="adm-btn adm-btn-ghost" asp-controller="Management" asp-action="Products">Xóa lọc</a>
         </div>
     </form>
+        </div>
+    </div>
 
     @await Html.PartialAsync("Admin/_Card", new AdminCardModel
     {

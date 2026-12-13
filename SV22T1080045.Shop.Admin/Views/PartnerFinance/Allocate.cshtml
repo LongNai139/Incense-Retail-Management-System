@@ -5,7 +5,10 @@
 @using SV22T1080045.Shop.Admin.Extensions.Authorizations
 @using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Abstractions.Contracts.Partners
+@using System.Globalization
 @{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    string M(decimal v) => v.ToString("N0", culture) + "đ";
     var p = (PartnerPayment)ViewBag.Receipt;
     decimal unallocated = ViewBag.Unallocated;
     var invoices = (List<PartnerAllocatableInvoice>)ViewBag.Invoices;
@@ -14,14 +17,14 @@
 {
     Eyebrow = "Trầm Hương Shop · Đối tác",
     Title = $"Phân bổ {p.PaymentCode}",
-    Description = $"{p.Partner?.PartnerCode} — {p.Partner?.CompanyName} · Tiền chưa phân bổ: {unallocated:N0}đ"
+    Description = $"{p.Partner?.PartnerCode} — {p.Partner?.CompanyName} · Tiền chưa phân bổ: {unallocated.ToString("N0", culture)}đ"
 })
 
 <div class="adm-stack">
     <div class="adm-card">
         <div class="adm-card-body">
             <h3 class="adm-card-title">Tự động phân bổ (quá hạn trước, sau đó FIFO)</h3>
-            <form asp-action="Allocate" method="post" data-adm-confirm="Phân bổ tự động toàn bộ @unallocated.ToString("N0")đ vào các hóa đơn?">
+            <form asp-action="Allocate" method="post" data-adm-confirm="Phân bổ tự động toàn bộ @M(unallocated) vào các hóa đơn?">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="paymentId" value="@p.Id" />
                 <input type="hidden" name="autoAllocate" value="true" />
@@ -78,7 +81,7 @@
                                 <tr>
                                     <td><input type="checkbox" class="js-alloc-check" data-max="@inv.Outstanding" /></td>
                                     <td class="adm-num">@inv.InvoiceCode @(inv.IsOverdue ? "(quá hạn)" : "")</td>
-                                    <td class="adm-num">@inv.Outstanding.ToString("N0")đ</td>
+                                    <td class="adm-num">@inv.Outstanding.ToString("N0", culture)đ</td>
                                     <td>
                                         <input type="hidden" name="invoiceIds" class="js-alloc-id" value="@inv.InvoiceId" disabled />
                                         <input type="number" name="amounts" class="adm-input js-alloc-amt" min="0" step="1" disabled
@@ -88,7 +91,7 @@
                             }
                         </tbody>
                     </table>
-                    <p class="adm-muted">Tổng phân bổ không vượt @unallocated.ToString("N0")đ và số dư từng hóa đơn — server kiểm tra lại.</p>
+                    <p class="adm-muted">Tổng phân bổ không vượt @unallocated.ToString("N0", culture)đ và số dư từng hóa đơn — server kiểm tra lại.</p>
                     <div class="adm-field">
                         <button type="submit" class="adm-btn adm-btn-primary">@await Html.PartialAsync("Admin/_Icon", "check") Phân bổ thủ công</button>
                         <a asp-action="ReceiptDetail" asp-route-id="@p.Id" class="adm-btn adm-btn-ghost">Hủy</a>
