@@ -1,206 +1,162 @@
 @model SV22T1080045.Shop.Models.ViewModels.Staff.StaffDashboardViewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.DomainModels
 
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Tổng quan";
     Layout = "_StaffLayout";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string Money(decimal value) => value.ToString("N0", vi) + "đ";
     string DateTimeText(DateTime value) => value.ToString("dd/MM HH:mm", vi);
+
+    // Map mức cảnh báo → icon Lucide + tông chữ (icon trong model là tên FontAwesome cũ).
+    (string Icon, string Tone) AlertStyle(string level) => level switch
+    {
+        "danger" => ("clock", "adm-text-danger"),
+        "warning" => ("triangle-alert", "adm-text-warning"),
+        "stock" => ("package", "adm-text-warning"),
+        _ => ("check", "adm-text-success")
+    };
+
+    Func<dynamic, object> headerActions = @<div class="adm-dropdown" data-adm-dropdown>
+        <button class="adm-btn adm-btn-sm" type="button" data-adm-dropdown-toggle aria-haspopup="true" aria-expanded="false">
+            @await Html.PartialAsync("Admin/_Icon", "volume-2") Âm báo
+            <span class="adm-caret">@await Html.PartialAsync("Admin/_Icon", "chevron-down")</span>
+        </button>
+        <div class="adm-dropdown-menu adm-popover" role="dialog" aria-label="Cài đặt âm báo">
+            <div class="adm-popover-title">Âm báo vận hành</div>
+            <button class="adm-btn adm-btn-sm adm-btn-block" type="button" data-sound-toggle>Âm báo</button>
+            <div class="adm-field">
+                <label class="adm-label" for="soundStyle">Kiểu âm</label>
+                <select class="adm-select" id="soundStyle" data-sound-style aria-label="Kiểu âm báo">
+                    <option value="classic">Classic</option>
+                    <option value="soft">Soft</option>
+                    <option value="sharp">Sharp</option>
+                </select>
+            </div>
+            <div class="adm-field">
+                <label class="adm-label" for="soundVolume">Âm lượng</label>
+                <input class="adm-input" id="soundVolume" data-sound-volume type="range" min="0" max="100" step="1" value="35" />
+            </div>
+        </div>
+    </div>;
+
+    Func<dynamic, object> ordersBody;
+    if (Model.RecentOrders.Any())
+    {
+        ordersBody = @<div class="adm-table-wrap">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Khách hàng</th>
+                        <th class="adm-num">Tổng tiền</th>
+                        <th>Trạng thái</th>
+                        <th>Thời gian</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.RecentOrders)
+                    {
+                        <tr>
+                            <td><strong>@order.OrderCode</strong></td>
+                            <td>@order.CustomerName<div class="adm-text-muted">@order.CustomerPhone</div></td>
+                            <td class="adm-num">@Money(order.FinalAmount)</td>
+                            <td>@await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.OrderStatus(order.Status))</td>
+                            <td class="adm-nowrap">@DateTimeText(order.OrderDate)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>;
+    }
+    else
+    {
+        ordersBody = @<div>@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+        {
+            Icon = "receipt",
+            Title = "Chưa có đơn hàng",
+            Message = "Đơn hàng mới nhất sẽ hiển thị tại đây."
+        })</div>;
+    }
+
+    Func<dynamic, object> alertsBody = @<div class="adm-stack-sm">
+        @foreach (var alert in Model.Alerts)
+        {
+            var style = AlertStyle(alert.Level);
+            <div class="adm-row" style="gap:10px;align-items:flex-start;">
+                <span class="adm-task-icon @style.Tone">@await Html.PartialAsync("Admin/_Icon", style.Icon)</span>
+                <div>
+                    <div class="adm-task-title">@alert.Title</div>
+                    <div class="adm-task-sub">@alert.Detail</div>
+                </div>
+            </div>
+        }
+    </div>;
 }
 
-<section class="staff-topbar">
-    <div>
-        <span class="staff-kicker">Staff workspace</span>
-        <h1>Trung tâm xử lý đơn hàng</h1>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Nhân viên",
+    Title = "Trung tâm xử lý đơn hàng",
+    Description = $"Đơn trong ngày {Model.WorkDate:dd/MM/yyyy} · cập nhật trạng thái, thu tiền và tra cứu tồn kho",
+    Actions = headerActions
+})
+
+<div class="adm-stack">
+    <div class="adm-kpi-grid">
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Đơn mới hôm nay",
+            Value = Model.NewOrdersToday.ToString("N0", vi),
+            Url = Url.Action("Orders", "Staff"),
+            UrlText = "Xem đơn hàng"
+        })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Đơn đang xử lý",
+            Value = Model.ProcessingOrders.ToString("N0", vi),
+            Note = "Đang chuẩn bị + đang giao",
+            Url = Url.Action("Orders", "Staff", new { orderStatus = OrderStatuses.Preparing }),
+            UrlText = "Xem đơn hàng"
+        })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Đơn cần giao",
+            Value = Model.OrdersToDeliver.ToString("N0", vi),
+            Url = Url.Action("Orders", "Staff", new { orderStatus = OrderStatuses.Delivering }),
+            UrlText = "Xem đơn hàng"
+        })
+        @await Html.PartialAsync("Admin/_KpiCard", new AdminKpiModel
+        {
+            Label = "Sản phẩm sắp hết",
+            Value = Model.LowStockProducts.ToString("N0", vi),
+            Url = Url.Action("Products", "Staff"),
+            UrlText = "Xem tồn kho"
+        })
     </div>
-    <div class="staff-quick-tools">
-        <button class="staff-btn" type="button" data-sound-toggle>
-            <i class="fa-solid fa-volume-high"></i>
-            Âm báo
-        </button>
-        <select class="staff-btn" data-sound-style style="min-width: 160px;">
-            <option value="classic">Âm: Classic</option>
-            <option value="soft">Âm: Soft</option>
-            <option value="sharp">Âm: Sharp</option>
-        </select>
-        <input class="staff-btn" data-sound-volume type="range" min="0" max="100" step="1" value="35" style="width: 160px; padding: 0 10px;" />
-        <button class="staff-btn primary" type="button" data-check-toggle>
-            <i class="fa-solid fa-fingerprint"></i>
-            Check-in
-        </button>
+
+    <div class="adm-grid-main-side">
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Đơn mới",
+            Icon = "receipt",
+            Actions = @<a class="adm-link-underline" href="@Url.Action("Orders", "Staff")">Xem tất cả</a>,
+            Body = ordersBody,
+            FlushBody = true
+        })
+        @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+        {
+            Title = "Cảnh báo nhanh",
+            Icon = "triangle-alert",
+            Description = $"{Model.Alerts.Count} mục cần chú ý",
+            Body = alertsBody
+        })
     </div>
-</section>
-
-
-        <section class="staff-section" id="dashboard">
-            <div class="staff-kpi-grid">
-                <div class="staff-kpi">
-                    <i class="fa-solid fa-cart-plus"></i>
-                    <span>Đơn mới hôm nay</span>
-                    <strong>@Model.NewOrdersToday</strong>
-                </div>
-                <div class="staff-kpi">
-                    <i class="fa-solid fa-hourglass-half"></i>
-                    <span>Đơn đang xử lý</span>
-                    <strong>@Model.ProcessingOrders</strong>
-                </div>
-                <div class="staff-kpi">
-                    <i class="fa-solid fa-truck-fast"></i>
-                    <span>Đơn cần giao</span>
-                    <strong>@Model.OrdersToDeliver</strong>
-                </div>
-                <div class="staff-kpi">
-                    <i class="fa-solid fa-box-open"></i>
-                    <span>Sản phẩm sắp hết</span>
-                    <strong>@Model.LowStockProducts</strong>
-                </div>
-            </div>
-
-            <div class="staff-grid">
-                <div class="staff-panel">
-                    <div class="staff-panel-head">
-                        <h2>Đơn mới</h2>
-                        <a asp-controller="Staff" asp-action="Orders">Xem tất cả</a>
-                    </div>
-                    <div class="staff-table-wrap">
-                        <table class="staff-table">
-                            <thead>
-                                <tr>
-                                    <th>Mã đơn</th>
-                                    <th>Khách hàng</th>
-                                    <th>Tổng tiền</th>
-                                    <th>Trạng thái</th>
-                                    <th>Thời gian</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (Model.RecentOrders.Any())
-                                {
-                                    foreach (var order in Model.RecentOrders)
-                                    {
-                                        <tr>
-                                            <td><a href="#order-@order.Id">@order.OrderCode</a></td>
-                                            <td>@order.CustomerName</td>
-                                            <td>@Money(order.TotalAmount)</td>
-                                            <td><span class="staff-status @order.StatusClass">@order.StatusText</span></td>
-                                            <td>@DateTimeText(order.OrderDate)</td>
-                                        </tr>
-                                    }
-                                }
-                                else
-                                {
-                                    <tr><td colspan="5">Chưa có đơn hàng.</td></tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="staff-panel">
-                    <div class="staff-panel-head">
-                        <h2>Cảnh báo nhanh</h2>
-                        <span>@Model.Alerts.Count mục</span>
-                    </div>
-                    <div class="staff-alert-list">
-                        @foreach (var alert in Model.Alerts)
-                        {
-                            <div class="staff-alert @alert.Level">
-                                <i class="fa-solid @alert.Icon"></i>
-                                <div>
-                                    <strong>@alert.Title</strong>
-                                    <span>@alert.Detail</span>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
-        </section>
+</div>
 
 @section Scripts {
-    <script>
-        document.querySelectorAll('.staff-nav a[href^="#"]').forEach(function (link) {
-            link.addEventListener('click', function () {
-                document.querySelectorAll('.staff-nav a').forEach(function (item) {
-                    item.classList.remove('active');
-                });
-                link.classList.add('active');
-            });
-        });
-
-        document.querySelectorAll('[data-print-target]').forEach(function (button) {
-            button.addEventListener('click', function () {
-                var target = document.getElementById(button.getAttribute('data-print-target'));
-                if (!target) return;
-                var win = window.open('', '_blank', 'width=760,height=900');
-                var printDocument = win.document;
-                printDocument.open();
-                printDocument.write('<!doctype html><title>In</title><body>');
-                printDocument.close();
-
-                var style = printDocument.createElement('style');
-                style.textContent = 'body{font-family:Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;padding:8px}';
-                printDocument.head.appendChild(style);
-                printDocument.body.innerHTML = target.innerHTML;
-                win.focus();
-                win.print();
-            });
-        });
-
-        var checkButton = document.querySelector('[data-check-toggle]');
-        var checkState = document.getElementById('staffCheckState');
-        var checkedIn = localStorage.getItem('staffCheckedIn') === '1';
-        function renderCheckState() {
-            if (checkButton) {
-                checkButton.innerHTML = checkedIn
-                    ? '<i class="fa-solid fa-door-open"></i> Check-out'
-                    : '<i class="fa-solid fa-fingerprint"></i> Check-in';
-            }
-            if (checkState) {
-                checkState.textContent = checkedIn ? 'Đang trong ca làm việc' : 'Chưa check-in';
-            }
-        }
-        if (checkButton) {
-            checkButton.addEventListener('click', function () {
-                checkedIn = !checkedIn;
-                localStorage.setItem('staffCheckedIn', checkedIn ? '1' : '0');
-                renderCheckState();
-            });
-        }
-        renderCheckState();
-
-        var findButton = document.querySelector('[data-find-order]');
-        if (findButton) {
-            findButton.addEventListener('click', function () {
-                var input = document.getElementById('staffQrInput');
-                var result = document.getElementById('staffQrResult');
-                var code = input ? input.value.trim().toUpperCase() : '';
-                var target = Array.from(document.querySelectorAll('[data-order-code]')).find(function (item) {
-                    return item.getAttribute('data-order-code').toUpperCase() === code;
-                });
-
-                if (target) {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    target.classList.add('pulse');
-                    window.setTimeout(function () { target.classList.remove('pulse'); }, 1400);
-                    if (result) result.textContent = 'Đã tìm thấy ' + code;
-                } else if (result) {
-                    result.textContent = 'Không tìm thấy mã đơn trong danh sách hiển thị.';
-                }
-            });
-        }
-
-        document.querySelectorAll('[data-notification-target]:not([data-notification-target=""])').forEach(function (item) {
-            item.addEventListener('click', function () {
-                var target = document.getElementById(item.getAttribute('data-notification-target'));
-                if (!target) return;
-                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                target.classList.add('pulse');
-                window.setTimeout(function () { target.classList.remove('pulse'); }, 1400);
-            });
-        });
-    </script>
     <script>
         window.operationalAlertsConfig = {
             feedUrl: '@Url.Action("Feed", "OperationalAlerts")',

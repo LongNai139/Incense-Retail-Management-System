@@ -1,86 +1,99 @@
 @model SV22T1080045.Shop.Models.ViewModels.Staff.StaffProductViewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.DomainModels
 
 @{
     ViewData["Title"] = "Sản phẩm";
     Layout = "_StaffLayout";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string Money(decimal value) => value.ToString("N0", vi) + "đ";
-    string ProductStatusClass(int quantity) => quantity <= 0 ? "staff-status-failed" : quantity < 5 ? "staff-status-pending" : "staff-status-done";
-    string ProductStatusText(int quantity) => quantity <= 0 ? "Hết hàng" : quantity < 5 ? "Sắp hết" : "Đủ hàng";
+    AdminBadgeModel StockBadge(int quantity) => quantity <= 0
+        ? AdminBadge.Of("Hết hàng", "danger")
+        : quantity < 5
+            ? AdminBadge.Of("Sắp hết", "warning")
+            : AdminBadge.Of("Đủ hàng", "success");
+
+    Func<dynamic, object> tableBody;
+    if (Model.Products.Any())
+    {
+        tableBody = @<tbody>
+            @foreach (var product in Model.Products)
+            {
+                <tr>
+                    <td>
+                        <strong>@product.ProductName</strong>
+                        <div class="adm-text-muted">@(product.Origin ?? "") · Đã bán @product.SoldCount</div>
+                    </td>
+                    <td>@product.CategoryName</td>
+                    <td class="adm-num">@Money(product.PriceAfterDiscount)</td>
+                    <td class="adm-num"><strong>@product.Quantity</strong> @product.UnitName</td>
+                    <td>@await Html.PartialAsync("Admin/_StatusBadge", StockBadge(product.Quantity))</td>
+                </tr>
+            }
+        </tbody>;
+    }
+    else
+    {
+        tableBody = @<tbody><tr><td colspan="5">@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+        {
+            Icon = "package",
+            Title = "Không tìm thấy sản phẩm",
+            Message = "Không có sản phẩm phù hợp với từ khóa tìm kiếm."
+        })</td></tr></tbody>;
+    }
 }
 
-<section class="staff-section">
-    <div class="staff-section-head">
-        <div>
-            <span class="staff-kicker">Tồn kho cơ bản</span>
-            <h2>Sản phẩm</h2>
-        </div>
-        <div class="staff-note">Staff chỉ được xem số lượng tồn để tư vấn và báo quản lý nhập hàng; không được cập nhật mặt hàng.</div>
-    </div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Nhân viên",
+    Title = "Sản phẩm",
+    Description = "Staff chỉ được xem số lượng tồn để tư vấn và báo quản lý nhập hàng; không được cập nhật mặt hàng."
+})
 
-    <form class="staff-filter" asp-controller="Staff" asp-action="Products" method="get">
-        <input type="search" name="productSearchValue" value="@Model.ProductSearchValue" placeholder="Tìm sản phẩm, danh mục, xuất xứ" />
-        <button class="staff-btn primary" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Tìm</button>
-        <a class="staff-btn" asp-controller="Staff" asp-action="Products"><i class="fa-solid fa-xmark"></i> Xóa lọc</a>
-    </form>
+<div class="adm-stack">
+    @await Html.PartialAsync("Admin/_FilterBar", new AdminFilterBarModel
+    {
+        Action = Url.Action("Products", "Staff")!,
+        SubmitText = "Tìm",
+        ResetUrl = Url.Action("Products", "Staff"),
+        Fields = @<text>
+            <input class="adm-input" type="search" name="productSearchValue" value="@Model.ProductSearchValue" placeholder="Tìm sản phẩm, danh mục, xuất xứ" />
+        </text>
+    })
 
-    <div class="staff-table-wrap">
-        <table class="staff-table">
-            <thead>
-                <tr>
-                    <th>Sản phẩm</th>
-                    <th>Danh mục</th>
-                    <th>Giá bán</th>
-                    <th>Tồn kho</th>
-                    <th>Trạng thái</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (Model.Products.Any())
-                {
-                    foreach (var product in Model.Products)
-                    {
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        FlushBody = true,
+        Body = @<div>
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
                         <tr>
-                            <td>
-                                <strong>@product.ProductName</strong>
-                                <span>@product.Origin · Đã bán @product.SoldCount</span>
-                            </td>
-                            <td>@product.CategoryName</td>
-                            <td>@Money(product.PriceAfterDiscount)</td>
-                            <td><strong>@product.Quantity @product.UnitName</strong></td>
-                            <td><span class="staff-status @ProductStatusClass(product.Quantity)">@ProductStatusText(product.Quantity)</span></td>
+                            <th>Sản phẩm</th>
+                            <th>Danh mục</th>
+                            <th class="adm-num">Giá bán</th>
+                            <th class="adm-num">Tồn kho</th>
+                            <th>Trạng thái</th>
                         </tr>
+                    </thead>
+                    @tableBody
+                </table>
+            </div>
+            <div class="adm-pagination" style="padding:12px 16px;">
+                <span class="adm-text-muted">Hiển thị @Model.ProductStartItem-@Model.ProductEndItem / @Model.ProductTotalItems sản phẩm</span>
+                <span>
+                    @if (Model.ProductPage > 1)
+                    {
+                        <a asp-controller="Staff" asp-action="Products" asp-route-productSearchValue="@Model.ProductSearchValue" asp-route-productPage="@(Model.ProductPage - 1)">‹ Trước</a>
                     }
-                }
-                else
-                {
-                    <tr><td colspan="5">Không tìm thấy sản phẩm phù hợp.</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-
-    <div class="staff-pagination">
-        <span>Hiển thị @Model.ProductStartItem-@Model.ProductEndItem / @Model.ProductTotalItems sản phẩm</span>
-        <div>
-            @if (Model.ProductPage > 1)
-            {
-                <a class="staff-btn" asp-controller="Staff" asp-action="Products" asp-route-productSearchValue="@Model.ProductSearchValue" asp-route-productPage="@(Model.ProductPage - 1)"><i class="fa-solid fa-chevron-left"></i> Trước</a>
-            }
-            else
-            {
-                <span class="staff-btn disabled"><i class="fa-solid fa-chevron-left"></i> Trước</span>
-            }
-            <span class="staff-page-count">Trang @Model.ProductPage / @Model.ProductTotalPages</span>
-            @if (Model.ProductPage < Model.ProductTotalPages)
-            {
-                <a class="staff-btn" asp-controller="Staff" asp-action="Products" asp-route-productSearchValue="@Model.ProductSearchValue" asp-route-productPage="@(Model.ProductPage + 1)">Sau <i class="fa-solid fa-chevron-right"></i></a>
-            }
-            else
-            {
-                <span class="staff-btn disabled">Sau <i class="fa-solid fa-chevron-right"></i></span>
-            }
+                    <span>Trang @Model.ProductPage / @Model.ProductTotalPages</span>
+                    @if (Model.ProductPage < Model.ProductTotalPages)
+                    {
+                        <a asp-controller="Staff" asp-action="Products" asp-route-productSearchValue="@Model.ProductSearchValue" asp-route-productPage="@(Model.ProductPage + 1)">Sau ›</a>
+                    }
+                </span>
+            </div>
         </div>
-    </div>
-</section>
+    })
+</div>

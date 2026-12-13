@@ -1,164 +1,205 @@
 @model SV22T1080045.Shop.Models.ViewModels.Staff.StaffOrderViewModel
 @using System.Globalization
-@using SV22T1080045.Shop.Admin.Controllers
+@using SV22T1080045.Shop.Admin.Ui
+@using SV22T1080045.Shop.DomainModels
 @using SV22T1080045.Shop.Models
+
 @{
     ViewData["Title"] = "Đơn hàng";
     Layout = "_StaffLayout";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string Money(decimal value) => value.ToString("N0", vi) + "đ";
-    string DateTimeText(DateTime value) => value.ToString("dd/MM HH:mm", vi);
 }
 
+@section Styles {
+    <style>
+        .staff-order { border-left: 3px solid transparent; }
+        .staff-order.is-urgent { border-left-color: var(--adm-danger); }
+        .staff-order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .staff-order-code { font-weight: 700; font-size: 15px; }
+        .staff-order-meta { color: var(--adm-text-muted); font-size: 12.5px; margin-top: 2px; }
+        .staff-order-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .staff-order-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .staff-order-actions form { display: flex; align-items: center; gap: 8px; margin: 0; }
+        .staff-order-detail { margin-top: 12px; border-top: 1px solid var(--adm-border); padding-top: 10px; }
+        .staff-order-detail > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--adm-accent-strong); list-style: none; display: flex; align-items: center; gap: 6px; }
+        .staff-order-detail > summary::before { content: "›"; display: inline-block; transition: transform .15s ease; }
+        .staff-order-detail[open] > summary::before { transform: rotate(90deg); }
+        .staff-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 12px 0; font-size: 13.5px; }
+        .staff-detail-grid > div { display: flex; flex-direction: column; gap: 4px; }
+        .staff-detail-grid strong { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--adm-text-faint); }
+        .staff-payment-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+        .staff-payment-form .adm-field { min-width: 200px; }
+        .staff-payment-history { margin: 12px 0; font-size: 13px; }
+        .staff-payment-history ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--adm-text-muted); }
+        .adm-print { display: none; }
+    </style>
+}
 
-<section class="staff-section">
-    <div class="staff-section-head">
-        <div>
-            <span class="staff-kicker">Chức năng chính</span>
-            <h2>Quản lý đơn hàng</h2>
-        </div>
-        <div class="staff-note">Hiển thị đơn ngày @Model.WorkDate.ToString("dd/MM/yyyy", vi) và đơn còn công nợ. Staff không thể xóa đơn hoặc chỉnh sửa tiền đơn hàng.</div>
-    </div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Nhân viên",
+    Title = "Đơn hàng",
+    Description = $"Đơn ngày {Model.WorkDate:dd/MM/yyyy} và đơn còn công nợ · Staff không thể xóa đơn hoặc chỉnh sửa tiền đơn hàng"
+})
 
-    <form class="staff-filter" asp-controller="Staff" asp-action="Orders" method="get">
-        <input type="search" name="orderSearchValue" value="@Model.OrderSearchValue" placeholder="Tìm mã đơn, khách, số điện thoại" />
-        <select name="orderStatus">
-            <option value="">Tất cả trạng thái</option>
-            <option value="1" selected="@(Model.OrderStatus == OrderStatuses.Pending ? "selected" : null)">Chờ xử lý</option>
-            <option value="2" selected="@(Model.OrderStatus == OrderStatuses.Preparing ? "selected" : null)">Đang chuẩn bị</option>
-            <option value="3" selected="@(Model.OrderStatus == OrderStatuses.Delivering ? "selected" : null)">Đang giao</option>
-            <option value="4" selected="@(Model.OrderStatus == OrderStatuses.Completed ? "selected" : null)">Hoàn thành</option>
-            <option value="-1" selected="@(Model.OrderStatus == OrderStatuses.Cancelled ? "selected" : null)">Giao thất bại</option>
-        </select>
-        <button class="staff-btn primary" type="submit"><i class="fa-solid fa-filter"></i> Lọc</button>
-        <a class="staff-btn" asp-controller="Staff" asp-action="Orders"><i class="fa-solid fa-xmark"></i> Xóa lọc</a>
-    </form>
+<div class="adm-stack">
+    @await Html.PartialAsync("Admin/_FilterBar", new AdminFilterBarModel
+    {
+        Action = Url.Action("Orders", "Staff")!,
+        SubmitText = "Lọc",
+        ResetUrl = Url.Action("Orders", "Staff"),
+        Fields = @<text>
+            <input class="adm-input" type="search" name="orderSearchValue" value="@Model.OrderSearchValue" placeholder="Tìm mã đơn, khách, số điện thoại" />
+            <select class="adm-select" name="orderStatus" aria-label="Trạng thái đơn">
+                <option value="">Tất cả trạng thái</option>
+                <option value="1" selected="@(Model.OrderStatus == OrderStatuses.Pending ? "selected" : null)">Chờ xử lý</option>
+                <option value="2" selected="@(Model.OrderStatus == OrderStatuses.Preparing ? "selected" : null)">Đang chuẩn bị</option>
+                <option value="3" selected="@(Model.OrderStatus == OrderStatuses.Delivering ? "selected" : null)">Đang giao</option>
+                <option value="4" selected="@(Model.OrderStatus == OrderStatuses.Completed ? "selected" : null)">Hoàn thành</option>
+                <option value="-1" selected="@(Model.OrderStatus == OrderStatuses.Cancelled ? "selected" : null)">Giao thất bại</option>
+            </select>
+        </text>
+    })
 
-    <div class="staff-order-list">
-        @if (Model.Orders.Any())
+    @if (Model.Orders.Any())
+    {
+        foreach (var order in Model.Orders)
         {
-            foreach (var order in Model.Orders)
-            {
-                var paymentReference = $"STAFF-{Guid.NewGuid():N}";
-                <article class="staff-order-card @(order.Status == OrderStatuses.Pending && order.OrderDate <= DateTime.Now.AddHours(-2) ? "urgent" : null)" id="order-@order.Id" data-order-code="@order.OrderCode">
-                    <div class="staff-order-main">
-                        <div>
-                            <div class="staff-order-code">@order.OrderCode</div>
-                            <div class="staff-order-meta">@order.CustomerName · @order.CustomerPhone · @DateTimeText(order.OrderDate)</div>
-                        </div>
-                        <div class="staff-order-money">@Money(order.FinalAmount)</div>
-                        <span class="staff-status @StaffController.StatusClass(order.Status)">@StaffController.StatusText(order.Status)</span>
-                        <span class="staff-status staff-status-neutral">@order.PaymentStatusText</span>
+            var paymentReference = $"STAFF-{Guid.NewGuid():N}";
+            var isUrgent = order.Status == OrderStatuses.Pending && order.OrderDate <= DateTime.Now.AddHours(-2);
+            <div class="adm-card staff-order @(isUrgent ? "is-urgent" : "")" id="order-@order.Id" data-order-code="@order.OrderCode">
+                <div class="staff-order-head">
+                    <div>
+                        <div class="staff-order-code">@order.OrderCode</div>
+                        <div class="staff-order-meta">@order.CustomerName · @order.CustomerPhone · @order.OrderDate.ToString("dd/MM HH:mm", vi)</div>
                     </div>
+                    <div class="staff-order-badges">
+                        <span class="adm-num" style="font-weight:700;font-size:15px;">@Money(order.FinalAmount)</span>
+                        @await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.OrderStatus(order.Status))
+                        @await Html.PartialAsync("Admin/_StatusBadge", AdminBadge.PaymentStatus(order.PaymentStatus))
+                    </div>
+                </div>
 
-                    <div class="staff-order-actions">
-                        <form asp-controller="Staff" asp-action="UpdateOrderStatus" method="post">
+                <div class="staff-order-actions">
+                    <form asp-controller="Staff" asp-action="UpdateOrderStatus" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@order.Id" />
+                        <select class="adm-select" name="status" aria-label="Trạng thái mới">
+                            <option value="1" selected="@(order.Status == OrderStatuses.Pending ? "selected" : null)">Chờ xử lý</option>
+                            <option value="2" selected="@(order.Status == OrderStatuses.Preparing ? "selected" : null)">Đang chuẩn bị</option>
+                            <option value="3" selected="@(order.Status == OrderStatuses.Delivering ? "selected" : null)">Đang giao</option>
+                            <option value="4" selected="@(order.Status == OrderStatuses.Completed ? "selected" : null)">Hoàn thành</option>
+                        </select>
+                        <button class="adm-btn adm-btn-primary adm-btn-sm" type="submit">
+                            @await Html.PartialAsync("Admin/_Icon", "save") Cập nhật
+                        </button>
+                    </form>
+                    @if (order.Status >= OrderStatuses.Pending && order.Status <= OrderStatuses.Delivering)
+                    {
+                        <form asp-controller="Staff" asp-action="CancelOrder" method="post" data-confirm="Hủy đơn @order.OrderCode? Hàng đã trừ sẽ được hoàn kho.">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="orderId" value="@order.Id" />
-                            <select name="status">
-                                <option value="1" selected="@(order.Status == OrderStatuses.Pending ? "selected" : null)">Chờ xử lý</option>
-                                <option value="2" selected="@(order.Status == OrderStatuses.Preparing ? "selected" : null)">Đang chuẩn bị</option>
-                                <option value="3" selected="@(order.Status == OrderStatuses.Delivering ? "selected" : null)">Đang giao</option>
-                                <option value="4" selected="@(order.Status == OrderStatuses.Completed ? "selected" : null)">Hoàn thành</option>
-                            </select>
-                            <button class="staff-btn primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Cập nhật</button>
+                            <button class="adm-btn adm-btn-sm" type="submit">
+                                @await Html.PartialAsync("Admin/_Icon", "ban") Hủy đơn
+                            </button>
                         </form>
-                        @if (order.Status >= OrderStatuses.Pending && order.Status <= OrderStatuses.Delivering)
-                        {
-                            <form asp-controller="Staff" asp-action="CancelOrder" method="post" data-confirm="Hủy đơn @order.OrderCode? Hàng đã trừ sẽ được hoàn kho.">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="orderId" value="@order.Id" />
-                                <button class="staff-btn" type="submit"><i class="fa-solid fa-ban"></i> Hủy đơn</button>
-                            </form>
-                        }
-                        <button class="staff-btn" type="button" data-print-target="invoice-@order.Id"><i class="fa-solid fa-print"></i> In hóa đơn</button>
-                        <button class="staff-btn" type="button" data-print-target="delivery-@order.Id"><i class="fa-solid fa-file-export"></i> Phiếu giao</button>
+                    }
+                    <button class="adm-btn adm-btn-sm adm-btn-ghost" type="button" data-print-target="invoice-@order.Id">
+                        @await Html.PartialAsync("Admin/_Icon", "file-invoice") In hóa đơn
+                    </button>
+                    <button class="adm-btn adm-btn-sm adm-btn-ghost" type="button" data-print-target="delivery-@order.Id">
+                        @await Html.PartialAsync("Admin/_Icon", "download") Phiếu giao
+                    </button>
+                </div>
+
+                <details class="staff-order-detail">
+                    <summary>Chi tiết đơn hàng</summary>
+                    <div class="staff-detail-grid">
+                        <div>
+                            <strong>Thông tin khách</strong>
+                            <span>@order.CustomerName</span>
+                            <span>@order.CustomerPhone</span>
+                            <span>@order.ShippingAddress</span>
+                        </div>
+                        <div>
+                            <strong>Thanh toán</strong>
+                            <span>Phương thức: @OrderStatusLabels.GetPaymentMethodText(order.PaymentMethod)</span>
+                            <span>Phải thu: @Money(order.FinalAmount)</span>
+                            <span>Đã thu/xác minh: @Money(order.PaidAmount)</span>
+                            <span>@(order.CustomerDebtId.HasValue ? "Còn nợ" : "Còn phải thanh toán"): @Money(order.RemainingAmount)</span>
+                            @if (!string.IsNullOrWhiteSpace(order.PaymentTransactionNo))
+                            {
+                                <span>Mã giao dịch: @order.PaymentTransactionNo</span>
+                            }
+                            @if (order.PaidAt.HasValue)
+                            {
+                                <span>Ghi nhận lúc: @order.PaidAt.Value.ToString("dd/MM/yyyy HH:mm", vi)</span>
+                            }
+                            @if (order.PaymentMethod == OrderPaymentMethods.Cod && order.Status == OrderStatuses.Completed && !order.CustomerDebtId.HasValue)
+                            {
+                                <span>Chưa có khoản phải thu gắn với đơn này.</span>
+                            }
+                        </div>
                     </div>
 
-                    <details class="staff-order-detail">
-                        <summary>Chi tiết đơn hàng</summary>
-                        <div class="staff-detail-grid">
-                            <div>
-                                <strong>Thông tin khách</strong>
-                                <span>@order.CustomerName</span>
-                                <span>@order.CustomerPhone</span>
-                                <span>@order.ShippingAddress</span>
+                    @if (Model.CanCollectPayment && order.CustomerDebtId.HasValue && order.RemainingAmount > 0)
+                    {
+                        <form asp-controller="Staff" asp-action="RecordOrderPayment" method="post" class="staff-payment-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="orderId" value="@order.Id" />
+                            <input type="hidden" name="paymentReference" value="@paymentReference" />
+                            <div class="adm-field">
+                                <label class="adm-label" for="pay-@order.Id">Số tiền thực thu</label>
+                                <input class="adm-input" id="pay-@order.Id" name="paymentAmount" type="number" min="0.01" max="@order.RemainingAmount" step="0.01" required />
                             </div>
-                            <div>
-                                <strong>Lịch sử trạng thái</strong>
-                                <span>Hiện tại: @StaffController.StatusText(order.Status)</span>
-                                <strong>Thanh toán</strong>
-                                <span>Phương thức: @OrderStatusLabels.GetPaymentMethodText(order.PaymentMethod)</span>
-                                <span>Phải thu: @Money(order.FinalAmount)</span>
-                                <span>Đã thu/xác minh: @Money(order.PaidAmount)</span>
-                                <span>@(order.CustomerDebtId.HasValue ? "Còn nợ" : "Còn phải thanh toán"): @Money(order.RemainingAmount)</span>
-                                @if (!string.IsNullOrWhiteSpace(order.PaymentTransactionNo))
-                                {
-                                    <span>Mã giao dịch: @order.PaymentTransactionNo</span>
-                                }
-                                @if (order.PaidAt.HasValue)
-                                {
-                                    <span>Ghi nhận lúc: @order.PaidAt.Value.ToString("dd/MM/yyyy HH:mm", vi)</span>
-                                }
-                                @if (order.PaymentMethod == OrderPaymentMethods.Cod && order.Status == OrderStatuses.Completed && !order.CustomerDebtId.HasValue)
-                                {
-                                    <span>Chưa có khoản phải thu gắn với đơn này.</span>
-                                }
+                            <button class="adm-btn adm-btn-primary adm-btn-sm" type="submit">Ghi nhận khoản thu</button>
+                        </form>
+                    }
+                    @if (Model.CanVerifyQrPayment && order.PaymentMethod == OrderPaymentMethods.QrTransfer && order.PaymentStatus == OrderPaymentStatuses.PendingVerification)
+                    {
+                        <form asp-controller="Staff" asp-action="VerifyQrPayment" method="post" class="staff-payment-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="orderId" value="@order.Id" />
+                            <div class="adm-field">
+                                <label class="adm-label" for="qr-amt-@order.Id">Số tiền thực nhận (phải khớp @Money(order.FinalAmount))</label>
+                                <input class="adm-input" id="qr-amt-@order.Id" name="receivedAmount" type="number" min="0.01" step="0.01" value="@order.FinalAmount" required />
                             </div>
+                            <div class="adm-field">
+                                <label class="adm-label" for="qr-ref-@order.Id">Mã tham chiếu giao dịch đã đối chiếu</label>
+                                <input class="adm-input" id="qr-ref-@order.Id" name="paymentReference" maxlength="100" required />
+                            </div>
+                            <button class="adm-btn adm-btn-primary adm-btn-sm" type="submit">Xác nhận đã nhận đủ tiền</button>
+                        </form>
+                    }
+                    @if (order.PaymentHistory.Count > 0)
+                    {
+                        <div class="staff-payment-history">
+                            <strong>Lịch sử công nợ và thu tiền</strong>
+                            <ul>
+                                @foreach (var entry in order.PaymentHistory)
+                                {
+                                    <li>
+                                        @entry.TransactionDate.ToString("dd/MM/yyyy HH:mm", vi) ·
+                                        @(entry.TransactionType == CustomerDebtTransactionTypes.Debit ? "Phát sinh nợ" : "Đã thu")
+                                        @Money(entry.Amount) · còn @Money(entry.BalanceAfter)
+                                        @if (!string.IsNullOrWhiteSpace(entry.Reference))
+                                        {
+                                            <span>(@entry.Reference)</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
                         </div>
-                        @if (Model.CanCollectPayment && order.CustomerDebtId.HasValue && order.RemainingAmount > 0)
-                        {
-                            <form asp-controller="Staff" asp-action="RecordOrderPayment" method="post" class="staff-payment-form">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="orderId" value="@order.Id" />
-                                <input type="hidden" name="paymentReference" value="@paymentReference" />
-                                <label>Số tiền thực thu
-                                    <input name="paymentAmount" type="number" min="0.01" max="@order.RemainingAmount" step="0.01" required />
-                                </label>
-                                <button class="staff-btn primary" type="submit"><i class="fa-solid fa-money-bill-transfer"></i> Ghi nhận khoản thu</button>
-                            </form>
-                        }
-                        @if (Model.CanVerifyQrPayment && order.PaymentMethod == OrderPaymentMethods.QrTransfer && order.PaymentStatus == OrderPaymentStatuses.PendingVerification)
-                        {
-                            <form asp-controller="Staff" asp-action="VerifyQrPayment" method="post" class="staff-payment-form">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="orderId" value="@order.Id" />
-                                <label>Số tiền thực nhận (phải khớp @Money(order.FinalAmount))
-                                    <input name="receivedAmount" type="number" min="0.01" step="0.01" value="@order.FinalAmount" required />
-                                </label>
-                                <label>Mã tham chiếu giao dịch đã đối chiếu
-                                    <input name="paymentReference" maxlength="100" required />
-                                </label>
-                                <button class="staff-btn primary" type="submit">Xác nhận đã nhận đủ tiền</button>
-                            </form>
-                        }
-                        @if (order.PaymentHistory.Count > 0)
-                        {
-                            <div class="staff-payment-history">
-                                <strong>Lịch sử công nợ và thu tiền</strong>
-                                <ul>
-                                    @foreach (var entry in order.PaymentHistory)
-                                    {
-                                        <li>
-                                            @entry.TransactionDate.ToString("dd/MM/yyyy HH:mm", vi) ·
-                                            @(entry.TransactionType == CustomerDebtTransactionTypes.Debit ? "Phát sinh nợ" : "Đã thu")
-                                            @Money(entry.Amount) · còn @Money(entry.BalanceAfter)
-                                            @if (!string.IsNullOrWhiteSpace(entry.Reference))
-                                            {
-                                                <span>(@entry.Reference)</span>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
-                            </div>
-                        }
-                        <table class="staff-table compact">
+                    }
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
                             <thead>
                                 <tr>
                                     <th>Sản phẩm</th>
-                                    <th>SL</th>
-                                    <th>Đơn giá</th>
-                                    <th>Thành tiền</th>
+                                    <th class="adm-num">SL</th>
+                                    <th class="adm-num">Đơn giá</th>
+                                    <th class="adm-num">Thành tiền</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -166,39 +207,67 @@
                                 {
                                     <tr>
                                         <td>@item.ProductName</td>
-                                        <td>@item.Quantity</td>
-                                        <td>@Money(item.UnitPrice)</td>
-                                        <td>@Money(item.LineTotal)</td>
+                                        <td class="adm-num">@item.Quantity</td>
+                                        <td class="adm-num">@Money(item.UnitPrice)</td>
+                                        <td class="adm-num">@Money(item.LineTotal)</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
-                    </details>
+                    </div>
+                </details>
 
-                    <div class="staff-print" id="invoice-@order.Id">
-                        <h2>Hóa đơn @order.OrderCode</h2>
-                        <p>@order.CustomerName - @order.CustomerPhone</p>
-                        <p>@order.ShippingAddress</p>
-                        <table>
-                            @foreach (var item in order.Items)
-                            {
-                                <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@Money(item.LineTotal)</td></tr>
-                            }
-                        </table>
-                        <strong>Tổng: @Money(order.FinalAmount)</strong>
-                    </div>
-                    <div class="staff-print" id="delivery-@order.Id">
-                        <h2>Phiếu giao hàng @order.OrderCode</h2>
-                        <p>Người nhận: @order.CustomerName</p>
-                        <p>SĐT: @order.CustomerPhone</p>
-                        <p>Địa chỉ: @order.ShippingAddress</p>
-                    </div>
-                </article>
-            }
+                <div class="adm-print" id="invoice-@order.Id">
+                    <h2>Hóa đơn @order.OrderCode</h2>
+                    <p>@order.CustomerName - @order.CustomerPhone</p>
+                    <p>@order.ShippingAddress</p>
+                    <table>
+                        @foreach (var item in order.Items)
+                        {
+                            <tr><td>@item.ProductName</td><td>@item.Quantity</td><td>@Money(item.LineTotal)</td></tr>
+                        }
+                    </table>
+                    <strong>Tổng: @Money(order.FinalAmount)</strong>
+                </div>
+                <div class="adm-print" id="delivery-@order.Id">
+                    <h2>Phiếu giao hàng @order.OrderCode</h2>
+                    <p>Người nhận: @order.CustomerName</p>
+                    <p>SĐT: @order.CustomerPhone</p>
+                    <p>Địa chỉ: @order.ShippingAddress</p>
+                </div>
+            </div>
         }
-        else
+    }
+    else
+    {
+        @await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
         {
-            <div class="staff-empty">Không tìm thấy đơn hàng phù hợp.</div>
-        }
-    </div>
-</section>
+            Icon = "receipt",
+            Title = "Không tìm thấy đơn hàng",
+            Message = "Không có đơn phù hợp với bộ lọc hiện tại."
+        })
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-print-target]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var target = document.getElementById(button.getAttribute('data-print-target'));
+                if (!target) return;
+                var win = window.open('', '_blank', 'width=760,height=900');
+                var printDocument = win.document;
+                printDocument.open();
+                printDocument.write('<!doctype html><title>In</title><body>');
+                printDocument.close();
+
+                var style = printDocument.createElement('style');
+                style.textContent = 'body{font-family:Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;padding:8px}';
+                printDocument.head.appendChild(style);
+                printDocument.body.innerHTML = target.innerHTML;
+                win.focus();
+                win.print();
+            });
+        });
+    </script>
+}

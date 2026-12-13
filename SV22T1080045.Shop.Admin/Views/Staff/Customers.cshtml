@@ -1,40 +1,71 @@
 @model SV22T1080045.Shop.Models.ViewModels.Staff.StaffCustomerViewModel
 @using System.Globalization
+@using SV22T1080045.Shop.Admin.Ui
 
 @{
     ViewData["Title"] = "Khách hàng";
     Layout = "_StaffLayout";
     var vi = CultureInfo.GetCultureInfo("vi-VN");
+
+    Func<dynamic, object> tableBody;
+    if (Model.Customers.Any())
+    {
+        tableBody = @<tbody>
+            @foreach (var customer in Model.Customers)
+            {
+                <tr>
+                    <td>
+                        <strong>@customer.CustomerName</strong>
+                        @if (customer.RecentProducts.Any())
+                        {
+                            <div class="adm-text-muted">@string.Join(", ", customer.RecentProducts.Take(3))</div>
+                        }
+                    </td>
+                    <td>@customer.MaskedPhone</td>
+                    <td>@customer.MaskedEmail</td>
+                    <td class="adm-num">@customer.OrderCount</td>
+                    <td class="adm-nowrap">@(customer.LastOrderDate?.ToString("dd/MM/yyyy", vi) ?? "Chưa mua")</td>
+                </tr>
+            }
+        </tbody>;
+    }
+    else
+    {
+        tableBody = @<tbody><tr><td colspan="5">@await Html.PartialAsync("Admin/_EmptyState", new AdminEmptyModel
+        {
+            Icon = "users",
+            Title = "Chưa có khách hàng",
+            Message = "Khách hàng gần đây sẽ hiển thị tại đây."
+        })</td></tr></tbody>;
+    }
 }
 
-<section class="staff-section">
-    <div class="staff-section-head">
-        <div>
-            <span class="staff-kicker">Tra cứu khách</span>
-            <h2>Bối cảnh khách hàng</h2>
-        </div>
-        <div class="staff-note">Dùng để nhận diện khách khi gọi xác nhận đơn và xem thói quen mua gần đây. Email và số điện thoại được ẩn bớt.</div>
-    </div>
+@await Html.PartialAsync("Admin/_PageHeader", new AdminPageHeaderModel
+{
+    Eyebrow = "Trầm Hương Shop · Nhân viên",
+    Title = "Khách hàng",
+    Description = "Dùng để nhận diện khách khi gọi xác nhận đơn và xem thói quen mua gần đây. Email và số điện thoại được ẩn bớt."
+})
 
-    <div class="staff-customer-grid">
-        @foreach (var customer in Model.Customers)
-        {
-            <article class="staff-customer">
-                <strong>@customer.CustomerName</strong>
-                <span>@customer.MaskedPhone</span>
-                <span>@customer.MaskedEmail</span>
-                <div>@customer.OrderCount đơn · @(customer.LastOrderDate?.ToString("dd/MM/yyyy", vi) ?? "Chưa mua")</div>
-                @if (customer.RecentProducts.Any())
-                {
-                    <div class="staff-customer-products">
-                        <span>Sản phẩm gần đây:</span>
-                        @foreach (var product in customer.RecentProducts.Take(3))
-                        {
-                            <span>@product</span>
-                        }
-                    </div>
-                }
-            </article>
-        }
-    </div>
-</section>
+<div class="adm-stack">
+    @await Html.PartialAsync("Admin/_Card", new AdminCardModel
+    {
+        FlushBody = true,
+        Body = @<div>
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Khách hàng</th>
+                            <th>Số điện thoại</th>
+                            <th>Email</th>
+                            <th class="adm-num">Đơn hàng</th>
+                            <th>Mua gần nhất</th>
+                        </tr>
+                    </thead>
+                    @tableBody
+                </table>
+            </div>
+        </div>
+    })
+</div>
