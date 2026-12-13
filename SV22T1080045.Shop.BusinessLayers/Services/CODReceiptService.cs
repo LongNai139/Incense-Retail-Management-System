@@ -13,20 +13,17 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     public class CODReceiptService : ICODReceiptService
     {
         private readonly ICODReceiptDAL _codReceiptDAL;
-        private readonly IOrderDAL _orderDAL;
         private readonly ICustomerDebtService _customerDebtService;
         private readonly IDebtExceptionDAL _debtExceptionDAL;
         private readonly ShopDbContext _context;
 
         public CODReceiptService(
             ICODReceiptDAL codReceiptDAL,
-            IOrderDAL orderDAL,
             ICustomerDebtService customerDebtService,
             IDebtExceptionDAL debtExceptionDAL,
             ShopDbContext context)
         {
             _codReceiptDAL = codReceiptDAL;
-            _orderDAL = orderDAL;
             _customerDebtService = customerDebtService;
             _debtExceptionDAL = debtExceptionDAL;
             _context = context;
@@ -59,86 +56,127 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (existingReceipt != null)
                 return (true, "Phiếu thu đã tồn tại (idempotent)", existingReceipt);
 
-            // Kiểm tra đơn hàng
-            var order = _orderDAL.GetOrder(orderId);
-            if (order == null)
-                return (false, "Đơn hàng không tồn tại", null);
-
-            if (order.PaymentMethod != OrderPaymentMethods.Cod)
-                return (false, "Đơn hàng không phải COD", null);
-
-            if (order.Status == OrderStatuses.Cancelled)
-                return (false, "Đơn hàng đã bị hủy", null);
-
-            // Không cho tạo receipt nếu CustomerDebt đã tồn tại
-            if (_customerDebtService.DebtExistsForOrder(orderId))
-                return (false, "Công nợ cho đơn hàng này đã được tạo. Vui lòng thanh toán qua màn hình công nợ.", null);
-
-            // Kiểm tra FinalAmount
-            if (order.FinalAmount <= 0)
-            {
-                // Tạo exception cho FinalAmount = 0 hoặc âm
-                var exception = new DebtException
-                {
-                    OrderId = orderId,
-                    ExceptionType = order.FinalAmount < 0 ? DebtExceptionTypes.FinalAmountNegative : DebtExceptionTypes.FinalAmountZero,
-                    OrderCode = OrderStatusLabels.FormatOrderCode(orderId),
-                    TotalAmount = order.TotalAmount,
-                    DiscountAmount = order.DiscountAmount,
-                    FinalAmount = order.FinalAmount,
-                    VoucherId = order.VoucherId,
-                    VoucherCode = order.VoucherCode,
-                    Description = $"FinalAmount = {order.FinalAmount} khi tạo COD receipt",
-                    DetectedAt = DateTime.Now,
-                    Status = CODReceiptStatuses.Pending,
-                    CreatedTime = DateTime.Now
-                };
-                _debtExceptionDAL.Add(exception);
-                return (false, $"FinalAmount không hợp lệ ({order.FinalAmount}). Đã ghi ngoại lệ.", null);
-            }
-
-            // Tạo receipt Pending
-            var receipt = new CODReceipt
-            {
-                OrderId = orderId,
-                ReceiptCode = $"COD{DateTime.Now:yyyyMMddHHmmss}{Guid.NewGuid():N}",
-                Amount = amount,
-                PaymentMethod = paymentMethod.Trim(),
-                Status = CODReceiptStatuses.Pending,
-                Reference = reference?.Trim(),
-                Description = description?.Trim(),
-                CollectedBy = collectedBy,
-                CollectedAt = DateTime.Now,
-                IdempotencyKey = idempotencyKey.Trim(),
-                CreatedTime = DateTime.Now,
-                UpdatedTime = null,
-                RowVersion = Array.Empty<byte>()
-            };
-
-            int receiptId;
+            // Khóa row Orders (UPDLOCK,HOLDLOCK) trong transaction — serialize với
+            // hoàn thành đơn (StaffService), VerifyReceipt và CompleteCODOrder để
+            // tránh phiếu Pending mồ côi khi đơn vừa được complete (F1).
+            using var transaction = _context.Database.BeginTransaction();
             try
             {
-                receiptId = _codReceiptDAL.Add(receipt);
-            }
-            catch (SqlException ex) when (ex.Number is 2601 or 2627)
-            {
-                // Race: request khác cùng (OrderId, IdempotencyKey) đã insert trước
-                // (check-then-insert ở trên không chặn được) → trả lại phiếu đã tồn tại.
-                var existing = _codReceiptDAL.GetByOrderIdAndIdempotencyKey(orderId, idempotencyKey.Trim());
-                if (existing != null)
-                    return (true, "Phiếu thu đã tồn tại (idempotent)", existing);
-                return (false, "Không thể tạo phiếu thu do xung đột dữ liệu", null);
+                var order = _context.Orders
+                    .FromSqlRaw("SELECT * FROM Orders WITH (UPDLOCK, HOLDLOCK) WHERE Id = {0}", orderId)
+                    .AsNoTracking()
+                    .FirstOrDefault();
+
+                if (order == null)
+                {
+                    transaction.Rollback();
+                    return (false, "Đơn hàng không tồn tại", null);
+                }
+
+                if (order.PaymentMethod != OrderPaymentMethods.Cod)
+                {
+                    transaction.Rollback();
+                    return (false, "Đơn hàng không phải COD", null);
+                }
+
+                if (order.Status == OrderStatuses.Cancelled)
+                {
+                    transaction.Rollback();
+                    return (false, "Đơn hàng đã bị hủy", null);
+                }
+
+                // Đơn đã hoàn thành: phiếu thu phải được xử lý trước khi complete;
+                // tạo phiếu lúc này sẽ mồ côi vì công nợ đã chốt (F1).
+                if (order.Status == OrderStatuses.Completed)
+                {
+                    transaction.Rollback();
+                    return (false, "Đơn hàng đã hoàn thành. Không thể tạo phiếu thu COD — vui lòng thu tiền qua màn hình công nợ.", null);
+                }
+
+                // Không cho tạo receipt nếu CustomerDebt đã tồn tại
+                if (_customerDebtService.DebtExistsForOrder(orderId))
+                {
+                    transaction.Rollback();
+                    return (false, "Công nợ cho đơn hàng này đã được tạo. Vui lòng thanh toán qua màn hình công nợ.", null);
+                }
+
+                // Kiểm tra FinalAmount
+                if (order.FinalAmount <= 0)
+                {
+                    // Tạo exception cho FinalAmount = 0 hoặc âm
+                    var exception = new DebtException
+                    {
+                        OrderId = orderId,
+                        ExceptionType = order.FinalAmount < 0 ? DebtExceptionTypes.FinalAmountNegative : DebtExceptionTypes.FinalAmountZero,
+                        OrderCode = OrderStatusLabels.FormatOrderCode(orderId),
+                        TotalAmount = order.TotalAmount,
+                        DiscountAmount = order.DiscountAmount,
+                        FinalAmount = order.FinalAmount,
+                        VoucherId = order.VoucherId,
+                        VoucherCode = order.VoucherCode,
+                        Description = $"FinalAmount = {order.FinalAmount} khi tạo COD receipt",
+                        DetectedAt = DateTime.Now,
+                        Status = CODReceiptStatuses.Pending,
+                        CreatedTime = DateTime.Now
+                    };
+                    _debtExceptionDAL.Add(exception);
+                    transaction.Commit();
+                    return (false, $"FinalAmount không hợp lệ ({order.FinalAmount}). Đã ghi ngoại lệ.", null);
+                }
+
+                // Tạo receipt Pending
+                var receipt = new CODReceipt
+                {
+                    OrderId = orderId,
+                    ReceiptCode = $"COD{DateTime.Now:yyyyMMddHHmmss}{Guid.NewGuid():N}",
+                    Amount = amount,
+                    PaymentMethod = paymentMethod.Trim(),
+                    Status = CODReceiptStatuses.Pending,
+                    Reference = reference?.Trim(),
+                    Description = description?.Trim(),
+                    CollectedBy = collectedBy,
+                    CollectedAt = DateTime.Now,
+                    IdempotencyKey = idempotencyKey.Trim(),
+                    CreatedTime = DateTime.Now,
+                    UpdatedTime = null,
+                    RowVersion = Array.Empty<byte>()
+                };
+
+                int receiptId;
+                try
+                {
+                    receiptId = _codReceiptDAL.Add(receipt);
+                }
+                catch (SqlException ex) when (ex.Number is 2601 or 2627)
+                {
+                    // Race: request khác cùng (OrderId, IdempotencyKey) đã insert trước
+                    // (check-then-insert ở trên không chặn được) → trả lại phiếu đã tồn tại.
+                    transaction.Rollback();
+                    var existing = _codReceiptDAL.GetByOrderIdAndIdempotencyKey(orderId, idempotencyKey.Trim());
+                    if (existing != null)
+                        return (true, "Phiếu thu đã tồn tại (idempotent)", existing);
+                    return (false, "Không thể tạo phiếu thu do xung đột dữ liệu", null);
+                }
+                catch (Exception ex)
+                {
+                    transaction.Rollback();
+                    return (false, $"Lỗi tạo phiếu thu: {ex.Message}", null);
+                }
+
+                if (receiptId <= 0)
+                {
+                    transaction.Rollback();
+                    return (false, "Không thể tạo phiếu thu", null);
+                }
+
+                transaction.Commit();
+                receipt.Id = receiptId;
+                return (true, "Tạo phiếu thu thành công", receipt);
             }
             catch (Exception ex)
             {
                 return (false, $"Lỗi tạo phiếu thu: {ex.Message}", null);
             }
-
-            if (receiptId <= 0)
-                return (false, "Không thể tạo phiếu thu", null);
-
-            receipt.Id = receiptId;
-            return (true, "Tạo phiếu thu thành công", receipt);
         }
 
         public (bool Success, string Message, CODReceipt? Receipt) VerifyReceipt(int receiptId, int verifiedBy)

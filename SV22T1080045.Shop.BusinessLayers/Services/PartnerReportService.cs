@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SV22T1080045.Shop.Abstractions.Contracts.Partners;
 using SV22T1080045.Shop.Abstractions.Interfaces;
@@ -18,6 +19,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     /// </summary>
     public class PartnerReportService : IPartnerReportService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private const int MaxOrders = 500;
         private const decimal Epsilon = 0.5m;
 
@@ -644,12 +647,12 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 if (l.ReversedAt == null && net < -Epsilon)
                 {
                     Add("LotBalance", $"Lot {sourceName} âm", "PartnerAdvanceLot", l.Id, l.PartnerId,
-                        $"Lot#{l.Id}", $"Số dư lot ({net:N0}đ) âm — không hợp lệ.", net);
+                        $"Lot#{l.Id}", $"Số dư lot ({net.ToString("N0", VndCulture)}đ) âm — không hợp lệ.", net);
                 }
                 if (l.ReversedAt != null && net > Epsilon)
                 {
                     Add("LotBalance", $"Lot {sourceName} đã đảo còn dư", "PartnerAdvanceLot", l.Id, l.PartnerId,
-                        $"Lot#{l.Id}", $"Lot đã đảo nhưng số dư còn {net:N0}đ — reversal chưa đủ.", net);
+                        $"Lot#{l.Id}", $"Lot đã đảo nhưng số dư còn {net.ToString("N0", VndCulture)}đ — reversal chưa đủ.", net);
                 }
                 // Lot Advance phải gắn phiếu thu tồn tại; ReturnCredit không dùng PaymentId.
                 if (l.SourceType == PartnerCreditSources.Advance && l.PaymentId != null)
@@ -721,8 +724,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             {
                 Add("LedgerMismatch", "Sổ cái lệch tổng hóa đơn + legacy + điều chỉnh",
                     "Partner", row.PartnerId, row.PartnerId, row.PartnerCode,
-                    $"Ledger={row.LedgerOutstanding:N0}đ, Invoice={row.InvoiceOutstanding:N0}đ, " +
-                    $"Legacy={row.UnattributedLegacy:N0}đ, Adj={row.AdjustmentsNet:N0}đ, chênh {row.ReconciliationDiff:N0}đ.",
+                    $"Ledger={row.LedgerOutstanding.ToString("N0", VndCulture)}đ, Invoice={row.InvoiceOutstanding.ToString("N0", VndCulture)}đ, " +
+                    $"Legacy={row.UnattributedLegacy.ToString("N0", VndCulture)}đ, Adj={row.AdjustmentsNet.ToString("N0", VndCulture)}đ, chênh {row.ReconciliationDiff.GetValueOrDefault().ToString("N0", VndCulture)}đ.",
                     row.ReconciliationDiff);
             }
 
@@ -769,7 +772,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     if (unalloc < -Epsilon)
                         Add("ReceiptOverAllocated", "Phiếu thu phân bổ vượt số tiền",
                             "PartnerPayment", p.Id, p.PartnerId, p.PaymentCode,
-                            $"Confirmed {p.Amount:N0}đ nhưng đã dùng {used:N0}đ — unallocated {unalloc:N0}đ.", unalloc);
+                            $"Confirmed {p.Amount.ToString("N0", VndCulture)}đ nhưng đã dùng {used.ToString("N0", VndCulture)}đ — unallocated {unalloc.ToString("N0", VndCulture)}đ.", unalloc);
                 }
             }
 
@@ -806,7 +809,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     if (outstanding < -Epsilon)
                         Add("InvoiceOverAllocated", "Hóa đơn phân bổ vượt tổng tiền",
                             "PartnerInvoice", inv.Id, inv.PartnerId, inv.InvoiceCode,
-                            $"Total {inv.TotalAmount:N0}đ nhưng đã phân bổ/dùng {inv.TotalAmount - outstanding:N0}đ — outstanding {outstanding:N0}đ.", outstanding);
+                            $"Total {inv.TotalAmount.ToString("N0", VndCulture)}đ nhưng đã phân bổ/dùng {(inv.TotalAmount - outstanding).ToString("N0", VndCulture)}đ — outstanding {outstanding.ToString("N0", VndCulture)}đ.", outstanding);
                 }
             }
 

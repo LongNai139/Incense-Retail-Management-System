@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using SV22T1080045.Shop.Abstractions.Contracts.Partners;
@@ -12,6 +13,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     /// </summary>
     internal static class PartnerEmailTemplate
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         public static string EventLabel(string eventType) => eventType switch
         {
             PartnerEmailEventTypes.InvoiceConfirmed => "Hóa đơn được xác nhận",
@@ -87,7 +90,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             sb.AppendLine($"Trầm Hương Shop — {EventLabel(eventType)}");
             sb.AppendLine($"Đối tác: {partnerName} ({partnerCode})");
             sb.AppendLine($"Mã: {p.EntityCode}");
-            if (p.Amount.HasValue) sb.AppendLine($"Số tiền: {p.Amount.Value:N0}đ");
+            if (p.Amount.HasValue) sb.AppendLine($"Số tiền: {p.Amount.Value.ToString("N0", VndCulture)}đ");
             sb.AppendLine($"Thời gian: {p.EventDate:dd/MM/yyyy HH:mm}");
             sb.AppendLine($"Trạng thái: {p.StatusText}");
             if (!string.IsNullOrWhiteSpace(p.Note)) sb.AppendLine($"Ghi chú: {p.Note}");
@@ -98,7 +101,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
         private static string BodyParagraph(string eventType, PartnerEmailPayload p)
         {
-            var amount = p.Amount.HasValue ? $"{p.Amount.Value:N0}đ" : "—";
+            var amount = p.Amount.HasValue ? $"{p.Amount.Value.ToString("N0", VndCulture)}đ" : "—";
             return eventType switch
             {
                 PartnerEmailEventTypes.InvoiceConfirmed =>
@@ -139,7 +142,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             sb.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin-top:8px;\">");
             sb.Append(Row("Mã giao dịch", WebUtility.HtmlEncode(p.EntityCode)));
             if (p.Amount.HasValue)
-                sb.Append(Row("Số tiền", WebUtility.HtmlEncode($"{p.Amount.Value:N0}đ")));
+                sb.Append(Row("Số tiền", WebUtility.HtmlEncode($"{p.Amount.Value.ToString("N0", VndCulture)}đ")));
             sb.Append(Row("Thời gian", WebUtility.HtmlEncode(p.EventDate.ToString("dd/MM/yyyy HH:mm"))));
             sb.Append(Row("Trạng thái", WebUtility.HtmlEncode(p.StatusText)));
             sb.Append("</table>");

@@ -48,6 +48,13 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 return 0;
             }
 
+            // VND nguyên: đơn giá trên phiếu kho cũng phải là số nguyên.
+            if (request.UnitPrice != decimal.Truncate(request.UnitPrice))
+            {
+                error = "Đơn giá phải là số nguyên (VND).";
+                return 0;
+            }
+
             switch (type.ToLowerInvariant())
             {
                 case "import":

@@ -23,7 +23,7 @@ namespace SV22T1080045.Shop.DomainModels
                 return 0;
 
             if (discountPercent > 0)
-                return Math.Round(listPrice * (100 - discountPercent) / 100, 0);
+                return Math.Round(listPrice * (100 - discountPercent) / 100, 0, MidpointRounding.AwayFromZero);
 
             if (priceAfterDiscount > 0 && priceAfterDiscount <= listPrice)
                 return priceAfterDiscount;
@@ -53,7 +53,7 @@ namespace SV22T1080045.Shop.DomainModels
             if (discountPercent <= 0)
                 return listPrice;
 
-            return Math.Round(listPrice * (100 - discountPercent) / 100, 0);
+            return Math.Round(listPrice * (100 - discountPercent) / 100, 0, MidpointRounding.AwayFromZero);
         }
     }
 }

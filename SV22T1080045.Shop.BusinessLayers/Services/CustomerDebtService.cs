@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SV22T1080045.Shop.Abstractions.Interfaces;
@@ -12,6 +15,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 {
     public class CustomerDebtService : ICustomerDebtService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private readonly IDebtExceptionDAL _debtExceptionDAL;
         private readonly ShopDbContext _context;
         private readonly ILogger<CustomerDebtService> _logger;
@@ -66,18 +71,65 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 if (order.Status != OrderStatuses.Completed)
                     return (false, "Đơn hàng chưa hoàn thành", null);
 
+                // Guest COD: không tự tạo Customer/debt — ghi exception để
+                // nhân viên xử lý thủ công (idempotent theo AddDebtException).
                 if (order.CustomerId <= 0)
-                    return (false, "Đơn hàng không gắn khách hàng, không thể tạo công nợ", null);
+                {
+                    AddDebtException(orderId, DebtExceptionTypes.PaymentDataInvalid,
+                        $"Đơn COD khách vãng lai (CustomerId=0) đã hoàn thành nhưng không gắn khách hàng — cần thu tiền thủ công. Người nhận: {order.ShippingName} {order.ShippingPhone}",
+                        order.TotalAmount, order.DiscountAmount, order.FinalAmount,
+                        order.VoucherId, order.VoucherCode);
+                    _context.SaveChanges();
+                    transaction.Commit();
+                    return (false, "Đơn COD khách vãng lai không gắn khách hàng. Đã ghi ngoại lệ để đối soát.", null);
+                }
 
-                // Kiểm tra PaymentStatus - không tạo debt nếu đã thanh toán
-                if (order.PaymentStatus == OrderPaymentStatuses.Paid ||
-                    order.PaymentStatus == OrderPaymentStatuses.Failed ||
+                // PaymentStatus=Paid chỉ là trạng thái — bằng chứng tiền là CODReceipts
+                // đã Verified. Không có phiếu đủ FinalAmount → ngoại lệ đối soát,
+                // không âm thầm bỏ qua (UAT L2).
+                if (order.PaymentStatus == OrderPaymentStatuses.Paid && order.FinalAmount > 0)
+                {
+                    var verifiedPaidForStatus = _context.CODReceipts
+                        .Where(r => r.OrderId == orderId && r.Status == CODReceiptStatuses.Verified)
+                        .Sum(r => (decimal?)r.Amount) ?? 0m;
+                    if (verifiedPaidForStatus >= order.FinalAmount)
+                    {
+                        transaction.Commit();
+                        return (true, "Đơn hàng đã thanh toán đủ qua phiếu thu COD đã xác minh. Không tạo công nợ.", null);
+                    }
+
+                    AddDebtException(orderId, DebtExceptionTypes.ReconciliationMismatch,
+                        $"Đơn COD trạng thái đã thanh toán nhưng thiếu phiếu thu COD đã xác minh (verified={verifiedPaidForStatus}, FinalAmount={order.FinalAmount})",
+                        order.TotalAmount, order.DiscountAmount, order.FinalAmount,
+                        order.VoucherId, order.VoucherCode);
+                    _context.SaveChanges();
+                    transaction.Commit();
+                    return (false, "Trạng thái đã thanh toán không khớp phiếu thu COD. Đã ghi ngoại lệ đối soát.", null);
+                }
+
+                // Failed / PendingVerification: không tạo debt, chờ xác minh
+                if (order.PaymentStatus == OrderPaymentStatuses.Failed ||
                     order.PaymentStatus == OrderPaymentStatuses.PendingVerification)
                     return (false, "Đơn hàng đã thanh toán hoặc đang chờ xác minh", null);
 
                 // Kiểm tra nếu CustomerDebt đã tồn tại (đọc trong cùng transaction)
                 if (_context.CustomerDebts.Any(d => d.OrderId == orderId && !d.IsDeleted))
                     return (false, "Công nợ cho đơn hàng này đã tồn tại", null);
+
+                // Phòng thủ (F1): đơn completed mà còn phiếu thu Pending — trạng thái
+                // không nhất quán (legacy/race) → không tạo debt âm thầm, ghi ngoại lệ.
+                var pendingReceiptCount = _context.CODReceipts
+                    .Count(r => r.OrderId == orderId && r.Status == CODReceiptStatuses.Pending);
+                if (pendingReceiptCount > 0)
+                {
+                    AddDebtException(orderId, DebtExceptionTypes.ReconciliationMismatch,
+                        $"Đơn COD đã hoàn thành nhưng còn {pendingReceiptCount} phiếu thu Pending chưa xử lý — cần đối soát thủ công",
+                        order.TotalAmount, order.DiscountAmount, order.FinalAmount,
+                        order.VoucherId, order.VoucherCode);
+                    _context.SaveChanges();
+                    transaction.Commit();
+                    return (false, "Đơn hàng còn phiếu thu COD đang chờ xử lý. Đã ghi ngoại lệ đối soát.", null);
+                }
 
                 // Kiểm tra FinalAmount
                 if (order.FinalAmount < 0)
@@ -190,15 +242,40 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             DateTime dueDate,
             string? orderCode = null,
             string? notes = null,
-            int? staffId = null)
+            int? staffId = null,
+            string? requestKey = null)
         {
             if (customerId <= 0 || debtAmount <= 0)
                 return (false, "Dữ liệu không hợp lệ", null);
+
+            // DueDate bắt buộc và không được trong quá khứ (khớp min của form)
+            if (dueDate == default || dueDate.Date < DateTime.Today)
+                return (false, "Hạn thanh toán không hợp lệ.", null);
+
+            var key = requestKey?.Trim();
+            if (!string.IsNullOrEmpty(key) && key.Length > 100)
+                return (false, "Định danh request không hợp lệ", null);
+            var fingerprint = string.IsNullOrEmpty(key)
+                ? null
+                : ComputeManualDebtFingerprint(customerId, debtAmount, dueDate, orderCode, notes);
 
             using var transaction = _context.Database.BeginTransaction();
 
             try
             {
+                // Idempotency cấp request: requestKey trùng → trả kết quả cũ,
+                // không tạo debt thứ hai (double-submit/retry an toàn).
+                if (!string.IsNullOrEmpty(key))
+                {
+                    var existingRequest = _context.FinancialRequests
+                        .FirstOrDefault(r => r.RequestKey == key);
+                    if (existingRequest != null)
+                    {
+                        transaction.Commit();
+                        return ReplayManualDebtRequest(existingRequest, fingerprint!);
+                    }
+                }
+
                 var customer = _context.Customers
                     .Include(c => c.RoleEntity)
                     .FirstOrDefault(c => c.Id == customerId && !c.IsDeleted);
@@ -233,6 +310,22 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                         return (false, $"Đơn hàng {normalizedOrderCode} đã có công nợ.", null);
 
                     linkedOrderId = linkedOrder.Id;
+                }
+
+                FinancialRequest? finRequest = null;
+                if (!string.IsNullOrEmpty(key))
+                {
+                    finRequest = new FinancialRequest
+                    {
+                        RequestKey = key,
+                        RequestType = "CreateManualDebt",
+                        RequestFingerprint = fingerprint!,
+                        Status = "Processing",
+                        CustomerId = customerId,
+                        CreatedBy = staffId,
+                        CreatedAt = DateTime.Now
+                    };
+                    _context.FinancialRequests.Add(finRequest);
                 }
 
                 var debt = new CustomerDebt
@@ -270,16 +363,67 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     CreatedBy = staffId,
                     IsDeleted = false
                 });
+
+                if (finRequest != null)
+                {
+                    finRequest.Status = "Completed";
+                    finRequest.ResultEntityId = debt.Id;
+                    finRequest.CompletedAt = DateTime.Now;
+                }
                 _context.SaveChanges();
 
                 transaction.Commit();
                 return (true, "Tạo công nợ thủ công thành công", debt);
+            }
+            catch (DbUpdateException)
+            {
+                RollbackOwned(transaction);
+                // Race cùng requestKey: request kia đã commit → replay kết quả của nó
+                if (!string.IsNullOrEmpty(key))
+                {
+                    var committed = _context.FinancialRequests
+                        .AsNoTracking()
+                        .FirstOrDefault(r => r.RequestKey == key);
+                    if (committed != null)
+                        return ReplayManualDebtRequest(committed, fingerprint!);
+                }
+                return (false, "Dữ liệu bị trùng hoặc xung đột, vui lòng thử lại", null);
             }
             catch (Exception ex)
             {
                 RollbackOwned(transaction);
                 return (false, $"Lỗi: {ex.Message}", null);
             }
+        }
+
+        /// <summary>Trả lại kết quả đã xử lý cho request trùng idempotency key (manual debt).</summary>
+        private (bool Success, string Message, CustomerDebt? Debt) ReplayManualDebtRequest(
+            FinancialRequest stored, string fingerprint)
+        {
+            if (!string.Equals(stored.RequestFingerprint, fingerprint, StringComparison.Ordinal))
+                return (false, "IdempotencyKey đã được dùng với dữ liệu khác", null);
+            if (!string.Equals(stored.RequestType, "CreateManualDebt", StringComparison.Ordinal) ||
+                stored.ResultEntityId == null)
+                return (false, "Yêu cầu đang được xử lý, vui lòng thử lại sau", null);
+
+            var debt = _context.CustomerDebts
+                .AsNoTracking()
+                .FirstOrDefault(d => d.Id == stored.ResultEntityId.Value && !d.IsDeleted);
+            if (debt == null)
+                return (false, "Không tìm thấy kết quả của yêu cầu trước", null);
+            return (true, "Công nợ đã được ghi nhận trước đó", debt);
+        }
+
+        private static string ComputeManualDebtFingerprint(
+            int customerId, decimal debtAmount, DateTime dueDate, string? orderCode, string? notes)
+        {
+            var sb = new StringBuilder();
+            sb.Append(customerId).Append('|')
+              .Append(debtAmount.ToString(CultureInfo.InvariantCulture)).Append('|')
+              .Append(dueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|')
+              .Append(orderCode?.Trim()).Append('|')
+              .Append(notes?.Trim());
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
         }
 
         public (bool Success, string Message, CustomerDebt? Debt) CreateManualDebtFromOrder(
@@ -688,7 +832,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 {
                     candidateDebts = _context.CustomerDebts
                         .AsNoTracking()
-                        .Where(d => d.CustomerId == request.CustomerId && !d.IsDeleted && d.RemainingAmount > 0)
+                        .Where(d => d.CustomerId == request.CustomerId && !d.IsDeleted
+                            && d.DebtAmount - d.PaidAmount - d.ClosedAmount > 0)
                         .OrderBy(d => d.CreatedTime)
                         .ThenBy(d => d.Id)
                         .ToList();
@@ -1015,7 +1160,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 {
                     candidateDebts = _context.CustomerDebts
                         .AsNoTracking()
-                        .Where(d => d.CustomerId == request.CustomerId && !d.IsDeleted && d.RemainingAmount > 0)
+                        .Where(d => d.CustomerId == request.CustomerId && !d.IsDeleted
+                            && d.DebtAmount - d.PaidAmount - d.ClosedAmount > 0)
                         .OrderBy(d => d.CreatedTime)
                         .ThenBy(d => d.Id)
                         .ToList();
@@ -1157,7 +1303,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
                 _context.SaveChanges();
                 transaction.Commit();
-                return (true, $"Đã dùng tín dụng thanh toán {applied:N0}đ vào {plans.Count} khoản nợ", applied, plans.Count);
+                return (true, $"Đã dùng tín dụng thanh toán {applied.ToString("N0", VndCulture)}đ vào {plans.Count} khoản nợ", applied, plans.Count);
             }
             catch (DbUpdateException)
             {
@@ -1307,7 +1453,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                         {
                             RollbackOwned(transaction);
                             return (false,
-                                $"Phần tín dụng {row.Amount:N0}đ của phiếu thu đã bị sử dụng {row.Amount - remaining:N0}đ, không thể hủy an toàn. Cần xử lý tín dụng trước.");
+                                $"Phần tín dụng {row.Amount.ToString("N0", VndCulture)}đ của phiếu thu đã bị sử dụng {(row.Amount - remaining).ToString("N0", VndCulture)}đ, không thể hủy an toàn. Cần xử lý tín dụng trước.");
                         }
                     }
                 }
@@ -2268,7 +2414,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             var debts = _context.CustomerDebts
                 .AsNoTracking()
-                .Where(d => d.CustomerId == customerId && !d.IsDeleted && d.RemainingAmount > 0)
+                .Where(d => d.CustomerId == customerId && !d.IsDeleted
+                    && d.DebtAmount - d.PaidAmount - d.ClosedAmount > 0)
                 .OrderBy(d => d.CreatedTime)
                 .ThenBy(d => d.Id)
                 .ToList();
@@ -2458,6 +2605,14 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             int? voucherId,
             string? voucherCode)
         {
+            // Idempotent: cùng loại ngoại lệ cho một đơn chỉ ghi một lần
+            var alreadyFlagged = _context.DebtExceptions.Local
+                    .Any(e => e.OrderId == orderId && e.ExceptionType == exceptionType)
+                || _context.DebtExceptions
+                    .Any(e => e.OrderId == orderId && e.ExceptionType == exceptionType);
+            if (alreadyFlagged)
+                return;
+
             _context.DebtExceptions.Add(new DebtException
             {
                 OrderId = orderId,

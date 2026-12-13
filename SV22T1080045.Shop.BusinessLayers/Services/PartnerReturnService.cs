@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,6 +22,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     /// </summary>
     public class PartnerReturnService : IPartnerReturnService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private readonly ShopDbContext _context;
         private readonly IInventoryService _inventory;
         private readonly IPartnerEmailNotifier? _email;
@@ -91,6 +94,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         public List<PartnerReturnableLine> GetOrderReturnableLines(int orderId)
         {
             var details = _context.OrderDetails.AsNoTracking()
+                .Include(d => d.Product)
                 .Where(d => d.OrderId == orderId).ToList();
             if (details.Count == 0) return new();
             var committed = CommittedQuantities(details.Select(d => d.Id).ToList());
@@ -98,7 +102,9 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             {
                 OrderDetailId = d.Id,
                 ProductId = d.ProductId,
-                ProductName = d.ProductName ?? $"#{d.ProductId}",
+                ProductName = string.IsNullOrWhiteSpace(d.ProductName)
+                    ? d.Product?.ProductName ?? $"#{d.ProductId}"
+                    : d.ProductName,
                 OrderedQuantity = d.Quantity,
                 CommittedQuantity = committed.GetValueOrDefault(d.Id),
                 RemainingQuantity = d.Quantity - committed.GetValueOrDefault(d.Id),
@@ -512,7 +518,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                             .Sum(e => (decimal?)e.Amount) ?? 0m;
                         if (outstanding < total)
                             return PartnerFinanceResult.Fail(
-                                $"Công nợ còn lại ({outstanding:N0}đ) nhỏ hơn giá trị hàng trả ({total:N0}đ) — chọn ReturnCredit.");
+                                $"Công nợ còn lại ({outstanding.ToString("N0", VndCulture)}đ) nhỏ hơn giá trị hàng trả ({total.ToString("N0", VndCulture)}đ) — chọn ReturnCredit.");
                         _context.PartnerDebtEntries.Add(new PartnerDebtEntry
                         {
                             PartnerId = ret.PartnerId,
@@ -584,7 +590,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, ret.Id);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã chốt tài chính {ret.ReturnCode} ({total:N0}đ).", ret.Id);
+                return PartnerFinanceResult.Ok($"Đã chốt tài chính {ret.ReturnCode} ({total.ToString("N0", VndCulture)}đ).", ret.Id);
             }
             catch
             {

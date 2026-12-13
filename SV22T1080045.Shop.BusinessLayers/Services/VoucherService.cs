@@ -1,3 +1,4 @@
+using System.Globalization;
 using SV22T1080045.Shop.Abstractions.Interfaces;
 using SV22T1080045.Shop.Abstractions.Models;
 using SV22T1080045.Shop.BusinessLayers.Interfaces;
@@ -6,6 +7,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 {
     public class VoucherService : IVoucherService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private readonly IVoucherDAL _voucherDAL;
 
         public VoucherService(IVoucherDAL voucherDAL)
@@ -29,7 +32,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 if (voucher.MaxUsage.HasValue && voucher.UsedCount >= voucher.MaxUsage.Value)
                     return new VoucherApplyResult { Message = "Mã giảm giá đã được dùng hết." };
                 if (orderAmount < voucher.MinOrderAmount)
-                    return new VoucherApplyResult { Message = $"Đơn hàng tối thiểu {voucher.MinOrderAmount:N0}đ để dùng mã này." };
+                    return new VoucherApplyResult { Message = $"Đơn hàng tối thiểu {voucher.MinOrderAmount.ToString("N0", VndCulture)}đ để dùng mã này." };
 
                 return new VoucherApplyResult { Message = "Mã giảm giá không hợp lệ." };
             }
@@ -38,7 +41,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             return new VoucherApplyResult
             {
                 Success = true,
-                Message = $"Giảm {discount:N0}đ",
+                Message = $"Giảm {discount.ToString("N0", VndCulture)}đ",
                 DiscountAmount = discount,
                 Voucher = voucher
             };

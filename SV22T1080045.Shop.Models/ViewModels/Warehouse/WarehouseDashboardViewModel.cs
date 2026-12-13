@@ -179,6 +179,7 @@ namespace SV22T1080045.Shop.Models.ViewModels.Warehouse
         public string? PaymentReference { get; set; }
         public DateTime DueDate { get; set; }
         public string? Notes { get; set; }
+        public string? RequestKey { get; set; }
     }
 
     public class PaymentReceiptPageViewModel

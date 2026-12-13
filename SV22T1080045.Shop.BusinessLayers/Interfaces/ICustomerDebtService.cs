@@ -22,7 +22,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
             DateTime dueDate,
             string? orderCode = null,
             string? notes = null,
-            int? staffId = null);
+            int? staffId = null,
+            string? requestKey = null);
 
         /// <summary>
         /// Tạo công nợ từ đơn hàng COD (manual override).

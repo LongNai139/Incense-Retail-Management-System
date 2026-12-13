@@ -7,6 +7,7 @@ using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.Common.Helpers;
 using SV22T1080045.Shop.DataLayers;
 using SV22T1080045.Shop.DomainModels;
+using SV22T1080045.Shop.DomainModels.Warehouse;
 using SV22T1080045.Shop.Models;
 
 namespace SV22T1080045.Shop.BusinessLayers.Services
@@ -129,6 +130,29 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             using var transaction = _context.Database.BeginTransaction();
             try
             {
+                // Đơn COD chỉ được hoàn thành khi không còn phiếu thu Pending —
+                // khóa row Orders (UPDLOCK,HOLDLOCK) để serialize với CreateReceipt/
+                // VerifyReceipt/CompleteCODOrder, tránh phiếu Pending mồ côi (F1).
+                if (status == OrderStatuses.Completed && order.PaymentMethod == OrderPaymentMethods.Cod)
+                {
+                    _context.Orders
+                        .FromSqlRaw("SELECT * FROM Orders WITH (UPDLOCK, HOLDLOCK) WHERE Id = {0}", orderId)
+                        .AsNoTracking()
+                        .FirstOrDefault();
+
+                    var pendingReceiptCount = _context.CODReceipts
+                        .Count(r => r.OrderId == orderId && r.Status == CODReceiptStatuses.Pending);
+                    if (pendingReceiptCount > 0)
+                    {
+                        transaction.Rollback();
+                        return new StaffOperationResult
+                        {
+                            Success = false,
+                            Message = $"Không thể hoàn thành {FormatOrderCode(orderId)}: còn {pendingReceiptCount} phiếu thu COD đang chờ xử lý. Vui lòng xác minh hoặc từ chối phiếu thu trước."
+                        };
+                    }
+                }
+
                 // Update status bằng StaffDAL (atomic forward-only trong SQL)
                 if (!_staffDAL.UpdateOrderStatus(orderId, status, ignoreOrderDate))
                 {

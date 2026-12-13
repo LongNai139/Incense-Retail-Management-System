@@ -556,7 +556,8 @@ namespace SV22T1080045.Shop.Admin.Controllers
                 input.DueDate,
                 input.OrderCode,
                 input.Notes,
-                staffId);
+                staffId,
+                input.RequestKey);
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction(nameof(CustomerDebts));
         }

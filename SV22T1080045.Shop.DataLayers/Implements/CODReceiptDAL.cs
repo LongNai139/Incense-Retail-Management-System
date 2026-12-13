@@ -96,9 +96,12 @@ namespace SV22T1080045.Shop.DataLayers.Implements
         public int Add(CODReceipt receipt)
         {
             var conn = GetOpenConnection();
+            // OUTPUT INSERTED.Id: lấy Id trong cùng statement — SCOPE_IDENTITY()
+            // trả NULL khi INSERT chạy trong ambient transaction của EF.
             string sql = @"INSERT INTO CODReceipts 
                 (OrderId, ReceiptCode, Amount, PaymentMethod, Status, Reference, Description, 
                  CollectedBy, CollectedAt, IdempotencyKey, CreatedTime, UpdatedTime, RowVersion)
+                OUTPUT INSERTED.Id
                 VALUES 
                 (@OrderId, @ReceiptCode, @Amount, @PaymentMethod, @Status, @Reference, @Description,
                  @CollectedBy, @CollectedAt, @IdempotencyKey, @CreatedTime, @UpdatedTime, DEFAULT)";
@@ -119,11 +122,7 @@ namespace SV22T1080045.Shop.DataLayers.Implements
                 receipt.UpdatedTime
             };
             
-            conn.Execute(sql, parameters, transaction: AmbientTx);
-            
-            // Lấy Id vừa insert
-            string getIdSql = "SELECT CAST(SCOPE_IDENTITY() AS int)";
-            return conn.QuerySingle<int>(getIdSql, transaction: AmbientTx);
+            return conn.QuerySingle<int>(sql, parameters, transaction: AmbientTx);
         }
 
         public bool Update(CODReceipt receipt)

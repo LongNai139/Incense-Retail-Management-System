@@ -26,6 +26,16 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (voucher.DiscountValue <= 0)
                 return new VoucherSaveResult { Message = "Gia tri giam gia phai lon hon 0." };
 
+            // VND nguyên: voucher FixedAmount là số tiền — không nhận số lẻ;
+            // MaxDiscount là trần tiền VND nên cũng phải nguyên (mọi loại voucher).
+            if (voucher.DiscountType == VoucherType.FixedAmount &&
+                voucher.DiscountValue != decimal.Truncate(voucher.DiscountValue))
+                return new VoucherSaveResult { Message = "Voucher giam theo so tien phai la so nguyen (VND)." };
+
+            if (voucher.MaxDiscount.HasValue &&
+                voucher.MaxDiscount.Value != decimal.Truncate(voucher.MaxDiscount.Value))
+                return new VoucherSaveResult { Message = "Giam toi da phai la so nguyen (VND)." };
+
             if (voucher.MinOrderAmount < 0)
                 return new VoucherSaveResult { Message = "Don hang toi thieu khong duoc am." };
 

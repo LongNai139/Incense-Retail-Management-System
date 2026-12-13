@@ -142,10 +142,10 @@ namespace SV22T1080045.Shop.Admin.Controllers
         [ValidateAntiForgeryToken]
         [Permission(PermissionConstants.RecordPartnerPayment, PermissionConstants.ManageSystem)]
         public IActionResult RecordPayment(int partnerId, decimal amount, int paymentMethod,
-            DateTime? paidAt, string? note)
+            DateTime? paidAt, string? note, string? requestKey)
         {
             var result = _finance.RecordPayment(partnerId, amount, paymentMethod, paidAt, note,
-                ActorId, $"pay-{Guid.NewGuid():N}");
+                ActorId, requestKey);
             TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
             return RedirectToAction(nameof(Debt), new { partnerId });
         }

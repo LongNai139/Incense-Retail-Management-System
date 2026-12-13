@@ -58,6 +58,13 @@ namespace SV22T1080045.Shop.DomainModels
                 discount = DiscountValue;
             }
 
+            // VND nguyên: phiếu thu/công nợ chỉ nhận số nguyên — giảm giá lẻ
+            // sẽ để FinalAmount lẻ và khoản dư không thể tất toán.
+            discount = Math.Round(discount, 0, MidpointRounding.AwayFromZero);
+            // MaxDiscount lẻ (dữ liệu cũ): kết quả nguyên không được vượt trần gốc —
+            // trần hiệu lực là phần nguyên của MaxDiscount.
+            if (DiscountType == VoucherType.Percent && MaxDiscount.HasValue)
+                discount = Math.Min(discount, decimal.Truncate(MaxDiscount.Value));
             return Math.Clamp(discount, 0m, orderAmount);
         }
     }

@@ -21,6 +21,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     /// </summary>
     public class PartnerBankReconciliationService : IPartnerBankReconciliationService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private const int MaxImportRows = 5000;
 
         private readonly ShopDbContext _context;
@@ -819,7 +821,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     return PartnerFinanceResult.Fail("Chỉ ghép được với phiếu thu đang chờ xác nhận.");
                 if (payment.Amount != txn.Amount)
                     return PartnerFinanceResult.Fail(
-                        $"Số tiền phiếu thu ({payment.Amount:N0}đ) khác giao dịch ({txn.Amount:N0}đ) — từ chối ghép.");
+                        $"Số tiền phiếu thu ({payment.Amount.ToString("N0", VndCulture)}đ) khác giao dịch ({txn.Amount.ToString("N0", VndCulture)}đ) — từ chối ghép.");
 
                 // Một phiếu thu chỉ gắn một giao dịch ngân hàng.
                 var alreadyLinked = _context.PartnerBankTransactions.AsNoTracking()

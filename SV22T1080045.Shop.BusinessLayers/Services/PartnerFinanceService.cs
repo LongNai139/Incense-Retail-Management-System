@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -18,6 +19,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     /// </summary>
     public class PartnerFinanceService : IPartnerFinanceService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private readonly ShopDbContext _context;
         private readonly IPartnerEmailNotifier? _email;
 
@@ -210,7 +213,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                         "Đã xác nhận", null, $"/PartnerFinance/InvoiceDetail/{invoice.Id}"));
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã xác nhận hóa đơn {invoice.InvoiceCode} — phát sinh công nợ {invoice.TotalAmount:N0}đ.", invoice.Id);
+                return PartnerFinanceResult.Ok($"Đã xác nhận hóa đơn {invoice.InvoiceCode} — phát sinh công nợ {invoice.TotalAmount.ToString("N0", VndCulture)}đ.", invoice.Id);
             }
             catch
             {
@@ -309,30 +312,37 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         }
 
         /// <summary>
-        /// Ghi nhận thanh toán: khóa Partner (UPDLOCK) → tính dư nợ trong cùng
-        /// transaction → chặn vượt dư → insert PartnerPayment + bút toán âm.
+        /// Ghi nhận thanh toán: idempotency cấp request qua FinancialRequests
+        /// (cùng key + cùng payload → replay; cùng key khác payload → từ chối),
+        /// khóa Partner (UPDLOCK) → tính dư nợ trong cùng transaction →
+        /// chặn vượt dư → insert PartnerPayment + bút toán âm.
         /// </summary>
         public PartnerFinanceResult RecordPayment(int partnerId, decimal amount, int paymentMethod,
-            DateTime? paidAt, string? note, int actorId, string? idempotencyKey)
+            DateTime? paidAt, string? note, int actorId, string? requestKey)
         {
             if (actorId <= 0) return PartnerFinanceResult.Fail("Không xác định được người thực hiện.");
             if (amount <= 0) return PartnerFinanceResult.Fail("Số tiền thanh toán phải lớn hơn 0.");
+            if (amount != decimal.Truncate(amount)) return PartnerFinanceResult.Fail("Số tiền thanh toán phải là số nguyên (VND).");
             if (paymentMethod is not (PartnerPaymentMethods.BankTransfer or PartnerPaymentMethods.Cash or PartnerPaymentMethods.Other))
                 return PartnerFinanceResult.Fail("Phương thức thanh toán không hợp lệ.");
-            var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
-            var paidAtValue = paidAt ?? DateTime.Now;
+            var key = string.IsNullOrWhiteSpace(requestKey) ? $"pay-{Guid.NewGuid():N}" : requestKey.Trim();
+            var fingerprint = Fingerprint("PartnerPaymentRecord", partnerId, amount, paymentMethod, paidAt, note);
+            var replay = TryReplayRequest(key, "PartnerPaymentRecord", fingerprint, partnerId, actorId);
+            if (replay != null) return replay;
 
-            if (key != null)
-            {
-                var dup = _context.PartnerPayments.AsNoTracking()
-                    .Where(p => p.IdempotencyKey == key && !p.IsDeleted)
-                    .Select(p => p.Id).FirstOrDefault();
-                if (dup > 0) return PartnerFinanceResult.Ok("Thanh toán đã được ghi nhận trước đó.", dup);
-            }
+            var paidAtValue = paidAt ?? DateTime.Now;
 
             using var tx = _context.Database.BeginTransaction();
             try
             {
+                var req = BeginRequest(key, "PartnerPaymentRecord", fingerprint, partnerId, actorId);
+                if (req == null)
+                {
+                    tx.Commit();
+                    return TryReplayRequest(key, "PartnerPaymentRecord", fingerprint, partnerId, actorId)
+                        ?? PartnerFinanceResult.Fail("Yêu cầu đang được xử lý, vui lòng thử lại.");
+                }
+
                 var partner = LockPartner(partnerId);
                 if (partner == null) return PartnerFinanceResult.Fail("Đối tác không tồn tại.");
 
@@ -340,7 +350,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     .Where(e => e.PartnerId == partnerId)
                     .Sum(e => (decimal?)e.Amount) ?? 0m;
                 if (amount > outstanding)
-                    return PartnerFinanceResult.Fail($"Số tiền vượt dư nợ hiện tại ({outstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Số tiền vượt dư nợ hiện tại ({outstanding.ToString("N0", VndCulture)}đ).");
 
                 var payment = new PartnerPayment
                 {
@@ -354,7 +364,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     ConfirmedAt = DateTime.Now,
                     ConfirmedBy = actorId,
                     UpdatedTime = DateTime.Now,
-                    IdempotencyKey = key,
+                    IdempotencyKey = Trunc($"pay-{key}", 100),
                     CreatedBy = actorId,
                     CreatedTime = DateTime.Now
                 };
@@ -370,29 +380,24 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     ReferenceType = "Payment",
                     ReferenceId = payment.Id,
                     ActorId = actorId,
-                    IdempotencyKey = key != null ? $"pay-{payment.Id}" : null,
+                    IdempotencyKey = $"pay-{payment.Id}",
                     CreatedTime = DateTime.Now
                 });
 
                 _context.PartnerAuditLogs.Add(Audit(partnerId, actorId,
                     "Partner.Payment.Create", "PartnerPayment", payment.Id, null,
                     JsonSerializer.Serialize(new { payment.PaymentCode, payment.Amount, payment.PaymentMethod })));
+                CompleteRequest(req, payment.Id);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã ghi nhận thanh toán {payment.PaymentCode} — {amount:N0}đ.", payment.Id);
+                return PartnerFinanceResult.Ok($"Đã ghi nhận thanh toán {payment.PaymentCode} — {amount.ToString("N0", VndCulture)}đ.", payment.Id);
             }
             catch (DbUpdateException)
             {
                 tx.Rollback();
                 _context.ChangeTracker.Clear();
-                if (key != null)
-                {
-                    var dup = _context.PartnerPayments.AsNoTracking()
-                        .Where(p => p.IdempotencyKey == key && !p.IsDeleted)
-                        .Select(p => p.Id).FirstOrDefault();
-                    if (dup > 0) return PartnerFinanceResult.Ok("Thanh toán đã được ghi nhận trước đó.", dup);
-                }
-                return PartnerFinanceResult.Fail("Không ghi nhận được thanh toán, vui lòng thử lại.");
+                return TryReplayRequest(key, "PartnerPaymentRecord", fingerprint, partnerId, actorId)
+                    ?? PartnerFinanceResult.Fail("Không ghi nhận được thanh toán, vui lòng thử lại.");
             }
             catch
             {
@@ -411,6 +416,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             if (actorId <= 0) return PartnerFinanceResult.Fail("Không xác định được người thực hiện.");
             if (amount == 0) return PartnerFinanceResult.Fail("Giá trị điều chỉnh phải khác 0.");
+            // Điều chỉnh có dấu nhưng trị tuyệt đối vẫn phải nguyên VND.
+            if (amount != decimal.Truncate(amount)) return PartnerFinanceResult.Fail("Giá trị điều chỉnh phải là số nguyên (VND).");
             if (string.IsNullOrWhiteSpace(reason)) return PartnerFinanceResult.Fail("Điều chỉnh bắt buộc có lý do.");
             var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
 
@@ -424,7 +431,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     .Where(e => e.PartnerId == partnerId)
                     .Sum(e => (decimal?)e.Amount) ?? 0m;
                 if (outstanding + amount < 0)
-                    return PartnerFinanceResult.Fail($"Điều chỉnh vượt quá dư nợ hiện tại ({outstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Điều chỉnh vượt quá dư nợ hiện tại ({outstanding.ToString("N0", VndCulture)}đ).");
 
                 var entry = new PartnerDebtEntry
                 {
@@ -492,7 +499,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 // Đảo bút toán dương (đảo payment âm → cộng nợ) luôn hợp lệ;
                 // đảo bút toán âm (reversal của payment) có thể làm nợ vượt — chặn nếu âm.
                 if (outstanding - original.Amount < 0)
-                    return PartnerFinanceResult.Fail($"Đảo giao dịch vượt quá dư nợ hiện tại ({outstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Đảo giao dịch vượt quá dư nợ hiện tại ({outstanding.ToString("N0", VndCulture)}đ).");
 
                 var reversal = new PartnerDebtEntry
                 {
@@ -641,6 +648,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             if (actorId <= 0) return PartnerFinanceResult.Fail("Không xác định được người thực hiện.");
             if (amount <= 0) return PartnerFinanceResult.Fail("Số tiền phiếu thu phải lớn hơn 0.");
+            if (amount != decimal.Truncate(amount)) return PartnerFinanceResult.Fail("Số tiền phiếu thu phải là số nguyên (VND).");
             if (paymentMethod is not (PartnerPaymentMethods.BankTransfer or PartnerPaymentMethods.Cash or PartnerPaymentMethods.Other))
                 return PartnerFinanceResult.Fail("Phương thức thanh toán không hợp lệ.");
             var key = string.IsNullOrWhiteSpace(requestKey) ? $"rcpt-{Guid.NewGuid():N}" : requestKey.Trim();
@@ -892,9 +900,14 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     if (manual.Select(l => l.InvoiceId).Distinct().Count() != manual.Count)
                         return PartnerFinanceResult.Fail("Mỗi hóa đơn chỉ được phân bổ một lần trong một lần thao tác.");
                     if (manual.Sum(l => l.Amount) > unallocated)
-                        return PartnerFinanceResult.Fail($"Tổng phân bổ vượt tiền chưa phân bổ ({unallocated:N0}đ).");
+                        return PartnerFinanceResult.Fail($"Tổng phân bổ vượt tiền chưa phân bổ ({unallocated.ToString("N0", VndCulture)}đ).");
                     plan = manual.Select(l => (l.InvoiceId, l.Amount)).ToList();
                 }
+
+                // VND nguyên: mọi dòng phân bổ (manual lẫn auto) phải là số nguyên —
+                // dữ liệu legacy lẻ không được ghi thêm phân bổ lẻ.
+                if (plan.Any(p => p.Amount != decimal.Truncate(p.Amount)))
+                    return PartnerFinanceResult.Fail("Số tiền phân bổ phải là số nguyên (VND).");
 
                 // Khóa các hóa đơn liên quan theo thứ tự Id rồi revalidate
                 var invoiceIds = plan.Select(p => p.InvoiceId).Distinct().OrderBy(x => x).ToList();
@@ -910,7 +923,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 var partnerOutstanding = GetOutstanding(payment.PartnerId);
                 if (planTotal > partnerOutstanding)
                     return PartnerFinanceResult.Fail(
-                        $"Tổng phân bổ vượt dư nợ đối tác ({partnerOutstanding:N0}đ).");
+                        $"Tổng phân bổ vượt dư nợ đối tác ({partnerOutstanding.ToString("N0", VndCulture)}đ).");
 
                 var applied = new List<int>();
                 foreach (var (invoiceId, amount) in plan)
@@ -918,7 +931,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     var outstanding = GetInvoiceOutstanding(invoiceId);
                     if (amount > outstanding)
                         return PartnerFinanceResult.Fail(
-                            $"Hóa đơn #{invoiceId} chỉ còn phải thu {outstanding:N0}đ.");
+                            $"Hóa đơn #{invoiceId} chỉ còn phải thu {outstanding.ToString("N0", VndCulture)}đ.");
 
                     var allocation = new PartnerPaymentAllocation
                     {
@@ -951,7 +964,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 _context.SaveChanges();
                 tx.Commit();
                 return PartnerFinanceResult.Ok(
-                    $"Đã phân bổ {plan.Sum(p => p.Amount):N0}đ từ phiếu thu {payment.PaymentCode} vào {plan.Count} hóa đơn.", paymentId);
+                    $"Đã phân bổ {plan.Sum(p => p.Amount).ToString("N0", VndCulture)}đ từ phiếu thu {payment.PaymentCode} vào {plan.Count} hóa đơn.", paymentId);
             }
             catch (DbUpdateException)
             {
@@ -1045,6 +1058,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             if (actorId <= 0) return PartnerFinanceResult.Fail("Không xác định được người thực hiện.");
             if (amount <= 0) return PartnerFinanceResult.Fail("Số tiền chuyển phải lớn hơn 0.");
+            if (amount != decimal.Truncate(amount)) return PartnerFinanceResult.Fail("Số tiền chuyển phải là số nguyên (VND).");
             var key = string.IsNullOrWhiteSpace(requestKey) ? $"adv-{Guid.NewGuid():N}" : requestKey.Trim();
             var fingerprint = Fingerprint("PartnerAdvanceMove", paymentId, amount);
             var paymentPartner = _context.PartnerPayments.AsNoTracking()
@@ -1072,7 +1086,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
                 var unallocated = GetReceiptUnallocated(paymentId);
                 if (amount > unallocated)
-                    return PartnerFinanceResult.Fail($"Vượt tiền chưa phân bổ ({unallocated:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Vượt tiền chưa phân bổ ({unallocated.ToString("N0", VndCulture)}đ).");
 
                 var lot = new PartnerAdvanceLot
                 {
@@ -1105,7 +1119,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, lot.Id);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã chuyển {amount:N0}đ sang ứng trước.", lot.Id);
+                return PartnerFinanceResult.Ok($"Đã chuyển {amount.ToString("N0", VndCulture)}đ sang ứng trước.", lot.Id);
             }
             catch (DbUpdateException)
             {
@@ -1131,6 +1145,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             if (actorId <= 0) return PartnerFinanceResult.Fail("Không xác định được người thực hiện.");
             if (amount <= 0) return PartnerFinanceResult.Fail("Số tiền sử dụng phải lớn hơn 0.");
+            if (amount != decimal.Truncate(amount)) return PartnerFinanceResult.Fail("Số tiền sử dụng phải là số nguyên (VND).");
             var key = string.IsNullOrWhiteSpace(requestKey) ? $"advu-{Guid.NewGuid():N}" : requestKey.Trim();
             var fingerprint = Fingerprint("PartnerAdvanceUse", partnerId, invoiceId, amount, lotId);
             var replay = TryReplayRequest(key, "PartnerAdvanceUse", fingerprint, partnerId, actorId);
@@ -1155,10 +1170,10 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
                 var outstanding = GetInvoiceOutstanding(invoiceId);
                 if (amount > outstanding)
-                    return PartnerFinanceResult.Fail($"Vượt số dư phải thu của hóa đơn ({outstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Vượt số dư phải thu của hóa đơn ({outstanding.ToString("N0", VndCulture)}đ).");
                 var partnerOutstanding = GetOutstanding(partnerId);
                 if (amount > partnerOutstanding)
-                    return PartnerFinanceResult.Fail($"Vượt dư nợ đối tác ({partnerOutstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Vượt dư nợ đối tác ({partnerOutstanding.ToString("N0", VndCulture)}đ).");
 
                 // Chọn lot: chỉ định hoặc FIFO cũ nhất trước — CHỈ lot Advance.
                 var lotQuery = _context.PartnerAdvanceLots.AsNoTracking()
@@ -1187,7 +1202,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     need -= take;
                 }
                 if (need > 0)
-                    return PartnerFinanceResult.Fail($"Số dư ứng trước khả dụng không đủ (thiếu {need:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Số dư ứng trước khả dụng không đủ (thiếu {need.ToString("N0", VndCulture)}đ).");
 
                 var firstTxnId = 0;
                 foreach (var (lid, amt) in debits)
@@ -1226,7 +1241,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, firstTxnId);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã dùng {amount:N0}đ ứng trước trả {invoice.InvoiceCode}.", firstTxnId);
+                return PartnerFinanceResult.Ok($"Đã dùng {amount.ToString("N0", VndCulture)}đ ứng trước trả {invoice.InvoiceCode}.", firstTxnId);
             }
             catch (DbUpdateException)
             {
@@ -1254,6 +1269,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
         {
             if (actorId <= 0) return PartnerFinanceResult.Fail("Không xác định được người thực hiện.");
             if (amount <= 0) return PartnerFinanceResult.Fail("Số tiền sử dụng phải lớn hơn 0.");
+            if (amount != decimal.Truncate(amount)) return PartnerFinanceResult.Fail("Số tiền sử dụng phải là số nguyên (VND).");
             var key = string.IsNullOrWhiteSpace(requestKey) ? $"cred-{Guid.NewGuid():N}" : requestKey.Trim();
             var fingerprint = Fingerprint("PartnerCreditUse", partnerId, invoiceId, amount, lotId);
             var replay = TryReplayRequest(key, "PartnerCreditUse", fingerprint, partnerId, actorId);
@@ -1278,10 +1294,10 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
 
                 var outstanding = GetInvoiceOutstanding(invoiceId);
                 if (amount > outstanding)
-                    return PartnerFinanceResult.Fail($"Vượt số dư phải thu của hóa đơn ({outstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Vượt số dư phải thu của hóa đơn ({outstanding.ToString("N0", VndCulture)}đ).");
                 var partnerOutstanding = GetOutstanding(partnerId);
                 if (amount > partnerOutstanding)
-                    return PartnerFinanceResult.Fail($"Vượt dư nợ đối tác ({partnerOutstanding:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Vượt dư nợ đối tác ({partnerOutstanding.ToString("N0", VndCulture)}đ).");
 
                 // lotId chỉ định: một lot bất kỳ nguồn; ngược lại ReturnCredit FIFO trước, Advance sau.
                 IQueryable<PartnerAdvanceLot> lotQuery = _context.PartnerAdvanceLots.AsNoTracking()
@@ -1317,7 +1333,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     need -= take;
                 }
                 if (need > 0)
-                    return PartnerFinanceResult.Fail($"Số dư credit khả dụng không đủ (thiếu {need:N0}đ).");
+                    return PartnerFinanceResult.Fail($"Số dư credit khả dụng không đủ (thiếu {need.ToString("N0", VndCulture)}đ).");
 
                 var firstTxnId = 0;
                 foreach (var (lid, sourceType, amt) in debits)
@@ -1357,7 +1373,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, firstTxnId);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã dùng {amount:N0}đ credit trả {invoice.InvoiceCode}.", firstTxnId);
+                return PartnerFinanceResult.Ok($"Đã dùng {amount.ToString("N0", VndCulture)}đ credit trả {invoice.InvoiceCode}.", firstTxnId);
             }
             catch (DbUpdateException)
             {

@@ -208,6 +208,13 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
             if (request.PriceAfterDiscount < 0)
                 throw new InvalidOperationException("Giá sau giảm không hợp lệ.");
 
+            // VND nguyên: giá nhập/bán phải là số nguyên — giá lẻ sẽ chảy vào
+            // OrderDetail.UnitPrice → FinalAmount → công nợ không tất toán được.
+            if (request.ImportPrice != decimal.Truncate(request.ImportPrice)
+                || request.SalePrice != decimal.Truncate(request.SalePrice)
+                || request.OriginalPrice != decimal.Truncate(request.OriginalPrice))
+                throw new InvalidOperationException("Giá sản phẩm phải là số nguyên (VND).");
+
             if (request.PriceAfterDiscount > 0)
             {
                 var salePrice = request.SalePrice > 0 ? request.SalePrice : request.OriginalPrice;

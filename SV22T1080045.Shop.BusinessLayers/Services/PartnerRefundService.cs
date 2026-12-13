@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -24,6 +25,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
     /// </summary>
     public class PartnerRefundService : IPartnerRefundService
     {
+        private static readonly CultureInfo VndCulture = CultureInfo.GetCultureInfo("vi-VN");
+
         private readonly ShopDbContext _context;
         private readonly IPartnerEmailNotifier? _email;
 
@@ -209,7 +212,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 }
                 if (remaining > 0)
                     return PartnerFinanceResult.Fail(
-                        $"Nguồn tiền khả dụng không đủ: còn thiếu {remaining:N0}đ. " +
+                        $"Nguồn tiền khả dụng không đủ: còn thiếu {remaining.ToString("N0", VndCulture)}đ. " +
                         "Cần xử lý thủ công hoặc điều chỉnh yêu cầu.");
 
                 foreach (var (paymentId, amount) in picked)
@@ -241,7 +244,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, refund.Id);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã duyệt yêu cầu hoàn {refund.Amount:N0}đ.", refund.Id);
+                return PartnerFinanceResult.Ok($"Đã duyệt yêu cầu hoàn {refund.Amount.ToString("N0", VndCulture)}đ.", refund.Id);
             }
             catch
             {
@@ -359,7 +362,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 _context.SaveChanges();
                 tx.Commit();
                 return PartnerFinanceResult.Ok(
-                    success ? $"Đã ghi nhận hoàn tiền {refund.Amount:N0}đ." : $"Đã ghi nhận thất bại: {refund.Amount:N0}đ.",
+                    success ? $"Đã ghi nhận hoàn tiền {refund.Amount.ToString("N0", VndCulture)}đ." : $"Đã ghi nhận thất bại: {refund.Amount.ToString("N0", VndCulture)}đ.",
                     refund.Id);
             }
             catch
@@ -424,7 +427,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, refund.Id);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã đảo khoản hoàn {refund.Amount:N0}đ.", refund.Id);
+                return PartnerFinanceResult.Ok($"Đã đảo khoản hoàn {refund.Amount.ToString("N0", VndCulture)}đ.", refund.Id);
             }
             catch
             {
@@ -483,7 +486,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 CompleteRequest(req, refund.Id);
                 _context.SaveChanges();
                 tx.Commit();
-                return PartnerFinanceResult.Ok($"Đã cập nhật yêu cầu hoàn {refund.Amount:N0}đ.", refund.Id);
+                return PartnerFinanceResult.Ok($"Đã cập nhật yêu cầu hoàn {refund.Amount.ToString("N0", VndCulture)}đ.", refund.Id);
             }
             catch
             {

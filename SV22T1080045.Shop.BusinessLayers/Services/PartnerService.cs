@@ -193,6 +193,8 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                 return (false, "Không xác định được người thực hiện.", 0);
             if (unitPrice <= 0)
                 return (false, "Đơn giá phải lớn hơn 0.", 0);
+            if (unitPrice != decimal.Truncate(unitPrice))
+                return (false, "Đơn giá phải là số nguyên (VND).", 0);
             if (!_dal.ProductExists(productId))
                 return (false, "Sản phẩm không tồn tại.", 0);
             if (partnerId.HasValue && _dal.GetPartnerById(partnerId.Value) == null)

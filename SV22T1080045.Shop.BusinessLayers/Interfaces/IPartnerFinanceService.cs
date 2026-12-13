@@ -28,7 +28,7 @@ namespace SV22T1080045.Shop.BusinessLayers.Interfaces
             DateTime? from = null, DateTime? to = null, int take = 500);
         List<PartnerPayment> ListPayments(int? partnerId = null, DateTime? from = null, DateTime? to = null);
         PartnerFinanceResult RecordPayment(int partnerId, decimal amount, int paymentMethod,
-            DateTime? paidAt, string? note, int actorId, string? idempotencyKey);
+            DateTime? paidAt, string? note, int actorId, string? requestKey);
         PartnerFinanceResult CreateAdjustment(int partnerId, decimal amount, string reason,
             int actorId, string? idempotencyKey);
         /// <summary>Đảo một bút toán Payment/Adjustment — tạo bút toán Reversal liên kết gốc.</summary>

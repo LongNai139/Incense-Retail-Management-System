@@ -7,6 +7,7 @@ using SV22T1080045.Shop.BusinessLayers.Interfaces;
 using SV22T1080045.Shop.DomainModels;
 using SV22T1080045.Shop.Models;
 using SV22T1080045.Shop.Models.ViewModels.Staff;
+using System.Globalization;
 using System.Security.Claims;
 
 namespace SV22T1080045.Shop.Admin.Controllers
@@ -90,7 +91,7 @@ namespace SV22T1080045.Shop.Admin.Controllers
         {
             var result = _staffService.VerifyQrPayment(orderId, receivedAmount, paymentReference);
             TempData[result ? "SuccessMessage" : "ErrorMessage"] = result
-                ? $"Đã xác nhận khoản chuyển khoản {receivedAmount:N0}đ cho đơn #{OrderStatusLabels.FormatOrderCode(orderId)}."
+                ? $"Đã xác nhận khoản chuyển khoản {receivedAmount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))}đ cho đơn #{OrderStatusLabels.FormatOrderCode(orderId)}."
                 : "Chỉ xác nhận QR khi đã đối chiếu tiền thực nhận, số tiền khớp số phải thu và đơn còn chờ xác minh.";
             return RedirectToAction(nameof(Orders), new { orderSearchValue = OrderStatusLabels.FormatOrderCode(orderId) });
         }
