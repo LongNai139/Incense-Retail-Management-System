@@ -47,6 +47,7 @@ namespace SV22T1080045.Shop.Payments.VietQr
             {
                 QrImageUrl = qrUrl,
                 BankId = _options.BankId,
+                BankName = string.IsNullOrWhiteSpace(_options.BankName) ? _options.BankId : _options.BankName.Trim(),
                 AccountNumber = _options.AccountNumber,
                 AccountName = _options.AccountName,
                 Amount = amount,

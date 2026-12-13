@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using SV22T1080045.Shop.BusinessLayers;
@@ -12,6 +13,25 @@ CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("vi-VN");
 CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("vi-VN");
 
 var builder = WebApplication.CreateBuilder(args);
+
+// csproj đặt GenerateAssemblyInfo=false nên attribute UserSecretsId không được sinh ra;
+// AddUserSecrets mặc định của host không tìm thấy ID và bỏ qua User Secrets.
+// Nạp tường minh theo ID trong csproj, chèn trước env vars để giữ đúng thứ tự ưu tiên
+// (appsettings → appsettings.{Env} → User Secrets → biến môi trường → command-line).
+// Chỉ Development: Production không có file secrets trên máy chủ.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddUserSecrets("c46d367a-32c6-44a6-a5d3-072130aafca2");
+    var sources = builder.Configuration.Sources;
+    var secretsSource = sources[sources.Count - 1];
+    sources.RemoveAt(sources.Count - 1);
+    // Chèn ngay sau nguồn JSON cuối (appsettings.{Env}.json) = trước env vars/cmdline.
+    var insertAt = 0;
+    for (var i = 0; i < sources.Count; i++)
+        if (sources[i].GetType().Name.Contains("Json"))
+            insertAt = i + 1;
+    sources.Insert(insertAt, secretsSource);
+}
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
@@ -34,7 +54,13 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = cookieSecurePolicy;
 });
-builder.Services.AddDataProtection().SetApplicationName("TramHuongShop.Storefront");
+// Key ring DataProtection (mã hóa auth/antiforgery cookie): Production phải trỏ
+// DataProtection:KeyPath tới thư mục persistent được backup — nếu không, mỗi lần
+// redeploy/đổi máy mọi phiên đăng nhập và token antiforgery đều mất hiệu lực.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("TramHuongShop.Storefront");
+var dpKeyPath = builder.Configuration["DataProtection:KeyPath"];
+if (!string.IsNullOrWhiteSpace(dpKeyPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(dpKeyPath));
 
 builder.Services.AddSession(options =>
 {

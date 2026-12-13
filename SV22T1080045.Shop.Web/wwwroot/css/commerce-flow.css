@@ -1140,6 +1140,52 @@
     display: block;
 }
 
+.qr-img-hidden {
+    display: none !important;
+}
+
+.qr-fallback {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--warm-50);
+    color: var(--ink-3);
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 24px 16px;
+    margin: 16px auto;
+    max-width: 320px;
+}
+
+.qr-bank-bin {
+    color: var(--ink-4);
+    font-weight: 400;
+    font-size: 12px;
+}
+
+.qr-copyable {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.qr-copy-btn {
+    border: 1px solid var(--border);
+    background: var(--warm-50);
+    color: var(--ink-3);
+    border-radius: 999px;
+    font-size: 12px;
+    padding: 2px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.qr-copy-btn:hover {
+    color: var(--ink);
+    border-color: var(--ink-4);
+}
+
 .qr-bank-info {
     background: var(--warm-50);
     border: 1px solid var(--border);

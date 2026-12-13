@@ -116,3 +116,33 @@ document.querySelectorAll('[data-nav-dropdown]').forEach((dropdown) => {
         });
     });
 })();
+
+// Sao chép nhanh thông tin chuyển khoản QR: <button data-copy="...">.
+document.addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-copy]');
+    if (!btn) return;
+    const text = btn.getAttribute('data-copy') || '';
+    if (!text) return;
+    const done = function () {
+        const original = btn.textContent;
+        btn.textContent = 'Đã chép';
+        setTimeout(function () { btn.textContent = original; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+    } else {
+        fallbackCopy(text, done);
+    }
+});
+
+function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* bỏ qua */ }
+    document.body.removeChild(ta);
+    done();
+}

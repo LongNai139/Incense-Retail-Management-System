@@ -13,14 +13,26 @@
             <h1 class="commerce-title">Quét mã để thanh toán</h1>
             <p class="qr-note">Mã QR đã gắn sẵn số tiền và nội dung chuyển khoản. Sau khi chuyển, shop sẽ xác nhận đơn <strong>@Model.OrderCode</strong>.</p>
 
-            <img src="@Model.QrImageUrl" alt="Mã QR chuyển khoản @Model.OrderCode" />
+            <div class="qr-image-wrap">
+                <img id="qrImage" src="@Model.QrImageUrl" alt="Mã QR chuyển khoản @Model.OrderCode"
+                     onerror="document.getElementById('qrImage').classList.add('qr-img-hidden');document.getElementById('qrFallback').classList.remove('qr-img-hidden');" />
+                <div id="qrFallback" class="qr-fallback qr-img-hidden">
+                    Không tải được ảnh mã QR. Bạn vẫn có thể chuyển khoản thủ công theo thông tin bên dưới.
+                </div>
+            </div>
 
             <div class="qr-bank-info">
-                <div><span>Ngân hàng (BIN)</span><strong>@Model.BankId</strong></div>
-                <div><span>Số tài khoản</span><strong>@Model.AccountNumber</strong></div>
+                <div><span>Ngân hàng</span><strong>@(string.IsNullOrWhiteSpace(Model.BankName) ? Model.BankId : Model.BankName) <span class="qr-bank-bin">(@Model.BankId)</span></strong></div>
+                <div>
+                    <span>Số tài khoản</span>
+                    <strong class="qr-copyable" data-copy="@Model.AccountNumber">@Model.AccountNumber<button type="button" class="qr-copy-btn" data-copy="@Model.AccountNumber" title="Sao chép số tài khoản">Sao chép</button></strong>
+                </div>
                 <div><span>Chủ tài khoản</span><strong>@Model.AccountName</strong></div>
                 <div><span>Số tiền</span><strong class="money-amount">@Model.Amount.ToString("N0")đ</strong></div>
-                <div><span>Nội dung CK</span><strong>@Model.TransferContent</strong></div>
+                <div>
+                    <span>Nội dung CK</span>
+                    <strong class="qr-copyable" data-copy="@Model.TransferContent">@Model.TransferContent<button type="button" class="qr-copy-btn" data-copy="@Model.TransferContent" title="Sao chép nội dung chuyển khoản">Sao chép</button></strong>
+                </div>
             </div>
 
             <a asp-action="Success" asp-route-orderId="@Model.OrderId" asp-route-isGuest="@Model.IsGuest" class="commerce-btn primary block">
