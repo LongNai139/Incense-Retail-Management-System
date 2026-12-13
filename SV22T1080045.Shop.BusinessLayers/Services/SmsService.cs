@@ -80,7 +80,9 @@ namespace SV22T1080045.Shop.BusinessLayers.Services
                     Content = message,
                     Phone = phone,
                     SecretKey = _secretKey,
-                    SmsType = "4",
+                    // eSMS V4 OTP/CSKH yêu cầu SmsType=2; giá trị khác (vd "4")
+                    // bị từ chối với CodeResult=118.
+                    SmsType = "2",
                     IsUnicode = "0",
                     Sandbox = _sandbox ? "1" : "0"
                 });

@@ -30,32 +30,39 @@ namespace SV22T1080045.Shop.BusinessLayers
             services.AddScoped<IPasswordHasherService, PasswordHasherService>();
             services.AddScoped<IStartupSeedService, StartupSeedService>();
             services.AddScoped<ISystemService, SystemService>();
-            // Dùng eSMS thật khi cấu hình đủ key; fallback FakeSmsService (chỉ dev, OTP không gửi đi)
-            var smsApiKey = configuration?["Sms:ApiKey"];
-            var smsSecretKey = configuration?["Sms:SecretKey"];
-            if (!string.IsNullOrWhiteSpace(smsApiKey) && !string.IsNullOrWhiteSpace(smsSecretKey))
+            // Development/Demo luôn dùng FakeSmsService: eSMS hiện không hỗ trợ
+            // gửi OTP cho thuê bao cá nhân, và demo không được phát sinh request
+            // hay chi phí SMS thật — kể cả khi User Secrets còn Sms:ApiKey/SecretKey.
+            // Môi trường khác: eSMS thật khi đủ key; thiếu → fail-fast ngay khi
+            // đăng ký service, tránh FakeSmsService "câm" trả false khiến OTP
+            // chết âm thầm ở Production/Staging.
+            if (environment?.IsDevelopment() == true)
             {
-                services.AddHttpClient("esms");
-                // Fail-safe: chỉ "0" TƯỜNG MINH mới bật SMS thật (trừ tiền).
-                // Thiếu/sai/rỗng → Sandbox (eSMS kiểm tra request, không gửi,
-                // không trừ tiền). "1" hoặc mọi giá trị khác "0" đều là Sandbox.
-                var smsSandbox = !string.Equals(configuration?["Sms:Sandbox"], "0", StringComparison.Ordinal);
-                services.AddSingleton<ISmsService>(sp => new EsmsSmsService(
-                    smsApiKey,
-                    smsSecretKey,
-                    sp.GetRequiredService<IHttpClientFactory>(),
-                    sp.GetService<Microsoft.Extensions.Logging.ILogger<EsmsSmsService>>(),
-                    smsSandbox));
+                services.AddSingleton<ISmsService, FakeSmsService>();
             }
             else
             {
-                // Mọi môi trường không phải Development thiếu Sms:* → fail-fast
-                // ngay khi đăng ký service. Tránh FakeSmsService "câm" trả false
-                // khiến OTP chết âm thầm ở Production/Staging.
-                if (environment?.IsDevelopment() != true)
+                var smsApiKey = configuration?["Sms:ApiKey"];
+                var smsSecretKey = configuration?["Sms:SecretKey"];
+                if (!string.IsNullOrWhiteSpace(smsApiKey) && !string.IsNullOrWhiteSpace(smsSecretKey))
+                {
+                    services.AddHttpClient("esms");
+                    // Fail-safe: chỉ "0" TƯỜNG MINH mới bật SMS thật (trừ tiền).
+                    // Thiếu/sai/rỗng → Sandbox (eSMS kiểm tra request, không gửi,
+                    // không trừ tiền). "1" hoặc mọi giá trị khác "0" đều là Sandbox.
+                    var smsSandbox = !string.Equals(configuration?["Sms:Sandbox"], "0", StringComparison.Ordinal);
+                    services.AddSingleton<ISmsService>(sp => new EsmsSmsService(
+                        smsApiKey,
+                        smsSecretKey,
+                        sp.GetRequiredService<IHttpClientFactory>(),
+                        sp.GetService<Microsoft.Extensions.Logging.ILogger<EsmsSmsService>>(),
+                        smsSandbox));
+                }
+                else
+                {
                     throw new InvalidOperationException(
                         "Thiếu cấu hình Sms:ApiKey/Sms:SecretKey. OTP và các tính năng SMS sẽ không hoạt động trên môi trường này.");
-                services.AddSingleton<ISmsService, FakeSmsService>();
+                }
             }
             services.AddScoped<ICustomerDebtReportService, CustomerDebtReportService>();
             services.AddScoped<ICODReceiptService, CODReceiptService>();
